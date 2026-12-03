@@ -203,39 +203,46 @@ export async function upsertSystemItems(rawItems) {
     throw new SyncError("too_many_items", "Demasiados productos en un envío.");
   }
   const sql = getSql();
-  let changed = 0;
-  for (const item of items) {
-    const ofertaJson = item.ofertas.length ? JSON.stringify(item.ofertas) : null;
-    const rows = await sql`
-      INSERT INTO system_items (id, nombre, en_venta, en_venta_since, stock_qty, sin_stock, precio, oferta, updated_at)
-      VALUES (
-        ${item.id}, ${item.nombre}, ${item.enVenta},
-        ${item.enVenta ? new Date().toISOString() : null},
-        ${item.stockQty}, ${item.sinStock}, ${item.precio}, ${ofertaJson}::jsonb, now()
-      )
-      ON CONFLICT (id) DO UPDATE SET
-        nombre = EXCLUDED.nombre,
-        en_venta_since = CASE
-          WHEN EXCLUDED.en_venta AND NOT system_items.en_venta THEN now()
-          WHEN NOT EXCLUDED.en_venta THEN NULL
-          ELSE system_items.en_venta_since
-        END,
-        en_venta = EXCLUDED.en_venta,
-        stock_qty = EXCLUDED.stock_qty,
-        sin_stock = EXCLUDED.sin_stock,
-        precio = EXCLUDED.precio,
-        oferta = EXCLUDED.oferta,
-        updated_at = now()
-      WHERE system_items.nombre IS DISTINCT FROM EXCLUDED.nombre
-         OR system_items.en_venta IS DISTINCT FROM EXCLUDED.en_venta
-         OR system_items.stock_qty IS DISTINCT FROM EXCLUDED.stock_qty
-         OR system_items.sin_stock IS DISTINCT FROM EXCLUDED.sin_stock
-         OR system_items.precio IS DISTINCT FROM EXCLUDED.precio
-         OR system_items.oferta IS DISTINCT FROM EXCLUDED.oferta
-      RETURNING id
-    `;
-    changed += rows.length;
-  }
+  // todo en una sola consulta: rápido aunque el sistema tenga cientos de productos
+  const payload = JSON.stringify(
+    items.map((item) => ({
+      id: item.id,
+      nombre: item.nombre,
+      en_venta: item.enVenta,
+      stock_qty: item.stockQty,
+      sin_stock: item.sinStock,
+      precio: item.precio,
+      oferta: item.ofertas.length ? item.ofertas : null,
+    }))
+  );
+  const rows = await sql`
+    INSERT INTO system_items (id, nombre, en_venta, en_venta_since, stock_qty, sin_stock, precio, oferta, updated_at)
+    SELECT x.id, x.nombre, x.en_venta, CASE WHEN x.en_venta THEN now() ELSE NULL END,
+           x.stock_qty, x.sin_stock, x.precio, x.oferta, now()
+    FROM jsonb_to_recordset(${payload}::jsonb)
+      AS x(id text, nombre text, en_venta boolean, stock_qty numeric, sin_stock boolean, precio numeric, oferta jsonb)
+    ON CONFLICT (id) DO UPDATE SET
+      nombre = EXCLUDED.nombre,
+      en_venta_since = CASE
+        WHEN EXCLUDED.en_venta AND NOT system_items.en_venta THEN now()
+        WHEN NOT EXCLUDED.en_venta THEN NULL
+        ELSE system_items.en_venta_since
+      END,
+      en_venta = EXCLUDED.en_venta,
+      stock_qty = EXCLUDED.stock_qty,
+      sin_stock = EXCLUDED.sin_stock,
+      precio = EXCLUDED.precio,
+      oferta = EXCLUDED.oferta,
+      updated_at = now()
+    WHERE system_items.nombre IS DISTINCT FROM EXCLUDED.nombre
+       OR system_items.en_venta IS DISTINCT FROM EXCLUDED.en_venta
+       OR system_items.stock_qty IS DISTINCT FROM EXCLUDED.stock_qty
+       OR system_items.sin_stock IS DISTINCT FROM EXCLUDED.sin_stock
+       OR system_items.precio IS DISTINCT FROM EXCLUDED.precio
+       OR system_items.oferta IS DISTINCT FROM EXCLUDED.oferta
+    RETURNING id
+  `;
+  const changed = rows.length;
   const pending = await sql`
     SELECT count(*)::int AS n FROM system_items
     WHERE en_venta AND product_id IS NULL AND NOT ignored
@@ -314,11 +321,33 @@ export async function updateSystemItemLinks(list) {
   if (!Array.isArray(list) || list.length > 2000) {
     throw new SyncError("invalid_links", "Lista de vínculos inválida.");
   }
-  const results = [];
-  for (const entry of list) {
-    results.push(await updateSystemItemLink(String(entry?.id ?? ""), entry));
-  }
-  return results;
+  const sql = getSql();
+  const clean = list
+    .map((entry) => {
+      const ignored = Boolean(entry?.ignored);
+      return {
+        id: String(entry?.id ?? "").trim(),
+        product_id: ignored || !entry?.productId ? null : String(entry.productId).trim(),
+        presentation_label: ignored || !entry?.presentationLabel ? null : String(entry.presentationLabel).trim(),
+        variant_id: ignored || !entry?.variantId ? null : String(entry.variantId).trim(),
+        ignored,
+      };
+    })
+    .filter((e) => e.id);
+  if (!clean.length) return [];
+  const rows = await sql`
+    UPDATE system_items s
+    SET product_id = x.product_id,
+        presentation_label = x.presentation_label,
+        variant_id = x.variant_id,
+        ignored = x.ignored
+    FROM jsonb_to_recordset(${JSON.stringify(clean)}::jsonb)
+      AS x(id text, product_id text, presentation_label text, variant_id text, ignored boolean)
+    WHERE s.id = x.id
+      AND (x.product_id IS NULL OR EXISTS (SELECT 1 FROM products p WHERE p.id = x.product_id))
+    RETURNING s.*
+  `;
+  return rows.map(mapAdminRow);
 }
 
 // --- Ajuste: "solo se ve en la web lo que tiene NP activado" -------------

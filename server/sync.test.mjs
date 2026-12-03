@@ -70,6 +70,11 @@ describe("rutas de sync", () => {
         body: JSON.stringify({ items: [] }),
       });
       assert.equal(r.status, 401);
+      const plain = await fetch(`http://127.0.0.1:${port}/api/sync/items`, {
+        method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ key: "mala", items: [] }),
+      });
+      assert.equal(plain.status, 401);
       const st = await fetch(`http://127.0.0.1:${port}/api/sync/state`);
       assert.equal(st.status, 200);
       assert.deepEqual((await st.json()).links, []);

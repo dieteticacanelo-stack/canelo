@@ -52,6 +52,9 @@ const app = express();
 
 app.use(cors({ origin: true }));
 app.use("/api/sync/items", express.json({ limit: "2mb" }));
+// el sistema del local también puede mandar texto plano (evita el "preflight" de CORS,
+// que algunos antivirus o navegadores bloquean cuando la página se abre como archivo)
+app.use("/api/sync/items", express.text({ type: "text/plain", limit: "2mb" }));
 app.use(express.json());
 
 function sendApiError(res, err, defaultCode = "internal_error", defaultMessage = "Error interno") {
@@ -221,12 +224,20 @@ app.post("/api/sync/items", async (req, res) => {
     });
     return;
   }
-  if (!verifySyncKey(extractBearerToken(req))) {
+  let body = req.body;
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+  if (!verifySyncKey(extractBearerToken(req) ?? body?.key)) {
     res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
     return;
   }
   try {
-    const result = await upsertSystemItems(req.body?.items);
+    const result = await upsertSystemItems(body?.items);
     res.json({ ok: true, ...result });
   } catch (err) {
     console.error("[api/sync/items]", err);
