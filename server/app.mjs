@@ -47,6 +47,7 @@ import {
   upsertSystemItems,
   verifySyncKey,
 } from "./sync.mjs";
+import { getAnnouncements, saveAnnouncements } from "./settings.mjs";
 
 const app = express();
 
@@ -212,6 +213,22 @@ app.get("/api/products", async (req, res) => {
   } catch (err) {
     console.error("[api/products]", err);
     res.status(500).json({ error: "db_error" });
+  }
+});
+
+// --- Barra de novedades -----------------------------------------------
+
+app.get("/api/announcements", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ announcements: await getAnnouncements() });
+});
+
+app.put("/api/admin/announcements", requireAdminAuth, async (req, res) => {
+  try {
+    res.json({ announcements: await saveAnnouncements(req.body?.announcements) });
+  } catch (err) {
+    console.error("[api/admin/announcements]", err);
+    sendApiError(res, err, "db_error", "No se pudieron guardar las novedades.");
   }
 });
 

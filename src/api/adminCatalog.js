@@ -174,3 +174,13 @@ export async function saveSyncSettings(settings) {
     fallbackMessage: "No se pudo guardar el ajuste.",
   });
 }
+
+export async function saveAnnouncementsRequest(announcements) {
+  const payload = await requestJson("/api/admin/announcements", {
+    method: "PUT",
+    body: { announcements },
+    fallbackCode: "announcements_failed",
+    fallbackMessage: "No se pudieron guardar las novedades.",
+  });
+  return payload.announcements ?? [];
+}

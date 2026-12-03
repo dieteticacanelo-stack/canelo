@@ -84,3 +84,12 @@ describe("rutas de sync", () => {
     }
   });
 });
+
+describe("novedades", () => {
+  it("limpia textos vacíos y largos", async () => {
+    const { sanitizeAnnouncements } = await import("./settings.mjs");
+    assert.deepEqual(sanitizeAnnouncements([{ icon: "🚚", text: "  Envío   gratis " }, { text: "" }, null]), [
+      { icon: "🚚", text: "Envío gratis" },
+    ]);
+  });
+});

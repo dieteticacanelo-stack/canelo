@@ -1,3 +1,15 @@
+// Barra de novedades. Si falla, no se muestra.
+async function fetchAnnouncements() {
+  try {
+    const response = await fetch("/api/announcements");
+    if (!response.ok) return null;
+    const { announcements } = await response.json();
+    return Array.isArray(announcements) ? announcements : null;
+  } catch {
+    return null;
+  }
+}
+
 // Estado que manda el sistema del local (stock, NP, ofertas). Si falla, el catálogo sigue igual.
 async function fetchSyncLinks() {
   try {
@@ -11,10 +23,11 @@ async function fetchSyncLinks() {
 }
 
 export async function fetchCatalogFromApi() {
-  const [categoriesResponse, productsResponse, syncLinks] = await Promise.all([
+  const [categoriesResponse, productsResponse, syncLinks, announcements] = await Promise.all([
     fetch("/api/categories"),
     fetch("/api/products"),
     fetchSyncLinks(),
+    fetchAnnouncements(),
   ]);
 
   if (!categoriesResponse.ok || !productsResponse.ok) {
@@ -36,5 +49,5 @@ export async function fetchCatalogFromApi() {
     .filter(Boolean)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "es"));
 
-  return { categories, products: products ?? [], syncLinks };
+  return { categories, products: products ?? [], syncLinks, announcements };
 }

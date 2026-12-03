@@ -2266,3 +2266,78 @@ input[type="number"] {
 .system-sync-enforce { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; padding: 0.7rem 0.85rem; border-radius: 10px; background: #f3f4f6; }
 .system-sync-enforce.on { background: #e8f3ec; }
 .system-sync-enforce p { margin: 0.2rem 0 0; font-size: 0.8rem; color: #4b5563; }
+
+/* --- Barra de novedades --- */
+.announcement-bar {
+  position: relative;
+  overflow: hidden;
+  width: 100vw;
+  margin: -1.2rem calc(50% - 50vw) 1rem;
+  background: #f47b16;
+  color: #111111;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.announcements-preview .announcement-bar {
+  width: auto;
+  margin: 0;
+  border-radius: 6px;
+}
+
+.announcement-track {
+  display: flex;
+  width: max-content;
+  animation: announcement-scroll linear infinite;
+}
+
+.announcement-bar:hover .announcement-track {
+  animation-play-state: paused;
+}
+
+.announcement-group,
+.announcement-static {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.announcement-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 2.5rem;
+  white-space: nowrap;
+}
+
+.announcement-icon {
+  font-size: 0.95rem;
+}
+
+.announcement-static {
+  display: none;
+}
+
+@keyframes announcement-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announcement-track { display: none; }
+  .announcement-static { display: flex; flex-wrap: wrap; justify-content: center; }
+  .announcement-static .announcement-item { padding: 0.5rem 1rem; }
+}
+
+.announcements-editor { display: flex; flex-direction: column; gap: 0.6rem; }
+.announcements-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.announcements-row { display: flex; gap: 0.4rem; align-items: center; }
+.announcements-row input { flex: 1; min-width: 0; padding: 0.45rem 0.6rem; border: 1px solid #d1d5db; border-radius: 8px; }
+.announcements-row select { padding: 0.4rem; border: 1px solid #d1d5db; border-radius: 8px; }
+.announcements-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+html {
+  overflow-x: clip;
+}

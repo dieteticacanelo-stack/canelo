@@ -8,6 +8,8 @@ import GranolaLineCard from "./components/GranolaLineCard";
 import FlavorLineCard from "./components/FlavorLineCard";
 import FlavorPickerPanel from "./components/FlavorPickerPanel";
 import SystemSyncPanel from "./components/SystemSyncPanel";
+import AnnouncementBar from "./components/AnnouncementBar";
+import AnnouncementsEditor from "./components/AnnouncementsEditor";
 import CartAddToast from "./components/CartAddToast";
 import CartDrawer from "./components/CartDrawer";
 import ExitConfirmDialog from "./components/ExitConfirmDialog";
@@ -219,6 +221,7 @@ export default function App() {
   }, [totals.totalItems]);
   const [products, setProducts] = useState([]);
   const [syncLinks, setSyncLinks] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
   // Catálogo que ve el cliente: aplica stock / NP / ofertas del sistema del local.
   const catalogProducts = useMemo(() => applySyncState(products, syncLinks), [products, syncLinks]);
   const [categoryRows, setCategoryRows] = useState([]);
@@ -393,7 +396,8 @@ export default function App() {
     return fallbackProducts.length > 0;
   }, []);
 
-  const mergeApiCatalogInState = useCallback(({ categories: apiCategories, products: apiProducts, syncLinks: apiSyncLinks }) => {
+  const mergeApiCatalogInState = useCallback(({ categories: apiCategories, products: apiProducts, syncLinks: apiSyncLinks, announcements: apiAnnouncements }) => {
+    if (Array.isArray(apiAnnouncements)) setAnnouncements(apiAnnouncements);
     const sanitizedProducts = sanitizeProducts(apiProducts);
     setProducts(sanitizedProducts);
     setSyncLinks(Array.isArray(apiSyncLinks) ? apiSyncLinks : []);
@@ -1650,6 +1654,7 @@ export default function App() {
 
   return (
     <div className="app-container">
+      <AnnouncementBar announcements={announcements} />
       <header className="site-header">
         <h1 className="site-brand">
           <picture>
@@ -1808,6 +1813,10 @@ export default function App() {
               onAdminAccessClick={handleAdminAccessClick}
             />
           </>
+        )}
+
+        {isAdmin && activeView === "gestion" && (
+          <AnnouncementsEditor announcements={announcements} onSaved={setAnnouncements} />
         )}
 
         {isAdmin && activeView === "gestion" && (
