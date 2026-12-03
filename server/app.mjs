@@ -35,10 +35,23 @@ import {
   verifyAdminToken,
 } from "./auth.mjs";
 import { getSql } from "./db.mjs";
+import {
+  SyncError,
+  isSyncConfigured,
+  getEnforceNp,
+  getPublicSyncPayload,
+  setEnforceNp,
+  listSystemItemsForAdmin,
+  updateSystemItemLink,
+  updateSystemItemLinks,
+  upsertSystemItems,
+  verifySyncKey,
+} from "./sync.mjs";
 
 const app = express();
 
 app.use(cors({ origin: true }));
+app.use("/api/sync/items", express.json({ limit: "2mb" }));
 app.use(express.json());
 
 function sendApiError(res, err, defaultCode = "internal_error", defaultMessage = "Error interno") {
@@ -53,6 +66,14 @@ function sendApiError(res, err, defaultCode = "internal_error", defaultMessage =
         message: err.message,
         details: err.details,
       },
+    });
+    return;
+  }
+
+  if (err instanceof SyncError) {
+    const statusByCode = { product_not_found: 404, item_not_found: 404 };
+    res.status(statusByCode[err.code] ?? 400).json({
+      error: { code: err.code, message: err.message },
     });
     return;
   }
@@ -188,6 +209,84 @@ app.get("/api/products", async (req, res) => {
   } catch (err) {
     console.error("[api/products]", err);
     res.status(500).json({ error: "db_error" });
+  }
+});
+
+// --- Sincronización con el sistema del local ---------------------------
+
+app.post("/api/sync/items", async (req, res) => {
+  if (!isSyncConfigured()) {
+    res.status(503).json({
+      error: { code: "sync_not_configured", message: "Falta configurar SYNC_API_KEY en el servidor." },
+    });
+    return;
+  }
+  if (!verifySyncKey(extractBearerToken(req))) {
+    res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
+    return;
+  }
+  try {
+    const result = await upsertSystemItems(req.body?.items);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error("[api/sync/items]", err);
+    sendApiError(res, err, "db_error", "No se pudo sincronizar.");
+  }
+});
+
+app.get("/api/sync/state", async (_req, res) => {
+  try {
+    const payload = await getPublicSyncPayload();
+    res.set("Cache-Control", "no-store");
+    res.json(payload);
+  } catch (err) {
+    console.error("[api/sync/state]", err);
+    // si la tabla todavía no existe, el catálogo sigue funcionando como antes
+    res.json({ links: [], unavailable: true });
+  }
+});
+
+app.get("/api/admin/sync/items", requireAdminAuth, async (_req, res) => {
+  try {
+    res.json({ items: await listSystemItemsForAdmin() });
+  } catch (err) {
+    console.error("[api/admin/sync/items]", err);
+    sendApiError(res, err, "db_error", "No se pudo leer el sistema.");
+  }
+});
+
+app.get("/api/admin/sync/settings", requireAdminAuth, async (_req, res) => {
+  try {
+    res.json({ enforceNp: await getEnforceNp() });
+  } catch (err) {
+    sendApiError(res, err, "db_error", "No se pudo leer el ajuste.");
+  }
+});
+
+app.put("/api/admin/sync/settings", requireAdminAuth, async (req, res) => {
+  try {
+    res.json({ enforceNp: await setEnforceNp(req.body?.enforceNp) });
+  } catch (err) {
+    console.error("[api/admin/sync/settings]", err);
+    sendApiError(res, err, "db_error", "No se pudo guardar el ajuste.");
+  }
+});
+
+app.put("/api/admin/sync/items", requireAdminAuth, async (req, res) => {
+  try {
+    res.json({ items: await updateSystemItemLinks(req.body?.links) });
+  } catch (err) {
+    console.error("[api/admin/sync/items#bulk]", err);
+    sendApiError(res, err, "db_error", "No se pudieron guardar los vínculos.");
+  }
+});
+
+app.put("/api/admin/sync/items/:id", requireAdminAuth, async (req, res) => {
+  try {
+    res.json({ item: await updateSystemItemLink(req.params.id, req.body ?? {}) });
+  } catch (err) {
+    console.error("[api/admin/sync/items#update]", err);
+    sendApiError(res, err, "db_error", "No se pudo guardar el vínculo.");
   }
 });
 

@@ -1,4 +1,4 @@
-import { itemHasCartDiscount } from "./cartItemPricing";
+import { cartItemPromoLabel, itemHasCartDiscount } from "./cartItemPricing";
 
 const CURRENCY_FORMATTER = new Intl.NumberFormat("es-AR", {
   style: "currency",
@@ -29,7 +29,8 @@ export function encodeWhatsAppText(text) {
 
 export function formatCartLine(item) {
   const lineTotal = item.unitPrice * item.quantity;
-  const promoSuffix = itemHasCartDiscount(item) ? ` (${item.discountPercent}% OFF)` : "";
+  const condition = item.offerCondition ? ` - ${item.offerCondition.toLowerCase()}` : "";
+  const promoSuffix = itemHasCartDiscount(item) ? ` (${cartItemPromoLabel(item)}${condition})` : "";
 
   return `${item.name} (${item.presentation}) x${item.quantity} ${SYMBOL.pointRight} ${formatPrice(lineTotal)}${promoSuffix}`;
 }

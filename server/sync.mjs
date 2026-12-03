@@ -1,0 +1,345 @@
+import crypto from "crypto";
+import { getSql } from "./db.mjs";
+
+// Sincronización con el sistema del local (lista_precios.html).
+// El sistema manda sus productos (stock, NP / en venta, oferta) y la web los
+// aplica a los productos vinculados.
+
+export class SyncError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export const NEW_BADGE_DAYS = 5;
+const PUBLIC_STOCK_CAP = 3; // al público solo le decimos "quedan pocas", no el stock real
+
+function getSyncKey() {
+  return process.env.SYNC_API_KEY?.trim() || "";
+}
+
+export function isSyncConfigured() {
+  return getSyncKey().length >= 16;
+}
+
+export function verifySyncKey(token) {
+  const key = getSyncKey();
+  if (!key || !token) return false;
+  const a = Buffer.from(String(token));
+  const b = Buffer.from(key);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// --- normalización -------------------------------------------------------
+
+const MEDIO_ALIASES = {
+  efectivo: ["efectivo"],
+  transferencia: ["transferencia"],
+  qr: ["qr"],
+  debito: ["debito"],
+  credito: ["credito"],
+  posnet: ["debito", "credito"],
+  tarjeta: ["debito", "credito"],
+  digital: ["transferencia", "qr"],
+};
+
+const TODOS = new Set(["ambos", "todos", "todo", "cualquiera", ""]);
+
+function normalizeKey(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+// Devuelve [] cuando la oferta vale con cualquier medio de pago.
+export function normalizeMedios(raw) {
+  const list = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
+  const out = new Set();
+  for (const entry of list) {
+    const key = normalizeKey(entry);
+    if (TODOS.has(key)) return [];
+    for (const medio of MEDIO_ALIASES[key] ?? []) out.add(medio);
+  }
+  const all = ["efectivo", "transferencia", "qr", "debito", "credito"];
+  if (all.every((m) => out.has(m))) return [];
+  return all.filter((m) => out.has(m));
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function toNumber(value) {
+  const n = Number(String(value ?? "").replace(/[^\d.,-]/g, "").replace(",", "."));
+  return Number.isFinite(n) ? n : NaN;
+}
+
+// Oferta simple vieja del sistema: { valor, modo: 'pct'|'monto', hasta }
+export function normalizeOferta(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const valor = toNumber(raw.valor);
+  if (!Number.isFinite(valor) || valor <= 0) return null;
+  const modo = raw.modo === "monto" ? "monto" : "pct";
+  if (modo === "pct" && valor >= 100) return null;
+  const hasta = DATE_RE.test(String(raw.hasta ?? "")) ? raw.hasta : "";
+  const desde = DATE_RE.test(String(raw.desde ?? "")) ? raw.desde : "";
+  const medios = normalizeMedios(raw.medios ?? raw.medio ?? raw.aplica);
+  return { valor, modo, ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}), medios };
+}
+
+// Reglas nuevas del sistema:
+// { tipo:'desc'|'cuotas', medios:[], escalones:['10','5'], minMonto:'', cuotas:3, recargo:'', hasta:'' }
+export function normalizeRegla(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const hasta = DATE_RE.test(String(raw.hasta ?? "")) ? raw.hasta : "";
+  const medios = normalizeMedios(raw.medios);
+  const minMonto = toNumber(raw.minMonto);
+  const base = {
+    ...(hasta ? { hasta } : {}),
+    medios,
+    ...(minMonto > 0 ? { minMonto } : {}),
+  };
+  if (raw.tipo === "cuotas") {
+    const cuotas = Math.round(toNumber(raw.cuotas));
+    if (!(cuotas >= 2 && cuotas <= 24)) return null;
+    const recargo = toNumber(raw.recargo);
+    return { tipo: "cuotas", cuotas, ...(recargo > 0 ? { recargo } : {}), ...base };
+  }
+  const escalones = (Array.isArray(raw.escalones) ? raw.escalones : [])
+    .map((x) => toNumber(x))
+    .map((x) => (Number.isFinite(x) && x > 0 && x < 100 ? x : 0));
+  if (!escalones.some((x) => x > 0)) return null;
+  return { tipo: "desc", escalones, ...base };
+}
+
+// Junta la oferta vieja y las reglas nuevas en una sola lista de ofertas.
+export function normalizeOfertas(raw) {
+  const out = [];
+  const vieja = normalizeOferta(raw?.oferta);
+  if (vieja) {
+    out.push(
+      vieja.modo === "monto"
+        ? { tipo: "monto", monto: vieja.valor, medios: vieja.medios, ...(vieja.hasta ? { hasta: vieja.hasta } : {}) }
+        : { tipo: "desc", escalones: [vieja.valor], medios: vieja.medios, ...(vieja.hasta ? { hasta: vieja.hasta } : {}) }
+    );
+  }
+  for (const regla of Array.isArray(raw?.reglas) ? raw.reglas : []) {
+    const n = normalizeRegla(regla);
+    if (n) out.push(n);
+  }
+  return out.slice(0, 10);
+}
+
+export function normalizeIncomingItem(raw) {
+  const id = String(raw?.id ?? "").trim();
+  if (!id) return null;
+  const stock = Number(raw?.stockQty);
+  const precio = Number(String(raw?.minorista ?? raw?.precio ?? "").replace(/[^\d.,]/g, "").replace(",", "."));
+  return {
+    id: id.slice(0, 120),
+    nombre: String(raw?.nombre ?? "").trim().slice(0, 300),
+    enVenta: Boolean(raw?.enVenta),
+    stockQty: Number.isFinite(stock) ? stock : 0,
+    sinStock: Boolean(raw?.sinStock),
+    precio: Number.isFinite(precio) && precio > 0 ? precio : null,
+    ofertas: normalizeOfertas(raw),
+  };
+}
+
+// --- lógica pura (testeable) -------------------------------------------
+
+function todayISO(now) {
+  // fecha de Argentina (UTC-3)
+  return new Date(now.getTime() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+export function ofertasVigentes(ofertas, now = new Date()) {
+  return (Array.isArray(ofertas) ? ofertas : []).filter((o) => isOfertaVigente(o, now));
+}
+
+export function isOfertaVigente(oferta, now = new Date()) {
+  if (!oferta) return false;
+  const hoy = todayISO(now);
+  if (oferta.desde && oferta.desde > hoy) return false;
+  if (oferta.hasta && oferta.hasta < hoy) return false;
+  return true;
+}
+
+// Estado público por vínculo: lo que el catálogo necesita para mostrar.
+export function buildPublicLinkState(row, now = new Date()) {
+  const stock = Number(row.stock_qty ?? row.stockQty ?? 0);
+  const sinStock = Boolean(row.sin_stock ?? row.sinStock);
+  const enVenta = Boolean(row.en_venta ?? row.enVenta);
+  const outOfStock = sinStock || !(stock > 0);
+  const since = row.en_venta_since ?? row.enVentaSince ?? null;
+  const sinceMs = since ? new Date(since).getTime() : NaN;
+  const isNew =
+    enVenta &&
+    !outOfStock &&
+    Number.isFinite(sinceMs) &&
+    now.getTime() - sinceMs < NEW_BADGE_DAYS * 24 * 3600 * 1000;
+  const ofertas = ofertasVigentes(row.oferta, now);
+  return {
+    productId: row.product_id ?? row.productId,
+    presentationLabel: row.presentation_label ?? row.presentationLabel ?? null,
+    variantId: row.variant_id ?? row.variantId ?? null,
+    visible: enVenta,
+    outOfStock,
+    stockLeft: outOfStock ? 0 : Math.min(Math.floor(stock), PUBLIC_STOCK_CAP),
+    isNew,
+    ofertas,
+  };
+}
+
+// --- base de datos ------------------------------------------------------
+
+export async function upsertSystemItems(rawItems) {
+  if (!Array.isArray(rawItems)) {
+    throw new SyncError("invalid_items", "Se esperaba una lista de productos.");
+  }
+  const items = rawItems.map(normalizeIncomingItem).filter(Boolean);
+  if (items.length > 5000) {
+    throw new SyncError("too_many_items", "Demasiados productos en un envío.");
+  }
+  const sql = getSql();
+  let changed = 0;
+  for (const item of items) {
+    const ofertaJson = item.ofertas.length ? JSON.stringify(item.ofertas) : null;
+    const rows = await sql`
+      INSERT INTO system_items (id, nombre, en_venta, en_venta_since, stock_qty, sin_stock, precio, oferta, updated_at)
+      VALUES (
+        ${item.id}, ${item.nombre}, ${item.enVenta},
+        ${item.enVenta ? new Date().toISOString() : null},
+        ${item.stockQty}, ${item.sinStock}, ${item.precio}, ${ofertaJson}::jsonb, now()
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        nombre = EXCLUDED.nombre,
+        en_venta_since = CASE
+          WHEN EXCLUDED.en_venta AND NOT system_items.en_venta THEN now()
+          WHEN NOT EXCLUDED.en_venta THEN NULL
+          ELSE system_items.en_venta_since
+        END,
+        en_venta = EXCLUDED.en_venta,
+        stock_qty = EXCLUDED.stock_qty,
+        sin_stock = EXCLUDED.sin_stock,
+        precio = EXCLUDED.precio,
+        oferta = EXCLUDED.oferta,
+        updated_at = now()
+      WHERE system_items.nombre IS DISTINCT FROM EXCLUDED.nombre
+         OR system_items.en_venta IS DISTINCT FROM EXCLUDED.en_venta
+         OR system_items.stock_qty IS DISTINCT FROM EXCLUDED.stock_qty
+         OR system_items.sin_stock IS DISTINCT FROM EXCLUDED.sin_stock
+         OR system_items.precio IS DISTINCT FROM EXCLUDED.precio
+         OR system_items.oferta IS DISTINCT FROM EXCLUDED.oferta
+      RETURNING id
+    `;
+    changed += rows.length;
+  }
+  const pending = await sql`
+    SELECT count(*)::int AS n FROM system_items
+    WHERE en_venta AND product_id IS NULL AND NOT ignored
+  `;
+  return { received: items.length, changed, pendingLinks: pending[0]?.n ?? 0 };
+}
+
+export async function listPublicSyncState(now = new Date()) {
+  const sql = getSql();
+  const enforceNp = await getEnforceNp();
+  const rows = await sql`
+    SELECT s.product_id, s.presentation_label, s.variant_id, s.en_venta, s.en_venta_since,
+           s.stock_qty, s.sin_stock, s.oferta
+    FROM system_items s
+    JOIN products p ON p.id = s.product_id
+    WHERE NOT s.ignored
+  `;
+  const links = rows.map((row) => buildPublicLinkState(row, now));
+  return enforceNp ? links : links.map((link) => ({ ...link, visible: true, isNew: link.isNew }));
+}
+
+export async function getPublicSyncPayload(now = new Date()) {
+  const enforceNp = await getEnforceNp();
+  const links = await listPublicSyncState(now);
+  return { links, enforceNp };
+}
+
+function mapAdminRow(row) {
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    enVenta: row.en_venta,
+    enVentaSince: row.en_venta_since,
+    stockQty: Number(row.stock_qty),
+    sinStock: row.sin_stock,
+    precio: row.precio === null ? null : Number(row.precio),
+    oferta: row.oferta,
+    productId: row.product_id,
+    presentationLabel: row.presentation_label,
+    variantId: row.variant_id,
+    ignored: row.ignored,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function listSystemItemsForAdmin() {
+  const sql = getSql();
+  const rows = await sql`SELECT * FROM system_items ORDER BY nombre ASC`;
+  return rows.map(mapAdminRow);
+}
+
+export async function updateSystemItemLink(id, input) {
+  const sql = getSql();
+  const productId = input?.productId ? String(input.productId).trim() : null;
+  const presentationLabel = input?.presentationLabel ? String(input.presentationLabel).trim() : null;
+  const variantId = input?.variantId ? String(input.variantId).trim() : null;
+  const ignored = Boolean(input?.ignored);
+  if (productId) {
+    const exists = await sql`SELECT 1 FROM products WHERE id = ${productId} LIMIT 1`;
+    if (!exists.length) throw new SyncError("product_not_found", "El producto de la web no existe.");
+  }
+  const rows = await sql`
+    UPDATE system_items
+    SET product_id = ${ignored ? null : productId},
+        presentation_label = ${ignored ? null : presentationLabel},
+        variant_id = ${ignored ? null : variantId},
+        ignored = ${ignored}
+    WHERE id = ${id}
+    RETURNING *
+  `;
+  if (!rows.length) throw new SyncError("item_not_found", "Ese producto del sistema no existe.");
+  return mapAdminRow(rows[0]);
+}
+
+export async function updateSystemItemLinks(list) {
+  if (!Array.isArray(list) || list.length > 2000) {
+    throw new SyncError("invalid_links", "Lista de vínculos inválida.");
+  }
+  const results = [];
+  for (const entry of list) {
+    results.push(await updateSystemItemLink(String(entry?.id ?? ""), entry));
+  }
+  return results;
+}
+
+// --- Ajuste: "solo se ve en la web lo que tiene NP activado" -------------
+// Arranca apagado, para poder vincular todo con calma antes de que se oculte nada.
+
+export async function getEnforceNp() {
+  const sql = getSql();
+  try {
+    const rows = await sql`SELECT value FROM app_settings WHERE key = 'enforce_np' LIMIT 1`;
+    return rows[0]?.value === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function setEnforceNp(enabled) {
+  const sql = getSql();
+  const value = JSON.stringify(Boolean(enabled));
+  await sql`
+    INSERT INTO app_settings (key, value, updated_at) VALUES ('enforce_np', ${value}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+  `;
+  return Boolean(enabled);
+}

@@ -59,7 +59,8 @@ export default function FlavorPickerPanel({
     selectedVariant &&
     !selectedVariant.outOfStock &&
     !line.outOfStock &&
-    currentPresentation;
+    currentPresentation &&
+    !currentPresentation.outOfStock;
 
   const handleAdd = () => {
     if (!canAdd) return;

@@ -1,0 +1,236 @@
+// Aplica al catálogo lo que manda el sistema del local:
+// - visible solo lo que está "En venta" (NP activado)
+// - sin stock por tamaño / sabor
+// - "¡Últimas N unidades!"
+// - cartel NUEVO
+// - ofertas por producto con medios de pago
+//
+// Los productos de la web que NO están vinculados con el sistema se muestran como siempre.
+
+export const LOW_STOCK_THRESHOLD = 2;
+
+const MEDIO_LABELS = {
+  efectivo: "efectivo",
+  transferencia: "transferencia",
+  qr: "QR",
+  debito: "débito",
+  credito: "crédito",
+};
+
+export function describeMedios(medios) {
+  if (!Array.isArray(medios) || medios.length === 0) return "Con todos los medios de pago";
+  const has = (m) => medios.includes(m);
+  const parts = [];
+  if (has("efectivo")) parts.push("efectivo");
+  if (has("transferencia") && has("qr")) parts.push("transferencia/QR");
+  else {
+    if (has("transferencia")) parts.push("transferencia");
+    if (has("qr")) parts.push("QR");
+  }
+  if (has("debito") && has("credito")) parts.push("tarjeta");
+  else {
+    if (has("debito")) parts.push("débito");
+    if (has("credito")) parts.push("crédito");
+  }
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} o ${parts.at(-1)}` : parts[0];
+  return `Pagando con ${list}`;
+}
+
+export function mediosIcon(medios) {
+  if (!Array.isArray(medios) || medios.length === 0) return "💳";
+  if (medios.every((m) => m === "efectivo" || m === "transferencia" || m === "qr")) return "💵";
+  return "💳";
+}
+
+export { MEDIO_LABELS };
+
+function formatMoney(value) {
+  return `$${Math.round(value).toLocaleString("es-AR")}`;
+}
+
+function formatPct(value) {
+  return `${Number(value).toLocaleString("es-AR", { maximumFractionDigits: 2 })}%`;
+}
+
+function mediosSuffix(medios) {
+  const text = describeMedios(medios);
+  return text.startsWith("Con todos") ? "" : ` · ${text.replace("Pagando con ", "con ")}`;
+}
+
+function minMontoSuffix(oferta) {
+  return oferta.minMonto > 0 ? ` · superando ${formatMoney(oferta.minMonto)}` : "";
+}
+
+// Texto para ofertas que no cambian el precio de 1 unidad (escalones, monto mínimo, cuotas)
+export function describeOfertaExtra(oferta) {
+  if (oferta.tipo === "cuotas") {
+    const base = `${oferta.cuotas} cuotas ${oferta.recargo > 0 ? `con ${formatPct(oferta.recargo)} de recargo` : "sin interés"}`;
+    return { icon: "💳", text: base + mediosSuffix(oferta.medios) + minMontoSuffix(oferta), badge: `${oferta.cuotas} CUOTAS` };
+  }
+  if (oferta.tipo === "desc") {
+    const esc = oferta.escalones ?? [];
+    const last = esc.length - 1;
+    const parts = esc
+      .map((v, i) => {
+        if (!(v > 0)) return null;
+        const which = i === last && esc.length > 1 ? `desde la ${i + 1}ª unidad` : esc.length > 1 ? `${i + 1}ª unidad` : "";
+        return `${which ? `${which} ` : ""}${formatPct(v)} OFF`.trim();
+      })
+      .filter(Boolean);
+    const firstPaid = esc.findIndex((v) => v > 0);
+    const badge = esc.length > 1 && firstPaid > 0 ? `${firstPaid + 1}ª AL ${formatPct(esc[firstPaid])}` : "PROMO";
+    return {
+      icon: mediosIcon(oferta.medios),
+      text: parts.join(", ") + mediosSuffix(oferta.medios) + minMontoSuffix(oferta),
+      badge,
+    };
+  }
+  if (oferta.tipo === "monto") {
+    return { icon: mediosIcon(oferta.medios), text: `${formatMoney(oferta.monto)} OFF` + mediosSuffix(oferta.medios), badge: "PROMO" };
+  }
+  return null;
+}
+
+// ¿La oferta cambia directamente el precio de 1 unidad?
+function isPriceOffer(oferta) {
+  if (oferta.minMonto > 0) return false;
+  if (oferta.tipo === "monto") return oferta.monto > 0;
+  return oferta.tipo === "desc" && oferta.escalones?.length === 1 && oferta.escalones[0] > 0;
+}
+
+function offersToPresentationFields(ofertas, price) {
+  if (!ofertas?.length) return {};
+  const fields = {};
+  const priceOffer = ofertas.find(isPriceOffer);
+  if (priceOffer) {
+    const condition = { offerCondition: describeMedios(priceOffer.medios), offerIcon: mediosIcon(priceOffer.medios) };
+    if (priceOffer.tipo === "monto") {
+      const amount = Math.round(priceOffer.monto);
+      if (amount > 0 && amount < price) Object.assign(fields, condition, { discountAmount: amount, discountPercent: undefined });
+    } else {
+      const pct = Math.round(priceOffer.escalones[0]);
+      if (pct >= 1 && pct <= 99) Object.assign(fields, condition, { discountPercent: pct });
+    }
+  }
+  const extras = ofertas
+    .filter((o) => o !== priceOffer)
+    .map(describeOfertaExtra)
+    .filter(Boolean);
+  if (extras.length) {
+    fields.offerExtras = extras.map(({ icon, text }) => ({ icon, text }));
+    if (!fields.discountPercent && !fields.discountAmount) fields.extraBadge = extras[0].badge;
+  }
+  return fields;
+}
+
+function collectOffers(states) {
+  const seen = new Set();
+  const out = [];
+  for (const s of states) {
+    for (const o of s.ofertas ?? []) {
+      const key = JSON.stringify(o);
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(o);
+      }
+    }
+  }
+  return out;
+}
+
+function aggregate(states) {
+  const visibleStates = states.filter((s) => s.visible);
+  if (!visibleStates.length) return { visible: false };
+  const inStock = visibleStates.filter((s) => !s.outOfStock);
+  const stockLeft = inStock.reduce((sum, s) => sum + (Number(s.stockLeft) || 0), 0);
+  return {
+    visible: true,
+    outOfStock: inStock.length === 0,
+    lowStock: inStock.length > 0 && stockLeft > 0 && stockLeft <= LOW_STOCK_THRESHOLD ? stockLeft : 0,
+    isNew: visibleStates.some((s) => s.isNew),
+    ofertas: collectOffers(visibleStates),
+  };
+}
+
+export function applySyncState(products, links) {
+  if (!Array.isArray(products)) return [];
+  if (!Array.isArray(links) || links.length === 0) return products;
+
+  const byProduct = new Map();
+  for (const link of links) {
+    if (!link?.productId) continue;
+    if (!byProduct.has(link.productId)) byProduct.set(link.productId, []);
+    byProduct.get(link.productId).push(link);
+  }
+
+  const result = [];
+  for (const product of products) {
+    const productLinks = byProduct.get(product.id);
+    if (!productLinks) {
+      result.push(product);
+      continue;
+    }
+
+    const whole = productLinks.filter((l) => !l.presentationLabel && !l.variantId);
+
+    // --- presentaciones (tamaños)
+    const presentations = [];
+    for (const presentation of product.presentations ?? []) {
+      const own = productLinks.filter(
+        (l) => l.presentationLabel && l.presentationLabel === presentation.label && !l.variantId
+      );
+      const withVariant = productLinks.filter(
+        (l) => l.presentationLabel === presentation.label && l.variantId
+      );
+      const states = own.length ? own : withVariant.length ? withVariant : whole;
+      if (!states.length) {
+        presentations.push(presentation); // tamaño sin vincular: se muestra como antes
+        continue;
+      }
+      const agg = aggregate(states);
+      if (!agg.visible) continue;
+      presentations.push({
+        ...presentation,
+        outOfStock: agg.outOfStock,
+        ...(agg.lowStock ? { lowStock: agg.lowStock } : {}),
+        ...offersToPresentationFields(agg.ofertas, presentation.price),
+        ...(agg.isNew ? { isNew: true } : {}),
+      });
+    }
+    if (!presentations.length) continue;
+
+    // --- sabores
+    let variants = product.variants ?? [];
+    if (variants.length) {
+      variants = variants
+        .map((variant) => {
+          const states = productLinks.filter((l) => l.variantId === variant.id);
+          if (!states.length) return variant;
+          const agg = aggregate(states);
+          if (!agg.visible) return null;
+          return { ...variant, outOfStock: Boolean(variant.outOfStock) || agg.outOfStock };
+        })
+        .filter(Boolean);
+      if (!variants.length) continue;
+    }
+
+    const sellable = presentations.filter((p) => !p.outOfStock);
+    const variantsAllOut = variants.length > 0 && variants.every((v) => v.outOfStock);
+    const outOfStock = Boolean(product.outOfStock) || sellable.length === 0 || variantsAllOut;
+    const isNew = !outOfStock && presentations.some((p) => p.isNew);
+
+    // el primer tamaño que se muestra es uno con stock
+    const ordered = sellable.length && presentations[0].outOfStock
+      ? [...sellable, ...presentations.filter((p) => p.outOfStock)]
+      : presentations;
+
+    result.push({
+      ...product,
+      presentations: ordered,
+      variants,
+      outOfStock,
+      ...(isNew ? { isNew: true } : {}),
+    });
+  }
+  return result;
+}

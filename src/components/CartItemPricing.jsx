@@ -1,5 +1,5 @@
 import { formatPrice } from "../utils/whatsapp";
-import { itemHasCartDiscount } from "../utils/cartItemPricing";
+import { cartItemPromoLabel, itemHasCartDiscount } from "../utils/cartItemPricing";
 import ProductPromoBadge from "./ProductPromoBadge";
 
 export default function CartItemPricing({ item }) {
@@ -13,7 +13,8 @@ export default function CartItemPricing({ item }) {
         <span className="product-price-list">{formatPrice(item.listPrice)}</span>{" "}
         <span className="product-price-sale">{formatPrice(item.unitPrice)} c/u</span>
       </span>
-      <ProductPromoBadge promoLabel={`${item.discountPercent}% OFF`} />
+      <ProductPromoBadge promoLabel={cartItemPromoLabel(item)} />
+      {item.offerCondition && <span className="cart-item-offer-condition">{item.offerCondition}</span>}
     </div>
   );
 }

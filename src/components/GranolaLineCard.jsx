@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import QuantitySelector from "./QuantitySelector";
 import ProductPresentationPrice from "./ProductPresentationPrice";
 import ProductPromoBadge from "./ProductPromoBadge";
+import ProductNewBadge from "./ProductNewBadge";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
 import { normalizeProductName } from "../utils/productName";
 import { flavorLineShowsPresentationsOnCard } from "../utils/mixFrutosSecosShelf";
@@ -38,7 +39,8 @@ export default function GranolaLineCard({
     <article className="product-card granola-line-card">
       <div className="product-media">
         <img src={line.image} alt={displayName} className="product-image" loading="lazy" />
-        <ProductPromoBadge promoLabel={presentationPricing?.promoLabel ?? null} />
+        <ProductPromoBadge promoLabel={presentationPricing?.promoLabel ?? currentPresentation?.extraBadge ?? null} />
+        <ProductNewBadge isNew={line.isNew} />
       </div>
       <div className="product-content">
         <h3>{displayName}</h3>

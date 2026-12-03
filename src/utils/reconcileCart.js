@@ -9,8 +9,16 @@ function cartItemMatchesCatalogSnapshot(item, nextItem) {
     nextItem.unitPrice === item.unitPrice &&
     nextItem.listPrice === item.listPrice &&
     (nextItem.discountPercent ?? null) === (item.discountPercent ?? null) &&
+    (nextItem.discountAmount ?? null) === (item.discountAmount ?? null) &&
+    (nextItem.offerCondition ?? null) === (item.offerCondition ?? null) &&
     nextItem.presentation === item.presentation
   );
+}
+
+function stripMissingDiscountFields(nextItem, priceFields) {
+  for (const key of ["discountPercent", "discountAmount", "offerCondition"]) {
+    if (!priceFields[key]) delete nextItem[key];
+  }
 }
 
 function buildCatalogIndexes(products) {
@@ -54,7 +62,7 @@ export function reconcileCartItems(cartItems, products) {
 
       const presentation = line.presentations.find((entry) => entry.label === item.presentation);
 
-      if (!presentation) {
+      if (!presentation || presentation.outOfStock) {
         removedCount += 1;
         continue;
       }
@@ -71,9 +79,7 @@ export function reconcileCartItems(cartItems, products) {
         ...priceFields,
       };
 
-      if (!priceFields.discountPercent) {
-        delete nextItem.discountPercent;
-      }
+      stripMissingDiscountFields(nextItem, priceFields);
 
       if (!cartItemMatchesCatalogSnapshot(item, nextItem)) {
         updatedCount += 1;
@@ -92,7 +98,7 @@ export function reconcileCartItems(cartItems, products) {
 
     const presentation = product.presentations.find((entry) => entry.label === item.presentation);
 
-    if (!presentation) {
+    if (!presentation || presentation.outOfStock) {
       removedCount += 1;
       continue;
     }
@@ -107,9 +113,7 @@ export function reconcileCartItems(cartItems, products) {
       ...priceFields,
     };
 
-    if (!priceFields.discountPercent) {
-      delete nextItem.discountPercent;
-    }
+    stripMissingDiscountFields(nextItem, priceFields);
 
     if (!cartItemMatchesCatalogSnapshot(item, nextItem)) {
       updatedCount += 1;

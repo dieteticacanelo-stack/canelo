@@ -36,7 +36,8 @@ export default function QuantitySelector({
               type="button"
               role="radio"
               aria-checked={isSelected}
-              className={`presentation-chip ${isSelected ? "active" : ""}`}
+              className={`presentation-chip ${isSelected ? "active" : ""} ${presentation.outOfStock ? "out-of-stock" : ""}`.trim()}
+              title={presentation.outOfStock ? "Sin stock" : undefined}
               onClick={() => onChange(presentation.label)}
             >
               {presentation.label}

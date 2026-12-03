@@ -3,6 +3,7 @@ import QuantitySelector from "./QuantitySelector";
 import ProductNutritionBadges from "./ProductNutritionBadges";
 import ProductPresentationPrice from "./ProductPresentationPrice";
 import ProductPromoBadge from "./ProductPromoBadge";
+import ProductNewBadge from "./ProductNewBadge";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
 import ProductTitleBlock from "./ProductTitleBlock";
 import { normalizeProductName } from "../utils/productName";
@@ -34,8 +35,10 @@ export default function ProductCard({ product, onAddToCart, preview = false }) {
     [product.category, product.name]
   );
 
+  const isUnavailable = Boolean(product.outOfStock || currentPresentation?.outOfStock);
+
   const handleAdd = () => {
-    if (product.outOfStock) return;
+    if (isUnavailable) return;
     onAddToCart(product, currentPresentation);
   };
 
@@ -48,7 +51,8 @@ export default function ProductCard({ product, onAddToCart, preview = false }) {
           className="product-image"
           loading="lazy"
         />
-        <ProductPromoBadge promoLabel={presentationPricing.promoLabel} />
+        <ProductPromoBadge promoLabel={presentationPricing?.promoLabel ?? currentPresentation?.extraBadge ?? null} />
+        <ProductNewBadge isNew={product.isNew} />
       </div>
       <div className="product-content">
         <ProductTitleBlock
@@ -74,11 +78,11 @@ export default function ProductCard({ product, onAddToCart, preview = false }) {
           <p className="product-preview-note">Vista previa del catálogo</p>
         ) : (
           <button
-            className={`button primary ${product.outOfStock ? "disabled" : ""}`.trim()}
+            className={`button primary ${isUnavailable ? "disabled" : ""}`.trim()}
             onClick={handleAdd}
-            disabled={product.outOfStock}
+            disabled={isUnavailable}
           >
-            {product.outOfStock ? "Sin stock" : "Agregar al carrito"}
+            {isUnavailable ? "Sin stock" : "Agregar al carrito"}
           </button>
         )}
       </div>

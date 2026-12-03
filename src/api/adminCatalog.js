@@ -138,3 +138,39 @@ export async function deleteProduct(productId) {
   });
   return payload.result;
 }
+
+// --- Sistema del local ---------------------------------------------------
+
+export async function fetchSystemItems() {
+  const payload = await requestJson("/api/admin/sync/items", {
+    fallbackCode: "sync_items_failed",
+    fallbackMessage: "No se pudieron leer los productos del sistema.",
+  });
+  return payload.items ?? [];
+}
+
+export async function saveSystemLinks(links) {
+  const payload = await requestJson("/api/admin/sync/items", {
+    method: "PUT",
+    body: { links },
+    fallbackCode: "sync_links_failed",
+    fallbackMessage: "No se pudieron guardar los vínculos.",
+  });
+  return payload.items ?? [];
+}
+
+export async function fetchSyncSettings() {
+  return requestJson("/api/admin/sync/settings", {
+    fallbackCode: "sync_settings_failed",
+    fallbackMessage: "No se pudo leer el ajuste.",
+  });
+}
+
+export async function saveSyncSettings(settings) {
+  return requestJson("/api/admin/sync/settings", {
+    method: "PUT",
+    body: settings,
+    fallbackCode: "sync_settings_failed",
+    fallbackMessage: "No se pudo guardar el ajuste.",
+  });
+}

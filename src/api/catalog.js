@@ -1,7 +1,20 @@
+// Estado que manda el sistema del local (stock, NP, ofertas). Si falla, el catálogo sigue igual.
+async function fetchSyncLinks() {
+  try {
+    const response = await fetch("/api/sync/state");
+    if (!response.ok) return [];
+    const { links } = await response.json();
+    return Array.isArray(links) ? links : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchCatalogFromApi() {
-  const [categoriesResponse, productsResponse] = await Promise.all([
+  const [categoriesResponse, productsResponse, syncLinks] = await Promise.all([
     fetch("/api/categories"),
     fetch("/api/products"),
+    fetchSyncLinks(),
   ]);
 
   if (!categoriesResponse.ok || !productsResponse.ok) {
@@ -23,5 +36,5 @@ export async function fetchCatalogFromApi() {
     .filter(Boolean)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "es"));
 
-  return { categories, products: products ?? [] };
+  return { categories, products: products ?? [], syncLinks };
 }

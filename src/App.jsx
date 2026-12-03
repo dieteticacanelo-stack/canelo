@@ -7,6 +7,7 @@ import ProductCard from "./components/ProductCard";
 import GranolaLineCard from "./components/GranolaLineCard";
 import FlavorLineCard from "./components/FlavorLineCard";
 import FlavorPickerPanel from "./components/FlavorPickerPanel";
+import SystemSyncPanel from "./components/SystemSyncPanel";
 import CartAddToast from "./components/CartAddToast";
 import CartDrawer from "./components/CartDrawer";
 import ExitConfirmDialog from "./components/ExitConfirmDialog";
@@ -15,6 +16,7 @@ import { useCart } from "./context/CartContext";
 import useBodyScrollLock from "./hooks/useBodyScrollLock";
 import useBrowserBackNavigation from "./hooks/useBrowserBackNavigation";
 import { fetchCatalogFromApi } from "./api/catalog";
+import { applySyncState } from "./utils/applySyncState";
 import { clearCatalogLocalStorage } from "./utils/catalogCategories";
 import { buildDisplayCategoryOrder } from "./utils/buildDisplayCategoryOrder";
 import {
@@ -216,6 +218,9 @@ export default function App() {
     prevTotalItemsRef.current = totals.totalItems;
   }, [totals.totalItems]);
   const [products, setProducts] = useState([]);
+  const [syncLinks, setSyncLinks] = useState([]);
+  // Catálogo que ve el cliente: aplica stock / NP / ofertas del sistema del local.
+  const catalogProducts = useMemo(() => applySyncState(products, syncLinks), [products, syncLinks]);
   const [categoryRows, setCategoryRows] = useState([]);
   const [newCategory, setNewCategory] = useState("");
   const [categoryAdminError, setCategoryAdminError] = useState("");
@@ -388,9 +393,10 @@ export default function App() {
     return fallbackProducts.length > 0;
   }, []);
 
-  const mergeApiCatalogInState = useCallback(({ categories: apiCategories, products: apiProducts }) => {
+  const mergeApiCatalogInState = useCallback(({ categories: apiCategories, products: apiProducts, syncLinks: apiSyncLinks }) => {
     const sanitizedProducts = sanitizeProducts(apiProducts);
     setProducts(sanitizedProducts);
+    setSyncLinks(Array.isArray(apiSyncLinks) ? apiSyncLinks : []);
     setCategoryRows(apiCategories);
     return sanitizedProducts.length > 0 || apiCategories.length > 0;
   }, []);
@@ -536,7 +542,7 @@ export default function App() {
       return;
     }
 
-    const { removedCount, updatedCount } = reconcileWithCatalog(products);
+    const { removedCount, updatedCount } = reconcileWithCatalog(catalogProducts);
     if (removedCount > 0) {
       setCartReconcileNotice(
         removedCount === 1
@@ -552,15 +558,15 @@ export default function App() {
     }
 
     setCartReconcileNotice("");
-  }, [products, reconcileWithCatalog]);
+  }, [catalogProducts, reconcileWithCatalog]);
 
   const visibleProducts = useMemo(() => {
     if (selectedProductId) {
-      const product = products.find((item) => item.id === selectedProductId);
+      const product = catalogProducts.find((item) => item.id === selectedProductId);
       return product ? [product] : [];
     }
 
-    let filtered = products;
+    let filtered = catalogProducts;
 
     if (selectedCategory !== "Todas") {
       if (isVeganFilterCategory(selectedCategory)) {
@@ -584,7 +590,7 @@ export default function App() {
     }
 
     return filtered;
-  }, [products, selectedCategory, selectedProductId, categorySearch]);
+  }, [catalogProducts, selectedCategory, selectedProductId, categorySearch]);
 
   const sortCategoryEntries = useCallback(
     (entries) =>
@@ -658,7 +664,7 @@ export default function App() {
       : allCategories;
 
     const productMatches = normalizedSearch
-      ? products
+      ? catalogProducts
           .filter(
             (product) =>
               product.name.toLowerCase().includes(normalizedSearch) ||
@@ -668,7 +674,7 @@ export default function App() {
       : [];
 
     return { categories: categoryMatches, products: productMatches };
-  }, [allCategories, categorySearch, products]);
+  }, [allCategories, categorySearch, catalogProducts]);
 
   const hasCatalogSearchSuggestions =
     catalogSearchSuggestions.categories.length > 0 ||
@@ -696,7 +702,7 @@ export default function App() {
     promoSearchValue.trim().length > 0 && promoSearchProducts.length === 0;
 
   const categoryProductCount = useMemo(() => {
-    return products.reduce((acc, product) => {
+    return catalogProducts.reduce((acc, product) => {
       const normalizedCategory = normalizeCategoryName(product.category || "Sin tacc");
       acc[normalizedCategory] = (acc[normalizedCategory] ?? 0) + 1;
       if (product.isVegan) {
@@ -710,7 +716,7 @@ export default function App() {
       }
       return acc;
     }, {});
-  }, [products]);
+  }, [catalogProducts]);
 
   const visibleCategoryChips = useMemo(
     () =>
@@ -1779,6 +1785,13 @@ export default function App() {
               onAdminAccessClick={handleAdminAccessClick}
             />
           </>
+        )}
+
+        {isAdmin && activeView === "gestion" && (
+          <SystemSyncPanel
+            products={products}
+            onLinksSaved={() => refreshCatalogFromApi()}
+          />
         )}
 
         {isAdmin && activeView === "gestion" && (
