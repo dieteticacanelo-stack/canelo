@@ -402,7 +402,7 @@ export default function App() {
   }, []);
 
   const refreshCatalogFromApi = useCallback(
-    async ({ showRefreshing = false } = {}) => {
+    async ({ showRefreshing = false, background = false } = {}) => {
       if (showRefreshing) {
         setIsCatalogRefreshing(true);
       }
@@ -419,6 +419,8 @@ export default function App() {
         );
         return hasData;
       } catch {
+        // en una actualización en segundo plano, si falla internet dejamos lo que ya se ve
+        if (background) return false;
         setIsCatalogApiAvailable(false);
         setCatalogLoadStatus("offline");
         const hasData = applyOfflineCatalog();
@@ -451,6 +453,27 @@ export default function App() {
       cancelled = true;
     };
   }, [refreshCatalogFromApi]);
+
+  // Mantener la tienda al día mientras el cliente la tiene abierta:
+  // cada 90 segundos y cada vez que vuelve a la pestaña (no en modo admin, para no pisar ediciones).
+  useEffect(() => {
+    if (isAdmin) return undefined;
+    let lastRefresh = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastRefresh < 20_000) return;
+      lastRefresh = Date.now();
+      refreshCatalogFromApi({ background: true });
+    };
+    const interval = window.setInterval(refresh, 90_000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [isAdmin, refreshCatalogFromApi]);
 
   useEffect(() => {
     setProducts((currentProducts) => {
@@ -546,8 +569,8 @@ export default function App() {
     if (removedCount > 0) {
       setCartReconcileNotice(
         removedCount === 1
-          ? "Quitamos 1 producto del carrito porque ya no está disponible."
-          : `Quitamos ${removedCount} productos del carrito porque ya no están disponibles.`
+          ? "Quitamos 1 producto del carrito porque se quedó sin stock o ya no está disponible."
+          : `Quitamos ${removedCount} productos del carrito porque se quedaron sin stock o ya no están disponibles.`
       );
       return;
     }

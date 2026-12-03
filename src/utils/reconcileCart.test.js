@@ -62,4 +62,18 @@ describe("reconcileCartItems", () => {
     expect(nextItems[0].listPrice).toBe(16000);
     expect(nextItems[0].discountPercent).toBeUndefined();
   });
+
+  it("saca del carrito un tamaño que se quedó sin stock", () => {
+    const items = [
+      { key: "almendra-500g", productId: "almendra", name: "Almendra", presentation: "500g",
+        unitPrice: 16000, listPrice: 16000, quantity: 2, image: "img.jpg" },
+    ];
+    const products = [
+      { id: "almendra", name: "Almendra", image: "img.jpg",
+        presentations: [{ label: "500g", price: 16000, outOfStock: true }, { label: "1kg", price: 30000 }] },
+    ];
+    const { items: nextItems, removedCount } = reconcileCartItems(items, products);
+    expect(removedCount).toBe(1);
+    expect(nextItems).toEqual([]);
+  });
 });
