@@ -1,3 +1,4 @@
+import { resolveInputImageRefs } from "./imageRefs.mjs";
 import { getSql } from "./db.mjs";
 import { categoriesReferencedByProducts } from "../src/utils/categoriesReferencedByProducts.js";
 import { normalizeCategoryLabel } from "../src/utils/catalogCategories.js";
@@ -370,7 +371,8 @@ export async function deleteCategory({ name }) {
   };
 }
 
-async function buildProductPayload(sql, input, { baseProduct } = {}) {
+async function buildProductPayload(sql, rawInput, { baseProduct } = {}) {
+  const input = await resolveInputImageRefs(sql, rawInput);
   const isCreate = !baseProduct;
   const normalizedName = input?.name !== undefined ? normalizeText(input.name) : baseProduct?.name ?? "";
   const normalizedImage =

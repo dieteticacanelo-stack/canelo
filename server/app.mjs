@@ -35,6 +35,7 @@ import {
   verifyAdminToken,
 } from "./auth.mjs";
 import { getSql } from "./db.mjs";
+import { decodeDataUri, isDataUri, pickStoredImage, withImageRefs } from "./imageRefs.mjs";
 import {
   SyncError,
   isSyncConfigured,
@@ -196,9 +197,12 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
-app.get("/api/categories", async (_req, res) => {
+app.get("/api/categories", async (req, res) => {
   try {
     const categories = await listCategories();
+    if (!("fresh" in req.query)) {
+      res.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=600");
+    }
     res.json({ categories });
   } catch (err) {
     console.error("[api/categories]", err);
@@ -210,7 +214,11 @@ app.get("/api/products", async (req, res) => {
   try {
     const category = typeof req.query.category === "string" ? req.query.category : undefined;
     const products = await listProducts({ category });
-    res.json({ products });
+    // el CDN de Vercel guarda la lista unos segundos; Gestión pide "?fresh" para ver lo último
+    if (!("fresh" in req.query)) {
+      res.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=600");
+    }
+    res.json({ products: products.map(withImageRefs) });
   } catch (err) {
     console.error("[api/products]", err);
     res.status(500).json({ error: "db_error" });
@@ -219,8 +227,8 @@ app.get("/api/products", async (req, res) => {
 
 // --- Barra de novedades -----------------------------------------------
 
-app.get("/api/announcements", async (_req, res) => {
-  res.set("Cache-Control", "no-store");
+app.get("/api/announcements", async (req, res) => {
+  res.set("Cache-Control", "fresh" in req.query ? "no-store" : "public, max-age=0, s-maxage=30, stale-while-revalidate=600");
   res.json({ announcements: await getAnnouncements() });
 });
 
@@ -233,8 +241,8 @@ app.put("/api/admin/announcements", requireAdminAuth, async (req, res) => {
   }
 });
 
-app.get("/api/site", async (_req, res) => {
-  res.set("Cache-Control", "no-store");
+app.get("/api/site", async (req, res) => {
+  res.set("Cache-Control", "fresh" in req.query ? "no-store" : "public, max-age=0, s-maxage=30, stale-while-revalidate=600");
   res.json({ site: await getSite() });
 });
 
@@ -337,6 +345,38 @@ app.put("/api/admin/sync/items/:id", requireAdminAuth, async (req, res) => {
   }
 });
 
+// Foto de un producto (o de un sabor). La dirección incluye un código que cambia
+// cuando cambia la foto, así que se puede guardar para siempre en el navegador y el CDN.
+async function sendProductImage(req, res, variantId) {
+  try {
+    const sql = getSql();
+    const rows = await sql`SELECT image, variants FROM products WHERE id = ${req.params.id} LIMIT 1`;
+    const image = pickStoredImage(rows[0], variantId);
+    if (!image) {
+      res.status(404).end();
+      return;
+    }
+    if (!isDataUri(image)) {
+      res.redirect(302, image);
+      return;
+    }
+    const decoded = decodeDataUri(image);
+    if (!decoded) {
+      res.status(404).end();
+      return;
+    }
+    res.set("Content-Type", decoded.mime);
+    res.set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+    res.send(decoded.buffer);
+  } catch (err) {
+    console.error("[api/img]", err);
+    res.status(500).end();
+  }
+}
+
+app.get("/api/img/:id", (req, res) => sendProductImage(req, res, null));
+app.get("/api/img/:id/v/:variantId", (req, res) => sendProductImage(req, res, req.params.variantId));
+
 app.get("/api/products/:id", async (req, res) => {
   try {
     const product = await getProductById(req.params.id);
@@ -344,7 +384,7 @@ app.get("/api/products/:id", async (req, res) => {
       res.status(404).json({ error: "not_found" });
       return;
     }
-    res.json({ product });
+    res.json({ product: withImageRefs(product) });
   } catch (err) {
     console.error("[api/products/:id]", err);
     res.status(500).json({ error: "db_error" });
@@ -407,7 +447,7 @@ app.post("/api/products", requireAdminAuth, async (req, res) => {
   try {
     const product = await createProduct(req.body ?? {});
     console.info("[audit]", { ...actionMeta, result: "ok", productId: product.id });
-    res.status(201).json({ product });
+    res.status(201).json({ product: withImageRefs(product) });
   } catch (err) {
     console.error("[api/products#create]", { ...actionMeta, result: "error", err });
     sendApiError(res, err, "db_error", "No se pudo crear el producto.");
@@ -419,7 +459,7 @@ app.put("/api/products/:id", requireAdminAuth, async (req, res) => {
   try {
     const product = await updateProduct(req.params.id, req.body ?? {});
     console.info("[audit]", { ...actionMeta, result: "ok", productId: product.id });
-    res.json({ product });
+    res.json({ product: withImageRefs(product) });
   } catch (err) {
     console.error("[api/products#update]", { ...actionMeta, result: "error", err });
     sendApiError(res, err, "db_error", "No se pudo actualizar el producto.");

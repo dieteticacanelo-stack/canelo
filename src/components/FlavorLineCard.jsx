@@ -59,7 +59,7 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
   return (
     <article className="product-card flavor-line-card">
       <div className="product-media">
-        <img src={line.image} alt={displayName} className="product-image" loading="lazy" />
+        <img src={line.image} alt={displayName} className="product-image" loading="lazy" decoding="async" />
         <ProductPromoBadge promoLabel={presentationPricing?.promoLabel ?? currentPresentation?.extraBadge ?? null} />
         <ProductNewBadge isNew={line.isNew} />
       </div>

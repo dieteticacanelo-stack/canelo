@@ -49,7 +49,7 @@ export default function ProductCard({ product, onAddToCart, preview = false }) {
           src={product.image}
           alt={displayName}
           className="product-image"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
         <ProductPromoBadge promoLabel={presentationPricing?.promoLabel ?? currentPresentation?.extraBadge ?? null} />
         <ProductNewBadge isNew={product.isNew} />

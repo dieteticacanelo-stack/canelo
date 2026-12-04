@@ -1,7 +1,14 @@
+import { getAdminToken } from "./adminAuth";
+
+// En Gestión pedimos siempre lo último (sin la copia de 30 s del CDN), para ver los cambios al instante.
+function withFresh(url) {
+  return getAdminToken() ? `${url}?fresh=${Date.now()}` : url;
+}
+
 // Barra de novedades. Si falla, no se muestra.
 async function fetchAnnouncements() {
   try {
-    const response = await fetch("/api/announcements");
+    const response = await fetch(withFresh("/api/announcements"));
     if (!response.ok) return null;
     const { announcements } = await response.json();
     return Array.isArray(announcements) ? announcements : null;
@@ -13,7 +20,7 @@ async function fetchAnnouncements() {
 // Menú y páginas. Si falla, se usan los valores iniciales.
 async function fetchSite() {
   try {
-    const response = await fetch("/api/site");
+    const response = await fetch(withFresh("/api/site"));
     if (!response.ok) return null;
     const { site } = await response.json();
     return site ?? null;
@@ -36,8 +43,8 @@ async function fetchSyncLinks() {
 
 export async function fetchCatalogFromApi() {
   const [categoriesResponse, productsResponse, syncLinks, announcements, site] = await Promise.all([
-    fetch("/api/categories"),
-    fetch("/api/products"),
+    fetch(withFresh("/api/categories")),
+    fetch(withFresh("/api/products")),
     fetchSyncLinks(),
     fetchAnnouncements(),
     fetchSite(),
