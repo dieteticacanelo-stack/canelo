@@ -192,98 +192,97 @@ export async function createMercadoPagoCheckout({ customer: rawCustomer, items: 
       AS x("orderId" text, "productId" text, "productName" text, "presentationLabel" text, "unitPrice" int, quantity int)
   `;
 
+  const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
   const mpItems = items.map((i) => ({
-    id: i.productId,
     title: `${i.productName} (${i.presentationLabel})`.slice(0, 250),
     quantity: i.quantity,
-    unit_price: i.unitPrice,
-    currency_id: "ARS",
+    unit_price: money(i.unitPrice),
   }));
   if (shippingCost > 0) {
-    mpItems.push({ id: "envio", title: `Envío – ${quote.zone?.name ?? ""}`.trim(), quantity: 1, unit_price: shippingCost, currency_id: "ARS" });
+    mpItems.push({ title: `Envío – ${quote.zone?.name ?? ""}`.trim(), quantity: 1, unit_price: money(shippingCost) });
   }
-  const [firstName, ...rest] = customer.name.split(" ");
-  const preference = {
-    items: mpItems,
-    payer: {
-      name: firstName,
-      surname: rest.join(" "),
-      email: customer.email,
-      phone: { number: customer.phone.replace(/\D/g, "") },
-      ...(customer.dni ? { identification: { type: "DNI", number: customer.dni } } : {}),
-    },
+  // API de Orders (Checkout Pro). total_amount tiene que ser igual a la suma de los ítems.
+  const mpOrder = {
+    type: "online",
+    processing_mode: "manual",
+    total_amount: money(total),
     external_reference: orderId,
-    statement_descriptor: "CANELO",
-    back_urls: {
-      success: `${baseUrl}/#/pedido/${orderId}`,
-      pending: `${baseUrl}/#/pedido/${orderId}`,
-      failure: `${baseUrl}/#/pedido/${orderId}`,
+    description: "Pedido Tienda Canelo",
+    payer: { email: customer.email },
+    items: mpItems,
+    config: {
+      online: {
+        success_url: `${baseUrl}/#/pedido/${orderId}`,
+        pending_url: `${baseUrl}/#/pedido/${orderId}`,
+        failure_url: `${baseUrl}/#/pedido/${orderId}`,
+        auto_return: "approved",
+      },
     },
-    auto_return: "approved",
-    notification_url: `${baseUrl}/api/mp/webhook`,
-    metadata: { order_id: orderId },
   };
 
-  const response = await fetch(`${MP_API}/checkout/preferences`, {
+  const response = await fetch(`${MP_API}/v1/orders`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${getMpToken()}`,
       "Content-Type": "application/json",
+      accept: "application/json",
       "X-Idempotency-Key": orderId,
     },
-    body: JSON.stringify(preference),
+    body: JSON.stringify(mpOrder),
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.init_point) {
-    console.error("[mp/preference]", response.status, data);
+  if (!response.ok || !data?.checkout_url) {
+    console.error("[mp/order]", response.status, JSON.stringify(data));
     await sql`UPDATE orders SET payment_status = 'error', status = 'cancelled' WHERE id = ${orderId}`;
     throw new CheckoutError("mp_error", "Mercado Pago no respondió. Probá de nuevo en un rato o pedí por WhatsApp.", 502);
   }
-  await sql`UPDATE orders SET mp_preference_id = ${data.id} WHERE id = ${orderId}`;
-  return { orderId, checkoutUrl: data.init_point, total };
+  await sql`UPDATE orders SET mp_order_id = ${String(data.id)} WHERE id = ${orderId}`;
+  return { orderId, checkoutUrl: data.checkout_url, total };
 }
 
 // --- Aviso de Mercado Pago (webhook) --------------------------------------
 
-const STATUS_TO_ORDER = {
-  approved: "paid",
-  authorized: "pending_payment",
-  in_process: "pending_payment",
-  pending: "pending_payment",
-  rejected: "payment_rejected",
-  cancelled: "cancelled",
-  refunded: "refunded",
-  charged_back: "refunded",
-};
+// Estado de la order de Mercado Pago → estado del pedido
+export function mapMercadoPagoOrderStatus(mpOrder) {
+  const status = String(mpOrder?.status ?? "");
+  const detail = String(mpOrder?.status_detail ?? "");
+  if (status === "processed" && (detail === "accredited" || detail === "")) return "paid";
+  if (status === "failed") return "payment_rejected";
+  if (status === "cancelled" || status === "expired") return "cancelled";
+  if (status === "refunded" || status === "charged_back") return "refunded";
+  return "pending_payment";
+}
 
-export async function handleMercadoPagoNotification(paymentId) {
-  if (!paymentId || !isMercadoPagoEnabled()) return null;
+export async function handleMercadoPagoNotification(mpOrderId) {
+  if (!mpOrderId || !isMercadoPagoEnabled()) return null;
   // Siempre le preguntamos a Mercado Pago: así nadie puede marcar un pedido pagado con un aviso falso
-  const response = await fetch(`${MP_API}/v1/payments/${encodeURIComponent(paymentId)}`, {
-    headers: { Authorization: `Bearer ${getMpToken()}` },
+  const response = await fetch(`${MP_API}/v1/orders/${encodeURIComponent(mpOrderId)}`, {
+    headers: { Authorization: `Bearer ${getMpToken()}`, accept: "application/json" },
   });
   if (!response.ok) {
-    console.warn("[mp/webhook] pago no encontrado", paymentId, response.status);
+    console.warn("[mp/webhook] order no encontrada", mpOrderId, response.status);
     return null;
   }
-  const payment = await response.json();
-  const orderId = payment.external_reference;
+  const mpOrder = await response.json();
+  const orderId = mpOrder.external_reference;
   if (!orderId) return null;
   const sql = getSql();
-  const rows = await sql`SELECT id, total, status, notified_at FROM orders WHERE id = ${orderId} LIMIT 1`;
+  const rows = await sql`SELECT id, total FROM orders WHERE id = ${orderId} LIMIT 1`;
   const order = rows[0];
   if (!order) return null;
 
-  let status = STATUS_TO_ORDER[payment.status] ?? "pending_payment";
-  const paid = Number(payment.transaction_amount);
+  let status = mapMercadoPagoOrderStatus(mpOrder);
+  const paid = Number(mpOrder.total_paid_amount ?? mpOrder.total_amount);
   // control: si pagaron menos que el total, no lo damos por pagado
-  if (status === "paid" && paid + 1 < Number(order.total)) status = "payment_review";
+  if (status === "paid" && !(paid + 1 >= Number(order.total))) status = "payment_review";
+  const paymentId = mpOrder.transactions?.payments?.[0]?.id ?? null;
 
   const updated = await sql`
     UPDATE orders SET
-      payment_status = ${payment.status},
+      payment_status = ${`${mpOrder.status ?? ""}${mpOrder.status_detail ? `/${mpOrder.status_detail}` : ""}`},
       status = ${status},
-      mp_payment_id = ${String(payment.id)},
+      mp_order_id = ${String(mpOrder.id)},
+      mp_payment_id = ${paymentId ? String(paymentId) : null},
       paid_amount = ${Number.isFinite(paid) ? paid : null},
       paid_at = CASE WHEN ${status} = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END
     WHERE id = ${orderId}
@@ -295,6 +294,15 @@ export async function handleMercadoPagoNotification(paymentId) {
     await sql`UPDATE orders SET notified_at = now() WHERE id = ${orderId}`;
   }
   return { orderId, status };
+}
+
+// Si el aviso se demora, la pantalla de "gracias" consulta directamente a Mercado Pago
+export async function refreshOrderFromMercadoPago(orderId) {
+  const sql = getSql();
+  const rows = await sql`SELECT mp_order_id, status FROM orders WHERE id = ${orderId} LIMIT 1`;
+  const row = rows[0];
+  if (!row?.mp_order_id || row.status !== "pending_payment") return;
+  await handleMercadoPagoNotification(row.mp_order_id);
 }
 
 async function notifyPaidOrder(order) {
@@ -317,8 +325,9 @@ async function notifyPaidOrder(order) {
 }
 
 // Estado público de un pedido (para la pantalla de "gracias por tu compra")
-export async function getPublicOrderStatus(orderId) {
+export async function getPublicOrderStatus(orderId, { refresh = false } = {}) {
   if (!/^[0-9a-f-]{36}$/i.test(String(orderId))) return null;
+  if (refresh) await refreshOrderFromMercadoPago(orderId).catch((err) => console.warn("[mp/refresh]", err));
   const sql = getSql();
   const rows = await sql`
     SELECT id, status, payment_status, total, shipping, customer_name, created_at

@@ -268,7 +268,7 @@ app.post("/api/mp/webhook", async (req, res) => {
   const type = req.query.type || req.query.topic || req.body?.type;
   const id = req.query["data.id"] || req.body?.data?.id || req.query.id;
   try {
-    if (type === "payment" && id) await handleMercadoPagoNotification(String(id));
+    if (type === "order" && id) await handleMercadoPagoNotification(String(id));
   } catch (err) {
     console.error("[api/mp/webhook]", err);
   }
@@ -277,7 +277,7 @@ app.post("/api/mp/webhook", async (req, res) => {
 
 app.get("/api/orders/:id/status", async (req, res) => {
   try {
-    const order = await getPublicOrderStatus(req.params.id);
+    const order = await getPublicOrderStatus(req.params.id, { refresh: "refresh" in req.query });
     if (!order) {
       res.status(404).json({ error: { code: "not_found", message: "Pedido no encontrado." } });
       return;

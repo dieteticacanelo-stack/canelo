@@ -16,7 +16,9 @@ export default function OrderStatusPage({ orderId, onPaid }) {
     let timer;
     const load = async () => {
       try {
-        const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status`);
+        // cada tanto le pedimos al servidor que consulte a Mercado Pago, por si el aviso se demoró
+        const refresh = tries % 3 === 0 ? "?refresh" : "";
+        const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status${refresh}`);
         const payload = await response.json().catch(() => null);
         if (!response.ok) throw new Error(payload?.error?.message || "No encontramos el pedido.");
         if (cancelled) return;

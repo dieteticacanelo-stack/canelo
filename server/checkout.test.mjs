@@ -37,3 +37,13 @@ describe("precios del checkout (servidor)", () => {
     assert.throws(() => sanitizeCustomer({ ...base, email: "x" }), /email/);
   });
 });
+
+import { mapMercadoPagoOrderStatus } from "./checkout.mjs";
+describe("estado de Mercado Pago", () => {
+  it("traduce el estado de la order", () => {
+    assert.equal(mapMercadoPagoOrderStatus({ status: "processed", status_detail: "accredited" }), "paid");
+    assert.equal(mapMercadoPagoOrderStatus({ status: "action_required" }), "pending_payment");
+    assert.equal(mapMercadoPagoOrderStatus({ status: "failed" }), "payment_rejected");
+    assert.equal(mapMercadoPagoOrderStatus({ status: "expired" }), "cancelled");
+  });
+});
