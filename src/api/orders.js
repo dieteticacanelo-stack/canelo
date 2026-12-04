@@ -1,10 +1,10 @@
 import { getAdminToken } from "./adminAuth";
 
-export async function createOrder({ customerName, customerPhone, items }) {
+export async function createOrder({ customerName, customerPhone, customer, items }) {
   const response = await fetch("/api/orders", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ customerName, customerPhone, items }),
+    body: JSON.stringify({ customerName, customerPhone, customer, items }),
   });
 
   const payload = await response.json().catch(() => null);

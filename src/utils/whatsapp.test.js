@@ -14,8 +14,20 @@ describe("whatsapp utils", () => {
 
   it("builds order message with BMP symbols", () => {
     const message = buildWhatsAppMessage({
-      customerName: "Ana",
-      customerPhone: "Av. Rivadavia 4521",
+      customer: {
+        name: "Ana",
+        phone: "351 1234567",
+        method: "delivery",
+        dni: "30111222",
+        street: "Av. Rivadavia 4521",
+        apartment: "2B",
+        city: "Córdoba",
+        postalCode: "5000",
+        province: "Córdoba",
+        shippingCost: 6500,
+        shippingLabel: "Envío a domicilio · Provincia de Córdoba",
+        total: 8500,
+      },
       items: [
         {
           name: "Almendra",
@@ -33,11 +45,18 @@ describe("whatsapp utils", () => {
         "",
         "Almendra (1kg) x2 → $2.000",
         "",
-        "Total: $2.000",
+        "Subtotal: $2.000",
+        "Envío: $6.500 (Provincia de Córdoba)",
+        "Total: $8.500",
+        "",
+        "Pago: efectivo o transferencia",
         "",
         "Mis datos:",
         "Nombre: Ana",
-        "Dirección: Av. Rivadavia 4521",
+        "Teléfono: 351 1234567",
+        "DNI: 30111222",
+        "Dirección: Av. Rivadavia 4521, 2B",
+        "Córdoba (5000), Córdoba",
         "",
         "¡Avísenme cómo seguimos!",
       ].join("\n")

@@ -1,6 +1,21 @@
 import { Check, ChevronDown, ChevronUp, Pencil, Trash2, Vegan, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fetchOrders } from "../api/orders";
+
+const ORDER_STATUS = {
+  paid: ["Pagado con Mercado Pago", "paid"],
+  pending_payment: ["Pago pendiente", "pending"],
+  payment_rejected: ["Pago rechazado", "bad"],
+  payment_review: ["Revisar pago", "bad"],
+  cancelled: ["Cancelado", "bad"],
+  refunded: ["Devuelto", "bad"],
+  sent_whatsapp: ["WhatsApp (efectivo/transf.)", "wa"],
+};
+
+function OrderStatusBadge({ order }) {
+  const [label, tone] = ORDER_STATUS[order.status] ?? [order.status, "wa"];
+  return <span className={`order-status order-status-${tone}`}>{label}</span>;
+}
 import CollapsibleSection from "./CollapsibleSection";
 import ProductEditModal from "./ProductEditModal";
 import CatalogImportPanel from "./CatalogImportPanel";
@@ -356,9 +371,28 @@ export default function AdminPanel({
                   </span>
                 </div>
                 <p className="admin-order-meta">
+                  <OrderStatusBadge order={order} />
                   {order.customerName || "Sin nombre"}
                   {order.customerPhone ? ` · ${order.customerPhone}` : ""}
+                  {order.customerEmail ? ` · ${order.customerEmail}` : ""}
+                  {order.customerDni ? ` · DNI ${order.customerDni}` : ""}
                 </p>
+                {order.shipping && (
+                  <p className="admin-order-shipping">
+                    {order.shipping.method === "delivery" ? (
+                      <>
+                        🚚 <strong>Envío</strong>
+                        {order.shipping.zone ? ` (${order.shipping.zone})` : ""}:{" "}
+                        {[order.shipping.street, order.shipping.apartment].filter(Boolean).join(", ")} —{" "}
+                        {order.shipping.city} ({order.shipping.postalCode}), {order.shipping.province} ·{" "}
+                        {order.shippingCost ? formatPrice(order.shippingCost) : "gratis"}
+                      </>
+                    ) : (
+                      <>🏪 <strong>Retira en el local</strong></>
+                    )}
+                  </p>
+                )}
+                {order.notes && <p className="admin-order-notes">📝 {order.notes}</p>}
                 <ul className="admin-order-lines">
                   {order.items.map((item, index) => (
                     <li key={`${order.id}-${index}`}>

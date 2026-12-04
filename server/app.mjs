@@ -49,6 +49,17 @@ import {
   verifySyncKey,
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
+import {
+  CheckoutError,
+  createMercadoPagoCheckout,
+  getNotifyConfig,
+  getPublicOrderStatus,
+  getShippingConfig,
+  handleMercadoPagoNotification,
+  isMercadoPagoEnabled,
+  saveNotifyConfig,
+  saveShippingConfig,
+} from "./checkout.mjs";
 
 const app = express();
 
@@ -222,6 +233,75 @@ app.get("/api/products", async (req, res) => {
   } catch (err) {
     console.error("[api/products]", err);
     res.status(500).json({ error: "db_error" });
+  }
+});
+
+// --- Checkout: envíos y Mercado Pago ------------------------------------
+
+function publicBaseUrl(req) {
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+  const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
+  return `${proto}://${host}`;
+}
+
+app.get("/api/checkout/config", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ shipping: await getShippingConfig(), mpEnabled: isMercadoPagoEnabled() });
+});
+
+app.post("/api/checkout/mercadopago", async (req, res) => {
+  try {
+    const result = await createMercadoPagoCheckout(req.body ?? {}, { baseUrl: publicBaseUrl(req) });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof CheckoutError) {
+      res.status(err.status).json({ error: { code: err.code, message: err.message } });
+      return;
+    }
+    console.error("[api/checkout/mercadopago]", err);
+    res.status(500).json({ error: { code: "checkout_failed", message: "No se pudo iniciar el pago. Probá de nuevo." } });
+  }
+});
+
+// Mercado Pago avisa acá cada cambio de un pago. Siempre respondemos 200 para que no reintente sin fin.
+app.post("/api/mp/webhook", async (req, res) => {
+  const type = req.query.type || req.query.topic || req.body?.type;
+  const id = req.query["data.id"] || req.body?.data?.id || req.query.id;
+  try {
+    if (type === "payment" && id) await handleMercadoPagoNotification(String(id));
+  } catch (err) {
+    console.error("[api/mp/webhook]", err);
+  }
+  res.status(200).json({ ok: true });
+});
+
+app.get("/api/orders/:id/status", async (req, res) => {
+  try {
+    const order = await getPublicOrderStatus(req.params.id);
+    if (!order) {
+      res.status(404).json({ error: { code: "not_found", message: "Pedido no encontrado." } });
+      return;
+    }
+    res.set("Cache-Control", "no-store");
+    res.json({ order });
+  } catch (err) {
+    console.error("[api/orders/:id/status]", err);
+    res.status(500).json({ error: { code: "db_error", message: "Error interno." } });
+  }
+});
+
+app.get("/api/admin/shipping", requireAdminAuth, async (_req, res) => {
+  res.json({ shipping: await getShippingConfig(), notify: await getNotifyConfig(), mpEnabled: isMercadoPagoEnabled() });
+});
+
+app.put("/api/admin/shipping", requireAdminAuth, async (req, res) => {
+  try {
+    const shipping = req.body?.shipping ? await saveShippingConfig(req.body.shipping) : await getShippingConfig();
+    const notify = req.body?.notify ? await saveNotifyConfig(req.body.notify) : await getNotifyConfig();
+    res.json({ shipping, notify, mpEnabled: isMercadoPagoEnabled() });
+  } catch (err) {
+    console.error("[api/admin/shipping]", err);
+    sendApiError(res, err, "db_error", "No se pudo guardar.");
   }
 });
 
@@ -483,6 +563,7 @@ app.post("/api/orders", async (req, res) => {
     const order = await createOrder({
       customerName: req.body?.customerName,
       customerPhone: req.body?.customerPhone,
+      customer: req.body?.customer,
       items: req.body?.items,
     });
     res.status(201).json({ order });

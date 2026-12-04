@@ -119,6 +119,7 @@ export function parseRoute(hash) {
   if (!path || path === "inicio" || path === "tienda") return { kind: "home" };
   if (path === "ofertas") return { kind: "offers" };
   if (path.startsWith("categoria/")) return { kind: "category", category: path.slice("categoria/".length) };
+  if (path.startsWith("pedido/")) return { kind: "order", orderId: path.slice("pedido/".length).split("?")[0] };
   return { kind: "page", slug: slugify(path) };
 }
 

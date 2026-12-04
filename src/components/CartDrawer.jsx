@@ -1,9 +1,12 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createOrder } from "../api/orders";
 import { runWhatsAppCheckout } from "../utils/cartWhatsAppCheckout";
 import { buildWhatsAppMessage, formatPrice, openWhatsAppLink } from "../utils/whatsapp";
 import CartItemPricing from "./CartItemPricing";
+import CheckoutForm from "./CheckoutForm";
+import { fetchCheckoutConfig, startMercadoPagoCheckout } from "../api/checkout";
+import { DEFAULT_SHIPPING, sanitizeShipping } from "../../shared/shipping.mjs";
 
 const WHATSAPP_PHONE =
   import.meta.env.VITE_WHATSAPP_PHONE?.replace(/\D/g, "") || "5491122334455";
@@ -21,41 +24,57 @@ export default function CartDrawer({
   onRestorePreviousCart,
   onDismissPreviousCart,
 }) {
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [checkoutConfig, setCheckoutConfig] = useState({ shipping: sanitizeShipping(DEFAULT_SHIPPING), mpEnabled: false });
+  const [busy, setBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
 
-  const handleWhatsAppCheckout = (event) => {
-    event.preventDefault();
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    fetchCheckoutConfig()
+      .then((config) => {
+        if (!cancelled && config) setCheckoutConfig(config);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
+  const handleWhatsAppCheckout = (customer) => {
     const didCheckout = runWhatsAppCheckout({
       items,
       onSavePreviousCart,
       clearCart,
     });
-
     if (!didCheckout) {
       return;
     }
 
-    const message = buildWhatsAppMessage({
-      customerName,
-      customerPhone,
-      items,
-      totals,
-    });
+    const message = buildWhatsAppMessage({ customer, items, totals });
     openWhatsAppLink({ phoneNumber: WHATSAPP_PHONE, message });
-
     void createOrder({
-      customerName,
-      customerPhone,
+      customerName: customer.name,
+      customerPhone: customer.phone,
+      customer,
       items,
     }).catch((err) => {
       console.warn("[orders] No se pudo registrar el pedido:", err);
     });
-
-    setCustomerName("");
-    setCustomerPhone("");
     onClose();
+  };
+
+  const handleMercadoPago = async (customer) => {
+    setBusy(true);
+    setCheckoutError("");
+    try {
+      const { checkoutUrl } = await startMercadoPagoCheckout({ customer, items });
+      onSavePreviousCart?.(items);
+      window.location.assign(checkoutUrl);
+    } catch (err) {
+      setCheckoutError(err.message || "No se pudo abrir Mercado Pago. Probá de nuevo o pedí por WhatsApp.");
+      setBusy(false);
+    }
   };
 
   return (
@@ -130,49 +149,15 @@ export default function CartDrawer({
               ))}
             </ul>
 
-            <div className="cart-summary">
-              <div className="summary-row">
-                <span>Subtotal</span>
-                <strong>{formatPrice(totals.subtotal)}</strong>
-              </div>
-              <div className="summary-row total">
-                <span>Total</span>
-                <strong>{formatPrice(totals.total)}</strong>
-              </div>
-            </div>
-
-            <div className="checkout-form">
-              <label htmlFor="customer-name" className="field-label">
-                Nombre
-              </label>
-              <input
-                id="customer-name"
-                type="text"
-                placeholder="Tu nombre"
-                value={customerName}
-                onChange={(event) => setCustomerName(event.target.value)}
-              />
-
-              <label htmlFor="customer-phone" className="field-label">
-                Direccion
-              </label>
-              <input
-                id="customer-phone"
-                type="text"
-                placeholder="En caso de envío"
-                value={customerPhone}
-                onChange={(event) => setCustomerPhone(event.target.value)}
-              />
-
-              <button
-                type="button"
-                className={`button whatsapp ${items.length ? "" : "disabled"}`.trim()}
-                disabled={!items.length}
-                onClick={handleWhatsAppCheckout}
-              >
-                Enviar pedido por WhatsApp
-              </button>
-            </div>
+            <CheckoutForm
+              subtotal={totals.total}
+              shippingConfig={checkoutConfig.shipping}
+              mpEnabled={checkoutConfig.mpEnabled}
+              onPayMercadoPago={handleMercadoPago}
+              onWhatsApp={handleWhatsAppCheckout}
+              busy={busy}
+              error={checkoutError}
+            />
           </>
         )}
       </aside>

@@ -50,27 +50,70 @@ function computeTotals(items) {
   return { subtotal, total: subtotal };
 }
 
+function normalizeWhatsAppCustomer(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const t = (v, max) => normalizeText(v).slice(0, max);
+  return {
+    email: t(raw.email, 160) || null,
+    dni: t(raw.dni, 15).replace(/\D/g, "") || null,
+    notes: t(raw.notes, 500) || null,
+    shippingCost: Math.max(0, Math.round(Number(raw.shippingCost) || 0)),
+    shipping: {
+      method: raw.method === "delivery" ? "delivery" : "pickup",
+      label: t(raw.shippingLabel, 120),
+      province: t(raw.province, 60),
+      city: t(raw.city, 80),
+      postalCode: t(raw.postalCode, 10),
+      street: t(raw.street, 160),
+      apartment: t(raw.apartment, 60),
+    },
+  };
+}
+
 export async function createOrder({
   customerName,
   customerPhone,
+  customer,
   items,
 }) {
+  const extra = normalizeWhatsAppCustomer(customer);
   const sql = getSql();
   const normalizedItems = normalizeOrderItems(items);
   const { subtotal, total } = computeTotals(normalizedItems);
   const orderId = crypto.randomUUID();
 
-  await sql`
-    INSERT INTO orders (id, customer_name, customer_phone, subtotal, total, status)
-    VALUES (
-      ${orderId},
-      ${normalizeText(customerName) || null},
-      ${normalizeText(customerPhone) || null},
-      ${subtotal},
-      ${total},
-      'sent_whatsapp'
-    )
-  `;
+  if (extra) {
+    try {
+      await sql`
+        INSERT INTO orders (id, customer_name, customer_phone, customer_email, customer_dni, subtotal, total,
+                            shipping, shipping_cost, notes, status, payment_method)
+        VALUES (
+          ${orderId}, ${normalizeText(customerName) || null}, ${normalizeText(customerPhone) || null},
+          ${extra.email}, ${extra.dni}, ${subtotal}, ${total + extra.shippingCost},
+          ${JSON.stringify(extra.shipping)}::jsonb, ${extra.shippingCost}, ${extra.notes},
+          'sent_whatsapp', 'whatsapp'
+        )
+      `;
+    } catch {
+      // si todavía no se corrió la migración 011, guardamos como antes
+      await sql`
+        INSERT INTO orders (id, customer_name, customer_phone, subtotal, total, status)
+        VALUES (${orderId}, ${normalizeText(customerName) || null}, ${normalizeText(customerPhone) || null}, ${subtotal}, ${total}, 'sent_whatsapp')
+      `;
+    }
+  } else {
+    await sql`
+      INSERT INTO orders (id, customer_name, customer_phone, subtotal, total, status)
+      VALUES (
+        ${orderId},
+        ${normalizeText(customerName) || null},
+        ${normalizeText(customerPhone) || null},
+        ${subtotal},
+        ${total},
+        'sent_whatsapp'
+      )
+    `;
+  }
 
   for (const item of normalizedItems) {
     await sql`
@@ -108,12 +151,23 @@ export async function listOrders({ limit = 50 } = {}) {
   const sql = getSql();
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
 
-  const orderRows = await sql`
-    SELECT id, customer_name, customer_phone, subtotal, total, status, created_at
-    FROM orders
-    ORDER BY created_at DESC
-    LIMIT ${safeLimit}
-  `;
+  let orderRows;
+  try {
+    orderRows = await sql`
+      SELECT id, customer_name, customer_phone, customer_email, customer_dni, subtotal, total, status, created_at,
+             shipping, shipping_cost, notes, payment_method, payment_status, mp_payment_id, paid_amount, paid_at
+      FROM orders
+      ORDER BY created_at DESC
+      LIMIT ${safeLimit}
+    `;
+  } catch {
+    orderRows = await sql`
+      SELECT id, customer_name, customer_phone, subtotal, total, status, created_at
+      FROM orders
+      ORDER BY created_at DESC
+      LIMIT ${safeLimit}
+    `;
+  }
 
   if (!orderRows.length) {
     return [];
@@ -149,6 +203,16 @@ export async function listOrders({ limit = 50 } = {}) {
     total: row.total,
     status: row.status,
     createdAt: row.created_at,
+    customerEmail: row.customer_email ?? null,
+    customerDni: row.customer_dni ?? null,
+    shipping: row.shipping ?? null,
+    shippingCost: row.shipping_cost ?? 0,
+    notes: row.notes ?? null,
+    paymentMethod: row.payment_method ?? "whatsapp",
+    paymentStatus: row.payment_status ?? null,
+    mpPaymentId: row.mp_payment_id ?? null,
+    paidAmount: row.paid_amount === null || row.paid_amount === undefined ? null : Number(row.paid_amount),
+    paidAt: row.paid_at ?? null,
     items: itemsByOrderId[row.id] ?? [],
   }));
 }

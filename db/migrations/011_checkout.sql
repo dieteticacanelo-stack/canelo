@@ -1,0 +1,15 @@
+-- Pedidos con envío y pago online (Mercado Pago)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_email TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_dni TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping JSONB;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_cost INT NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'whatsapp';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS mp_preference_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS mp_payment_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_amount NUMERIC;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS orders_payment_status_idx ON orders (payment_status);

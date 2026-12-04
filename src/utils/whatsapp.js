@@ -35,22 +35,34 @@ export function formatCartLine(item) {
   return `${item.name} (${item.presentation}) x${item.quantity} ${SYMBOL.pointRight} ${formatPrice(lineTotal)}${promoSuffix}`;
 }
 
-export function buildWhatsAppMessage({ customerName, customerPhone, items, totals }) {
+export function buildWhatsAppMessage({ customer = {}, customerName, customerPhone, items, totals }) {
   const productLines = items.map((item) => formatCartLine(item));
-
-  return [
+  const c = { name: customerName, ...customer };
+  const shippingCost = Number(c.shippingCost) || 0;
+  const total = Number(c.total) || totals.total;
+  const lines = [
     `¡Hola! Les mando el pedido que armé en la web de Canelo ${SYMBOL.greenHeart}:`,
     "",
     productLines.join("\n\n"),
     "",
-    `Total: ${formatPrice(totals.total)}`,
-    "",
-    "Mis datos:",
-    `Nombre: ${customerName || "Sin nombre"}`,
-    `Dirección: ${customerPhone || "Sin dirección"}`,
-    "",
-    "¡Avísenme cómo seguimos!",
-  ].join("\n");
+    `Subtotal: ${formatPrice(totals.total)}`,
+  ];
+  if (c.method === "delivery") {
+    lines.push(`Envío: ${shippingCost ? formatPrice(shippingCost) : "Gratis"}${c.shippingLabel ? ` (${c.shippingLabel.replace("Envío a domicilio · ", "")})` : ""}`);
+  } else if (c.method === "pickup") {
+    lines.push("Retiro en el local");
+  }
+  lines.push(`Total: ${formatPrice(total)}`, "", "Pago: efectivo o transferencia", "", "Mis datos:");
+  lines.push(`Nombre: ${c.name || "Sin nombre"}`);
+  if (c.phone || customerPhone) lines.push(`Teléfono: ${c.phone || customerPhone}`);
+  if (c.method === "delivery") {
+    if (c.dni) lines.push(`DNI: ${c.dni}`);
+    lines.push(`Dirección: ${[c.street, c.apartment].filter(Boolean).join(", ")}`);
+    lines.push(`${c.city || ""} (${c.postalCode || ""}), ${c.province || ""}`);
+  }
+  if (c.notes) lines.push(`Notas: ${c.notes}`);
+  lines.push("", "¡Avísenme cómo seguimos!");
+  return lines.join("\n");
 }
 
 export function isMobileWhatsAppClient() {

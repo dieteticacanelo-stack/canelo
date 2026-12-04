@@ -12,7 +12,9 @@ import AnnouncementBar from "./components/AnnouncementBar";
 import AnnouncementsEditor from "./components/AnnouncementsEditor";
 import SiteNav from "./components/SiteNav";
 import ContentPage from "./components/ContentPage";
+import OrderStatusPage from "./components/OrderStatusPage";
 import SiteContentEditor from "./components/SiteContentEditor";
+import ShippingEditor from "./components/ShippingEditor";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { DEFAULT_SITE, productHasOffer, sanitizeSite } from "./utils/siteContent";
 import CartAddToast from "./components/CartAddToast";
@@ -1750,6 +1752,10 @@ export default function App() {
           <ContentPage page={site.pages[route.slug]} />
         )}
 
+        {activeView === "catalogo" && route.kind === "order" && (
+          <OrderStatusPage orderId={route.orderId} onPaid={clearCart} />
+        )}
+
         {activeView === "catalogo" && route.kind === "offers" && (
           <section className="offers-heading">
             <h2>Ofertas</h2>
@@ -1759,7 +1765,7 @@ export default function App() {
           </section>
         )}
 
-        {activeView === "catalogo" && route.kind !== "page" && (
+        {activeView === "catalogo" && route.kind !== "page" && route.kind !== "order" && (
           <>
             {catalogLoadStatus === "offline" && products.length > 0 && (
               <div className="catalog-offline-banner" role="status">
@@ -1878,6 +1884,8 @@ export default function App() {
             />
           </>
         )}
+
+        {isAdmin && activeView === "gestion" && <ShippingEditor />}
 
         {isAdmin && activeView === "gestion" && (
           <SiteContentEditor site={site} onSaved={setSite} />
