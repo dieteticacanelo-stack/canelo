@@ -10,6 +10,18 @@ async function fetchAnnouncements() {
   }
 }
 
+// Menú y páginas. Si falla, se usan los valores iniciales.
+async function fetchSite() {
+  try {
+    const response = await fetch("/api/site");
+    if (!response.ok) return null;
+    const { site } = await response.json();
+    return site ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // Estado que manda el sistema del local (stock, NP, ofertas). Si falla, el catálogo sigue igual.
 async function fetchSyncLinks() {
   try {
@@ -23,11 +35,12 @@ async function fetchSyncLinks() {
 }
 
 export async function fetchCatalogFromApi() {
-  const [categoriesResponse, productsResponse, syncLinks, announcements] = await Promise.all([
+  const [categoriesResponse, productsResponse, syncLinks, announcements, site] = await Promise.all([
     fetch("/api/categories"),
     fetch("/api/products"),
     fetchSyncLinks(),
     fetchAnnouncements(),
+    fetchSite(),
   ]);
 
   if (!categoriesResponse.ok || !productsResponse.ok) {
@@ -49,5 +62,5 @@ export async function fetchCatalogFromApi() {
     .filter(Boolean)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "es"));
 
-  return { categories, products: products ?? [], syncLinks, announcements };
+  return { categories, products: products ?? [], syncLinks, announcements, site };
 }

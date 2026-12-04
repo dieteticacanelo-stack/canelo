@@ -184,3 +184,13 @@ export async function saveAnnouncementsRequest(announcements) {
   });
   return payload.announcements ?? [];
 }
+
+export async function saveSiteRequest(site) {
+  const payload = await requestJson("/api/admin/site", {
+    method: "PUT",
+    body: { site },
+    fallbackCode: "site_failed",
+    fallbackMessage: "No se pudo guardar el menú.",
+  });
+  return payload.site;
+}

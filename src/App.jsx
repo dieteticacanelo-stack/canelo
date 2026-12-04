@@ -10,6 +10,11 @@ import FlavorPickerPanel from "./components/FlavorPickerPanel";
 import SystemSyncPanel from "./components/SystemSyncPanel";
 import AnnouncementBar from "./components/AnnouncementBar";
 import AnnouncementsEditor from "./components/AnnouncementsEditor";
+import SiteNav from "./components/SiteNav";
+import ContentPage from "./components/ContentPage";
+import SiteContentEditor from "./components/SiteContentEditor";
+import { useHashRoute } from "./hooks/useHashRoute";
+import { DEFAULT_SITE, productHasOffer, sanitizeSite } from "./utils/siteContent";
 import CartAddToast from "./components/CartAddToast";
 import CartDrawer from "./components/CartDrawer";
 import ExitConfirmDialog from "./components/ExitConfirmDialog";
@@ -222,6 +227,8 @@ export default function App() {
   const [products, setProducts] = useState([]);
   const [syncLinks, setSyncLinks] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
+  const [site, setSite] = useState(() => sanitizeSite(DEFAULT_SITE));
+  const route = useHashRoute();
   // Catálogo que ve el cliente: aplica stock / NP / ofertas del sistema del local.
   const catalogProducts = useMemo(() => applySyncState(products, syncLinks), [products, syncLinks]);
   const [categoryRows, setCategoryRows] = useState([]);
@@ -396,8 +403,9 @@ export default function App() {
     return fallbackProducts.length > 0;
   }, []);
 
-  const mergeApiCatalogInState = useCallback(({ categories: apiCategories, products: apiProducts, syncLinks: apiSyncLinks, announcements: apiAnnouncements }) => {
+  const mergeApiCatalogInState = useCallback(({ categories: apiCategories, products: apiProducts, syncLinks: apiSyncLinks, announcements: apiAnnouncements, site: apiSite }) => {
     if (Array.isArray(apiAnnouncements)) setAnnouncements(apiAnnouncements);
+    if (apiSite) setSite(sanitizeSite(apiSite));
     const sanitizedProducts = sanitizeProducts(apiProducts);
     setProducts(sanitizedProducts);
     setSyncLinks(Array.isArray(apiSyncLinks) ? apiSyncLinks : []);
@@ -556,6 +564,19 @@ export default function App() {
     [allCategories]
   );
 
+  // Menú: #/categoria/<nombre> elige la categoría; #/ vuelve a "Todas"
+  useEffect(() => {
+    if (route.kind === "category") {
+      setSelectedProductId(null);
+      setSelectedCategory(route.category);
+      setCategorySearch("");
+    } else if (route.kind === "home" || route.kind === "offers") {
+      setSelectedProductId(null);
+      setSelectedCategory("Todas");
+      setCategorySearch("");
+    }
+  }, [route]);
+
   useEffect(() => {
     if (selectedCategory !== "Todas" && !allCategories.includes(selectedCategory)) {
       setSelectedCategory("Todas");
@@ -595,6 +616,10 @@ export default function App() {
 
     let filtered = catalogProducts;
 
+    if (route.kind === "offers") {
+      filtered = filtered.filter(productHasOffer);
+    }
+
     if (selectedCategory !== "Todas") {
       if (isVeganFilterCategory(selectedCategory)) {
         filtered = filtered.filter((product) => product.isVegan);
@@ -617,7 +642,7 @@ export default function App() {
     }
 
     return filtered;
-  }, [catalogProducts, selectedCategory, selectedProductId, categorySearch]);
+  }, [catalogProducts, selectedCategory, selectedProductId, categorySearch, route]);
 
   const sortCategoryEntries = useCallback(
     (entries) =>
@@ -1520,6 +1545,19 @@ export default function App() {
     setIsAdminModalOpen(true);
   };
 
+  // Link directo: /#/admin abre el ingreso (o Gestión si ya entraste)
+  useEffect(() => {
+    if (route.kind !== "page" || route.slug !== "admin") return;
+    window.history.replaceState(null, "", `${window.location.pathname}#/`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    if (isAdmin) {
+      setActiveView("gestion");
+    } else {
+      setAdminError("");
+      setIsAdminModalOpen(true);
+    }
+  }, [route, isAdmin]);
+
   const handleCancelEditCategory = () => {
     setEditingCategory(null);
     setEditingCategoryValue("");
@@ -1694,8 +1732,25 @@ export default function App() {
 
       </header>
 
+      {activeView === "catalogo" && (
+        <SiteNav menu={site.menu} categories={allCategories} route={route} />
+      )}
+
       <main>
-        {activeView === "catalogo" && (
+        {activeView === "catalogo" && route.kind === "page" && (
+          <ContentPage page={site.pages[route.slug]} />
+        )}
+
+        {activeView === "catalogo" && route.kind === "offers" && (
+          <section className="offers-heading">
+            <h2>Ofertas</h2>
+            {catalogLoadStatus !== "loading" && visibleProducts.length === 0 && (
+              <p>Por ahora no hay productos en oferta. <a href="#/">Ver toda la tienda</a></p>
+            )}
+          </section>
+        )}
+
+        {activeView === "catalogo" && route.kind !== "page" && (
           <>
             {catalogLoadStatus === "offline" && products.length > 0 && (
               <div className="catalog-offline-banner" role="status">
@@ -1813,6 +1868,10 @@ export default function App() {
               onAdminAccessClick={handleAdminAccessClick}
             />
           </>
+        )}
+
+        {isAdmin && activeView === "gestion" && (
+          <SiteContentEditor site={site} onSaved={setSite} />
         )}
 
         {isAdmin && activeView === "gestion" && (

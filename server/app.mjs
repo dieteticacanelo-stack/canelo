@@ -47,7 +47,7 @@ import {
   upsertSystemItems,
   verifySyncKey,
 } from "./sync.mjs";
-import { getAnnouncements, saveAnnouncements } from "./settings.mjs";
+import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
 
 const app = express();
 
@@ -56,6 +56,7 @@ app.use("/api/sync/items", express.json({ limit: "2mb" }));
 // el sistema del local también puede mandar texto plano (evita el "preflight" de CORS,
 // que algunos antivirus o navegadores bloquean cuando la página se abre como archivo)
 app.use("/api/sync/items", express.text({ type: "text/plain", limit: "2mb" }));
+app.use("/api/admin/site", express.json({ limit: "400kb" }));
 app.use(express.json());
 
 function sendApiError(res, err, defaultCode = "internal_error", defaultMessage = "Error interno") {
@@ -229,6 +230,24 @@ app.put("/api/admin/announcements", requireAdminAuth, async (req, res) => {
   } catch (err) {
     console.error("[api/admin/announcements]", err);
     sendApiError(res, err, "db_error", "No se pudieron guardar las novedades.");
+  }
+});
+
+app.get("/api/site", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ site: await getSite() });
+});
+
+app.put("/api/admin/site", requireAdminAuth, async (req, res) => {
+  try {
+    res.json({ site: await saveSite(req.body?.site) });
+  } catch (err) {
+    if (err.status === 400) {
+      res.status(400).json({ error: { code: "invalid_site", message: err.message } });
+      return;
+    }
+    console.error("[api/admin/site]", err);
+    sendApiError(res, err, "db_error", "No se pudo guardar el menú.");
   }
 });
 
