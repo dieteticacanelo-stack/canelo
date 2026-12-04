@@ -28,6 +28,7 @@ import { clearCatalogLocalStorage } from "./utils/catalogCategories";
 import { buildDisplayCategoryOrder } from "./utils/buildDisplayCategoryOrder";
 import {
   clearAdminToken,
+  getAdminToken,
   loginAdmin,
   setAdminToken,
   verifyAdminSession,
@@ -1545,18 +1546,26 @@ export default function App() {
     setIsAdminModalOpen(true);
   };
 
-  // Link directo: /#/admin abre el ingreso (o Gestión si ya entraste)
+  // Link directo: /#/admin abre el ingreso y, al entrar, lleva a Gestión
+  const [wantsGestion, setWantsGestion] = useState(false);
   useEffect(() => {
     if (route.kind !== "page" || route.slug !== "admin") return;
     window.history.replaceState(null, "", `${window.location.pathname}#/`);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
-    if (isAdmin) {
-      setActiveView("gestion");
-    } else {
+    setWantsGestion(true);
+    // la sesión de admin dura por pestaña: si esta pestaña no tiene sesión, pedimos ingresar
+    if (!isAdmin || !getAdminToken()) {
       setAdminError("");
       setIsAdminModalOpen(true);
     }
   }, [route, isAdmin]);
+
+  useEffect(() => {
+    if (wantsGestion && isAdmin) {
+      setActiveView("gestion");
+      setWantsGestion(false);
+    }
+  }, [wantsGestion, isAdmin]);
 
   const handleCancelEditCategory = () => {
     setEditingCategory(null);
