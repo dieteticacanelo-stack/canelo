@@ -60,4 +60,16 @@ describe("alertas", () => {
     assert.ok(issues.some((i) => i.kind === "payment_review"));
     assert.ok(issues.some((i) => i.kind === "payment_pending"));
   });
+
+  it("avisa si una foto guardada es pesada", () => {
+    const heavy = "data:image/jpeg;base64," + "A".repeat(Math.ceil((300 * 1024 * 4) / 3));
+    const light = "data:image/webp;base64," + "A".repeat(4000);
+    const products = [{ ...gel, image: heavy, variants: [{ id: "limon", label: "Limón", image: light }] }];
+    const items = [item({ id: "a" })];
+    const issues = findIssues({ products, links: items.map(link), systemItems: items, enforceNp: true, lastSyncAt: new Date() });
+    const heavyIssues = issues.filter((i) => i.kind === "heavy_image");
+    assert.equal(heavyIssues.length, 1);
+    assert.match(heavyIssues[0].detail, /Pesa 300 KB/);
+  });
 });
+

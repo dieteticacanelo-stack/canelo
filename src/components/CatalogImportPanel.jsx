@@ -1,3 +1,4 @@
+import { optimizeImageFile } from "../utils/optimizeImage";
 import { useCallback, useEffect, useState } from "react";
 import CollapsibleSection from "./CollapsibleSection";
 import CatalogImportReviewView from "./CatalogImportReviewView";
@@ -316,11 +317,10 @@ export default function CatalogImportPanel({
           onEditProductImageFile={(event) => {
             const file = event.target.files?.[0];
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-              setEditingDraft((current) => ({ ...current, image: String(reader.result ?? "") }));
-            };
-            reader.readAsDataURL(file);
+            event.target.value = "";
+            optimizeImageFile(file)
+              .then((result) => setEditingDraft((current) => ({ ...current, image: result.dataUrl })))
+              .catch((err) => window.alert(err?.message || "No se pudo procesar la foto."));
           }}
           isActionDisabled={isDisabled}
           isSaving={isBusy}

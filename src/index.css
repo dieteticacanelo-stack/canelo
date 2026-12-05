@@ -2671,3 +2671,20 @@ html {
 .alert-icon { font-size: 1rem; line-height: 1.4; }
 .alerts-resolved summary { cursor: pointer; font-size: 0.85rem; color: #6b7280; }
 .header-tab-badge { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; margin-left: 0.35rem; padding: 0 0.3rem; border-radius: 999px; background: #c62828; color: #fff; font-size: 0.7rem; font-weight: 800; }
+
+/* Aviso al subir una foto: "Foto optimizada: 4,2 MB → 68 KB" */
+.image-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 3000;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #1f1f1f;
+  color: #fff;
+  font-size: 0.9rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}

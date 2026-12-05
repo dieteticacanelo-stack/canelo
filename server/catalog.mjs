@@ -1,4 +1,4 @@
-import { resolveInputImageRefs } from "./imageRefs.mjs";
+import { findOversizedImage, MAX_STORED_IMAGE_BYTES, resolveInputImageRefs } from "./imageRefs.mjs";
 import { getSql } from "./db.mjs";
 import { categoriesReferencedByProducts } from "../src/utils/categoriesReferencedByProducts.js";
 import { normalizeCategoryLabel } from "../src/utils/catalogCategories.js";
@@ -373,6 +373,15 @@ export async function deleteCategory({ name }) {
 
 async function buildProductPayload(sql, rawInput, { baseProduct } = {}) {
   const input = await resolveInputImageRefs(sql, rawInput);
+  const oversized = findOversizedImage(input);
+  if (oversized) {
+    const kb = Math.round(oversized.bytes / 1024);
+    throw new CatalogError(
+      "image_too_heavy",
+      `La foto${oversized.label ? ` de “${oversized.label}”` : ""} pesa ${kb} KB y el máximo es ${Math.round(MAX_STORED_IMAGE_BYTES / 1024)} KB. ` +
+        "Volvé a elegirla desde Gestión (se achica sola) o recargá la página con Ctrl+F5."
+    );
+  }
   const isCreate = !baseProduct;
   const normalizedName = input?.name !== undefined ? normalizeText(input.name) : baseProduct?.name ?? "";
   const normalizedImage =

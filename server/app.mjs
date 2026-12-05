@@ -79,6 +79,9 @@ app.use("/api/sync/items", express.json({ limit: "2mb" }));
 // que algunos antivirus o navegadores bloquean cuando la página se abre como archivo)
 app.use("/api/sync/items", express.text({ type: "text/plain", limit: "2mb" }));
 app.use("/api/admin/site", express.json({ limit: "400kb" }));
+// Productos con foto: dejamos entrar hasta 3 MB para poder responder un mensaje claro si la foto es pesada
+// (el control real de peso está en catalog.mjs → findOversizedImage).
+app.use(["/api/products", "/api/admin/catalog/import/items"], express.json({ limit: "3mb" }));
 app.use(express.json());
 
 function sendApiError(res, err, defaultCode = "internal_error", defaultMessage = "Error interno") {
@@ -119,6 +122,7 @@ function sendApiError(res, err, defaultCode = "internal_error", defaultMessage =
       category_conflict: 409,
       product_conflict: 409,
       invalid_category_order: 400,
+      image_too_heavy: 413,
     };
     const statusCode = statusByCode[err.code] ?? 400;
     res.status(statusCode).json({

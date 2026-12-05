@@ -81,6 +81,7 @@ import {
 } from "./utils/adminPromo";
 import { CART_ADD_TOAST_MESSAGE } from "./utils/cartAddToast";
 import { createTimedNotice } from "./utils/timedNotice";
+import { describeOptimization, optimizeImageFile } from "./utils/optimizeImage";
 import { buildAdminNewProduct } from "./utils/buildAdminNewProduct";
 import {
   dismissPreviousCartOffer,
@@ -277,6 +278,12 @@ export default function App() {
   const [newProductImage, setNewProductImage] = useState("");
   const [newProductType, setNewProductType] = useState("simple");
   const [productAdminError, setProductAdminError] = useState("");
+  const [imageNotice, setImageNotice] = useState("");
+  useEffect(() => {
+    if (!imageNotice || imageNotice.endsWith("…")) return undefined;
+    const id = setTimeout(() => setImageNotice(""), 5000);
+    return () => clearTimeout(id);
+  }, [imageNotice]);
   const [adminPendingAction, setAdminPendingAction] = useState("");
   const [isCatalogApiAvailable, setIsCatalogApiAvailable] = useState(false);
   const [catalogLoadStatus, setCatalogLoadStatus] = useState("loading");
@@ -910,21 +917,27 @@ export default function App() {
     });
   };
 
+  // Achica la foto antes de guardarla (ver utils/optimizeImage.js) y avisa cuánto pesaba y cuánto quedó.
+  const loadOptimizedImage = (file, apply) => {
+    setImageNotice("Optimizando foto…");
+    optimizeImageFile(file)
+      .then((result) => {
+        apply(result.dataUrl);
+        setProductAdminError("");
+        setImageNotice(describeOptimization(result));
+      })
+      .catch((err) => {
+        setImageNotice("");
+        setProductAdminError(err?.message || "No se pudo procesar la foto.");
+      });
+  };
+
   const handleNewProductImageFile = (event) => {
     const selectedFile = event.target.files?.[0];
     if (!selectedFile) return;
 
-    if (!selectedFile.type.startsWith("image/")) {
-      setProductAdminError("La foto debe ser un archivo de imagen.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setNewProductImage(String(reader.result));
-      setProductAdminError("");
-    };
-    reader.readAsDataURL(selectedFile);
+    loadOptimizedImage(selectedFile, (dataUrl) => setNewProductImage(dataUrl));
+    event.target.value = "";
   };
 
   const handleNewProductPresentationChange = (index, field, value) => {
@@ -974,16 +987,14 @@ export default function App() {
     const selectedFile = event.target.files?.[0];
     if (!selectedFile) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
+    loadOptimizedImage(selectedFile, (dataUrl) =>
       setNewProductVariants((current) =>
         current.map((variant, variantIndex) =>
-          variantIndex === index ? { ...variant, image: String(reader.result) } : variant
+          variantIndex === index ? { ...variant, image: dataUrl } : variant
         )
-      );
-      setProductAdminError("");
-    };
-    reader.readAsDataURL(selectedFile);
+      )
+    );
+    event.target.value = "";
   };
 
   const handleClearNewProductVariantImage = (index) => {
@@ -1336,41 +1347,18 @@ export default function App() {
     const selectedFile = event.target.files?.[0];
     if (!selectedFile) return;
 
-    if (!selectedFile.type.startsWith("image/")) {
-      setProductAdminError("La foto debe ser un archivo de imagen.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      handleEditVariantField(index, "image", String(reader.result));
-      setProductAdminError("");
-    };
-    reader.readAsDataURL(selectedFile);
+    loadOptimizedImage(selectedFile, (dataUrl) => handleEditVariantField(index, "image", dataUrl));
+    event.target.value = "";
   };
 
   const handleEditProductImageFile = (event) => {
     const selectedFile = event.target.files?.[0];
     if (!selectedFile) return;
 
-    if (!selectedFile.type.startsWith("image/")) {
-      setProductAdminError("La foto debe ser un archivo de imagen.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setEditingProductDraft((currentDraft) =>
-        currentDraft
-          ? {
-              ...currentDraft,
-              image: String(reader.result),
-            }
-          : currentDraft
-      );
-      setProductAdminError("");
-    };
-    reader.readAsDataURL(selectedFile);
+    loadOptimizedImage(selectedFile, (dataUrl) =>
+      setEditingProductDraft((currentDraft) => (currentDraft ? { ...currentDraft, image: dataUrl } : currentDraft))
+    );
+    event.target.value = "";
   };
 
   const handleSaveEditedProduct = async (productId) => {
@@ -2124,6 +2112,11 @@ export default function App() {
         onStay={handleStayOnSite}
         onLeave={handleLeaveSite}
       />
+      {imageNotice && (
+        <div className="image-notice" role="status" aria-live="polite">
+          {imageNotice}
+        </div>
+      )}
     </div>
   );
 }

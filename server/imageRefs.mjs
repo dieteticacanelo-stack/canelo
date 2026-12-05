@@ -100,3 +100,39 @@ export function decodeDataUri(value) {
   const buffer = match[2] ? Buffer.from(body, "base64") : Buffer.from(decodeURIComponent(body), "utf8");
   return { mime, buffer };
 }
+
+// --- control de peso ---------------------------------------------------------
+// Gestión achica las fotos antes de subirlas (src/utils/optimizeImage.js). Esto es la red de seguridad
+// por si llega una foto pesada por otro camino: no la guardamos, así la página nunca se pone lenta.
+
+export const MAX_STORED_IMAGE_BYTES = 350 * 1024;
+export const HEAVY_IMAGE_ALERT_BYTES = 200 * 1024;
+
+export function dataUriBytes(value) {
+  if (!isDataUri(value)) return 0;
+  const comma = value.indexOf(",");
+  if (comma < 0) return 0;
+  const header = value.slice(0, comma);
+  const body = value.slice(comma + 1);
+  if (!/;base64/i.test(header)) return Buffer.byteLength(body, "utf8");
+  const padding = body.endsWith("==") ? 2 : body.endsWith("=") ? 1 : 0;
+  return Math.floor((body.length * 3) / 4) - padding;
+}
+
+// Lista las fotos guardadas como data URI de un producto (principal + sabores), con su peso.
+export function listProductImageWeights(product) {
+  const out = [];
+  if (!product) return out;
+  const main = dataUriBytes(product.image);
+  if (main) out.push({ label: null, bytes: main });
+  for (const variant of Array.isArray(product.variants) ? product.variants : []) {
+    const bytes = dataUriBytes(variant?.image);
+    if (bytes) out.push({ label: variant?.label || variant?.id || "sabor", bytes });
+  }
+  return out;
+}
+
+// Devuelve la primera foto que se pasa del límite, o null.
+export function findOversizedImage(input, limit = MAX_STORED_IMAGE_BYTES) {
+  return listProductImageWeights(input).find((img) => img.bytes > limit) ?? null;
+}

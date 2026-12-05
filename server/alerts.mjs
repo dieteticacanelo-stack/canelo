@@ -2,6 +2,7 @@ import { getSql } from "./db.mjs";
 import { listProducts } from "./catalog.mjs";
 import { getEnforceNp, listPublicSyncState } from "./sync.mjs";
 import { getNotifyConfig } from "./checkout.mjs";
+import { HEAVY_IMAGE_ALERT_BYTES, listProductImageWeights, withImageRefs } from "./imageRefs.mjs";
 import { applySyncState, variantsForPresentation } from "../src/utils/applySyncState.js";
 
 // Control automático: compara lo que muestra la web con lo que dice el sistema del local
@@ -9,6 +10,7 @@ import { applySyncState, variantsForPresentation } from "../src/utils/applySyncS
 
 const SYNC_STALE_HOURS = 8;
 const MP_PENDING_MINUTES = 60;
+const CATALOG_LIST_ALERT_BYTES = 350 * 1024; // hoy pesa ~80 KB
 
 const money = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 
@@ -144,7 +146,23 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
     }
   }
 
-  // 6) el sistema dejó de mandar datos
+  // 6) velocidad de la página: fotos pesadas y lista de productos demasiado grande
+  for (const product of products) {
+    for (const img of listProductImageWeights(product)) {
+      if (img.bytes > HEAVY_IMAGE_ALERT_BYTES) {
+        const name = [product.name, img.label].filter(Boolean).join(" · ");
+        add("orange", "heavy_image", `${product.id}:${img.label ?? "main"}`, `Foto pesada: ${name}`,
+          `Pesa ${Math.round(img.bytes / 1024)} KB y hace más lenta la página. Abrí el producto en Gestión y volvé a elegir la foto (se achica sola).`);
+      }
+    }
+  }
+  const listBytes = Buffer.byteLength(JSON.stringify(products.map(withImageRefs)), "utf8");
+  if (listBytes > CATALOG_LIST_ALERT_BYTES) {
+    add("orange", "catalog_heavy", "catalog", "La lista de productos está pesada",
+      `Ocupa ${Math.round(listBytes / 1024)} KB (lo normal es menos de ${Math.round(CATALOG_LIST_ALERT_BYTES / 1024)} KB). Avisame para revisarlo.`);
+  }
+
+  // 7) el sistema dejó de mandar datos
   if (lastSyncAt) {
     const hours = (now.getTime() - new Date(lastSyncAt).getTime()) / 3600000;
     if (hours > SYNC_STALE_HOURS) {
@@ -153,7 +171,7 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
     }
   }
 
-  // 7) pagos
+  // 8) pagos
   for (const order of orders) {
     const minutes = (now.getTime() - new Date(order.created_at).getTime()) / 60000;
     const who = `${order.customer_name ?? "Sin nombre"} · ${money(order.total)}`;
