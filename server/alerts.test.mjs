@@ -112,5 +112,19 @@ describe("alertas", () => {
     const issues = run([item({ id: "a", precio: 2100 })]);
     assert.deepEqual(issues.find((i) => i.kind === "price_mismatch").target.fixPrice, { productId: "gel", presentationLabel: "1u", price: 2100 });
   });
+
+  it("avisa si el sistema no da señales en horario del local, y no de noche ni domingo", async () => {
+    const { checkSyncStale } = await import("./alerts.mjs");
+    // sábado 5/12/2026 12:20 en Argentina = 15:20 UTC
+    const now = new Date("2026-12-05T15:20:00Z");
+    assert.ok(checkSyncStale({ lastSyncAt: new Date("2026-12-04T22:23:00Z"), syncVersion: "lista_precios_155", now }));
+    assert.equal(checkSyncStale({ lastSyncAt: new Date("2026-12-05T15:10:00Z"), now }), null);
+    // 23:00 del sábado → fuera de horario
+    assert.equal(checkSyncStale({ lastSyncAt: new Date("2026-12-05T20:00:00Z"), now: new Date("2026-12-06T02:00:00Z") }), null);
+    // domingo al mediodía → fuera de horario
+    assert.equal(checkSyncStale({ lastSyncAt: null, now: new Date("2026-12-06T15:00:00Z") }), null);
+    const stale = checkSyncStale({ lastSyncAt: new Date("2026-12-04T22:23:00Z"), syncVersion: "lista_precios_155", now });
+    assert.match(stale.detail, /viernes 4 19:23 \(desde lista_precios_155\)/);
+  });
 });
 

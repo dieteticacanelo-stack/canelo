@@ -49,7 +49,7 @@ import {
   verifySyncKey,
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
-import { listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
+import { getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
 async function auditQuietly(reason) {
@@ -78,6 +78,7 @@ app.use("/api/sync/items", express.json({ limit: "2mb" }));
 // el sistema del local también puede mandar texto plano (evita el "preflight" de CORS,
 // que algunos antivirus o navegadores bloquean cuando la página se abre como archivo)
 app.use("/api/sync/items", express.text({ type: "text/plain", limit: "2mb" }));
+app.use("/api/sync/ping", express.text({ type: "text/plain", limit: "10kb" }));
 app.use("/api/admin/site", express.json({ limit: "400kb" }));
 // Productos con foto: dejamos entrar hasta 3 MB para poder responder un mensaje claro si la foto es pesada
 // (el control real de peso está en catalog.mjs → findOversizedImage).
@@ -376,7 +377,7 @@ app.post("/api/sync/items", async (req, res) => {
   }
   try {
     const result = await upsertSystemItems(body?.items);
-    await recordSyncHeartbeat().catch(() => {});
+    await recordSyncHeartbeat({ version: body?.version, hash: body?.hash ?? "sin-huella" }).catch(() => {});
     await auditQuietly("sync");
     res.json({ ok: true, ...result });
   } catch (err) {
@@ -410,7 +411,8 @@ app.get("/api/admin/sync/items", requireAdminAuth, async (_req, res) => {
 
 app.get("/api/admin/alerts", requireAdminAuth, async (_req, res) => {
   try {
-    res.json({ alerts: await listAlerts() });
+    const [alerts, sync] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null)]);
+    res.json({ alerts, sync });
   } catch (err) {
     console.error("[api/admin/alerts]", err);
     sendApiError(res, err, "db_error", "No se pudieron leer las alertas.");
@@ -420,7 +422,8 @@ app.get("/api/admin/alerts", requireAdminAuth, async (_req, res) => {
 app.post("/api/admin/alerts/run", requireAdminAuth, async (_req, res) => {
   try {
     const result = await runAudit();
-    res.json({ ...result, alerts: await listAlerts() });
+    const [alerts, sync] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null)]);
+    res.json({ ...result, alerts, sync });
   } catch (err) {
     console.error("[api/admin/alerts/run]", err);
     sendApiError(res, err, "db_error", "No se pudo revisar.");
@@ -455,6 +458,39 @@ app.post("/api/admin/alerts/fix-price", requireAdminAuth, async (req, res) => {
 });
 
 // Vercel llama a esta dirección una vez por día (ver vercel.json → crons)
+// Señal de vida del sistema del local (cada 5 minutos mientras está abierto).
+// Si la web no tiene lo último que mandó el sistema, le pide que reenvíe todo.
+app.post("/api/sync/ping", async (req, res) => {
+  if (!isSyncConfigured()) {
+    res.status(503).json({ error: { code: "sync_not_configured", message: "Falta configurar SYNC_API_KEY en el servidor." } });
+    return;
+  }
+  let body = req.body;
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+  if (!verifySyncKey(extractBearerToken(req) ?? body?.key)) {
+    res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
+    return;
+  }
+  try {
+    const status = await getSyncStatus();
+    const resend = !body?.hash || !status.hash || status.hash !== body.hash;
+    await recordSyncHeartbeat({ version: body?.version });
+    // si había una alerta de "desconectado", que se resuelva sola
+    const wasStale = status.lastAt && Date.now() - new Date(status.lastAt).getTime() > 30 * 60000;
+    if (wasStale && !resend) await auditQuietly("ping");
+    res.json({ ok: true, resend });
+  } catch (err) {
+    console.error("[api/sync/ping]", err);
+    sendApiError(res, err, "db_error", "No se pudo registrar la señal.");
+  }
+});
+
 app.get("/api/cron/audit", async (req, res) => {
   const secret = process.env.CRON_SECRET?.trim();
   if (secret && extractBearerToken(req) !== secret) {
@@ -462,7 +498,8 @@ app.get("/api/cron/audit", async (req, res) => {
     return;
   }
   try {
-    res.json(await runAudit({ summary: true }));
+    // ?summary=1 → además manda el resumen diario (lo usa el cron de Vercel a las 8:30)
+    res.json(await runAudit({ summary: req.query.summary === "1" }));
   } catch (err) {
     console.error("[api/cron/audit]", err);
     res.status(500).json({ error: "audit_failed" });

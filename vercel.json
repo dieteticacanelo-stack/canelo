@@ -15,7 +15,7 @@
   },
   "crons": [
     {
-      "path": "/api/cron/audit",
+      "path": "/api/cron/audit?summary=1",
       "schedule": "30 11 * * *"
     }
   ]

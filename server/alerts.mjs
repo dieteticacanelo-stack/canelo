@@ -8,7 +8,39 @@ import { applySyncState, variantsForPresentation } from "../src/utils/applySyncS
 // Control automático: compara lo que muestra la web con lo que dice el sistema del local
 // (y revisa pagos y la conexión). Cada problema nuevo se avisa por ntfy una sola vez.
 
-const SYNC_STALE_HOURS = 8;
+// Horario en que el sistema del local debería estar abierto (hora de Argentina, UTC-3).
+// Fuera de este horario no se avisa que está desconectado.
+export const STORE_HOURS = { days: [1, 2, 3, 4, 5, 6], open: 9 * 60, close: 21 * 60 }; // lun a sáb, 9 a 21
+const SYNC_SILENCE_MINUTES = 30; // el sistema manda una señal cada 5 minutos
+const SYNC_GRACE_AFTER_OPEN = 30;
+
+function argentinaClock(date) {
+  const local = new Date(date.getTime() - 3 * 3600000);
+  return { day: local.getUTCDay(), minutes: local.getUTCHours() * 60 + local.getUTCMinutes() };
+}
+
+function formatWhen(date, now) {
+  const d = new Date(date);
+  const hora = d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
+  const mismoDia = argentinaClock(d).day === argentinaClock(now).day && now.getTime() - d.getTime() < 86400000;
+  if (mismoDia) return `hoy ${hora}`;
+  const dia = d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", timeZone: "America/Argentina/Buenos_Aires" });
+  return `${dia} ${hora}`;
+}
+
+export function checkSyncStale({ lastSyncAt, syncVersion = null, now = new Date(), hours = STORE_HOURS }) {
+  const clock = argentinaClock(now);
+  const open = hours.days.includes(clock.day) && clock.minutes >= hours.open + SYNC_GRACE_AFTER_OPEN && clock.minutes < hours.close;
+  if (!open) return null;
+  const minutes = lastSyncAt ? (now.getTime() - new Date(lastSyncAt).getTime()) / 60000 : Infinity;
+  if (minutes <= SYNC_SILENCE_MINUTES) return null;
+  const desde = lastSyncAt ? `Última señal: ${formatWhen(lastSyncAt, now)}${syncVersion ? ` (desde ${syncVersion})` : ""}.` : "Nunca recibió datos.";
+  return {
+    title: "El sistema del local no está conectado a la web",
+    detail: `${desde} Mientras tanto la web no se entera de las ventas ni del stock. ` +
+      "Fijate que el sistema esté abierto y que abajo a la izquierda se vea el globito 🌐 en verde. Si no aparece, esa versión del sistema no tiene la conexión: avisame.",
+  };
+}
 const MP_PENDING_MINUTES = 60;
 const CATALOG_LIST_ALERT_BYTES = 350 * 1024; // hoy pesa ~80 KB
 
@@ -79,7 +111,7 @@ export function isPurchasableOnWeb(catalogProduct, presentationLabel, variantId)
   });
 }
 
-export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, orders = [], now = new Date() }) {
+export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, syncVersion = null, orders = [], now = new Date() }) {
   const issues = [];
   const add = (severity, kind, key, title, detail = "", target = null) =>
     issues.push({ id: `${kind}:${key}`, severity, kind, title, detail, target });
@@ -216,14 +248,9 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
       `Ocupa ${Math.round(listBytes / 1024)} KB (lo normal es menos de ${Math.round(CATALOG_LIST_ALERT_BYTES / 1024)} KB). Avisame para revisarlo.`);
   }
 
-  // 7) el sistema dejó de mandar datos
-  if (lastSyncAt) {
-    const hours = (now.getTime() - new Date(lastSyncAt).getTime()) / 3600000;
-    if (hours > SYNC_STALE_HOURS) {
-      add("red", "sync_stale", "sync", `El sistema no actualiza la web hace ${Math.floor(hours)} horas`,
-        "Revisá que la PC del local esté prendida, con internet, y que el sistema tenga “Conexión con la página web” tildada.");
-    }
-  }
+  // 7) el sistema del local no está conectado (en horario del local)
+  const stale = checkSyncStale({ lastSyncAt, syncVersion, now });
+  if (stale) add("red", "sync_stale", "sync", stale.title, stale.detail);
 
   // 8) pagos
   for (const order of orders) {
@@ -246,12 +273,30 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
 
 // --- correr el control y avisar ---------------------------------------------
 
-export async function recordSyncHeartbeat() {
+// Cada vez que el sistema del local manda datos (o su "señal de vida" cada 5 min) guardamos
+// cuándo fue, desde qué versión del sistema y la huella de lo último que mandó completo.
+export async function recordSyncHeartbeat({ version = null, hash = null } = {}) {
   const sql = getSql();
+  const patch = { at: new Date().toISOString() };
+  if (version) patch.version = String(version).slice(0, 120);
+  if (hash) {
+    patch.hash = String(hash).slice(0, 80);
+    patch.fullAt = patch.at;
+  }
   await sql`
-    INSERT INTO app_settings (key, value, updated_at) VALUES ('last_sync', to_jsonb(now()::text), now())
-    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+    INSERT INTO app_settings (key, value, updated_at) VALUES ('last_sync', ${JSON.stringify(patch)}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET
+      value = CASE WHEN jsonb_typeof(app_settings.value) = 'object' THEN app_settings.value || EXCLUDED.value ELSE EXCLUDED.value END,
+      updated_at = now()
   `;
+}
+
+export async function getSyncStatus() {
+  const sql = getSql();
+  const rows = await sql`SELECT value, updated_at FROM app_settings WHERE key = 'last_sync' LIMIT 1`;
+  if (!rows[0]) return { lastAt: null, version: null, hash: null, fullAt: null };
+  const v = rows[0].value && typeof rows[0].value === "object" ? rows[0].value : {};
+  return { lastAt: rows[0].updated_at, version: v.version ?? null, hash: v.hash ?? null, fullAt: v.fullAt ?? null };
 }
 
 async function loadAuditData() {
@@ -261,7 +306,7 @@ async function loadAuditData() {
     listPublicSyncState(),
     sql`SELECT * FROM system_items`,
     getEnforceNp(),
-    sql`SELECT updated_at FROM app_settings WHERE key = 'last_sync' LIMIT 1`,
+    sql`SELECT value, updated_at FROM app_settings WHERE key = 'last_sync' LIMIT 1`,
   ]);
   let orders = [];
   try {
@@ -272,7 +317,8 @@ async function loadAuditData() {
   } catch {
     orders = [];
   }
-  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, orders };
+  const syncValue = syncRows[0]?.value && typeof syncRows[0].value === "object" ? syncRows[0].value : {};
+  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, syncVersion: syncValue.version ?? null, orders };
 }
 
 async function sendNtfy(topic, { title, message, priority = 4, tags = ["warning"] }) {

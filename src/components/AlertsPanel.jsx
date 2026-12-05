@@ -21,6 +21,7 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const [sync, setSync] = useState(null);
 
   const apply = useCallback(
     (list) => {
@@ -32,7 +33,10 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
 
   useEffect(() => {
     call("/api/admin/alerts")
-      .then((p) => apply(p.alerts ?? []))
+      .then((p) => {
+        apply(p.alerts ?? []);
+        setSync(p.sync ?? null);
+      })
       .catch((err) => setError(err.message));
   }, [apply]);
 
@@ -43,6 +47,7 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
     try {
       const p = await call("/api/admin/alerts/run", "POST");
       apply(p.alerts ?? []);
+      setSync(p.sync ?? null);
       const base = p.active ? `Revisado: ${p.active} alerta(s) activa(s).` : "Revisado: todo coincide ✅";
       setInfo(p.ntfyConfigured ? base : `${base} Cargá el tema de ntfy en “Envíos y pagos” para recibir los avisos en el celular.`);
     } catch (err) {
@@ -88,6 +93,7 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
             {loading ? "Revisando…" : "Revisar ahora"}
           </button>
         </div>
+        {sync && <SyncStatusLine sync={sync} />}
         {error && <p className="admin-error">{error}</p>}
         {info && <p className="system-sync-notice">{info}</p>}
         {active.length === 0 && !error && <p className="alerts-ok">✅ La web coincide con el sistema. No hay nada para revisar.</p>}
@@ -149,5 +155,19 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
         )}
       </div>
     </CollapsibleSection>
+  );
+}
+
+// "Sistema del local: conectado ✓ · última señal hace 3 min · lista_precios_156_web"
+function SyncStatusLine({ sync }) {
+  if (!sync.lastAt) return <p className="sync-status sync-status-bad">🌐 El sistema del local todavía no se conectó nunca.</p>;
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(sync.lastAt).getTime()) / 60000));
+  const ago = minutes < 1 ? "recién" : minutes < 60 ? `hace ${minutes} min` : minutes < 1440 ? `hace ${Math.round(minutes / 60)} h` : `hace ${Math.round(minutes / 1440)} días`;
+  const ok = minutes <= 15;
+  return (
+    <p className={`sync-status ${ok ? "sync-status-ok" : "sync-status-bad"}`}>
+      🌐 Sistema del local: {ok ? "conectado ✓" : "sin señal"} · última señal {ago}
+      {sync.version ? ` · ${sync.version}` : ""}
+    </p>
   );
 }

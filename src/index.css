@@ -2713,3 +2713,19 @@ html {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.sync-status {
+  margin: 6px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.sync-status-ok {
+  background: #e6f6ea;
+  color: #1e7a34;
+}
+.sync-status-bad {
+  background: #fdecea;
+  color: #b3261e;
+}
