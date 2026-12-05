@@ -49,6 +49,16 @@ import {
   verifySyncKey,
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
+import { listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
+
+// Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
+async function auditQuietly(reason) {
+  try {
+    await runAudit();
+  } catch (err) {
+    console.warn(`[alerts] no se pudo revisar (${reason})`, err?.message ?? err);
+  }
+}
 import {
   CheckoutError,
   createMercadoPagoCheckout,
@@ -362,6 +372,8 @@ app.post("/api/sync/items", async (req, res) => {
   }
   try {
     const result = await upsertSystemItems(body?.items);
+    await recordSyncHeartbeat().catch(() => {});
+    await auditQuietly("sync");
     res.json({ ok: true, ...result });
   } catch (err) {
     console.error("[api/sync/items]", err);
@@ -390,6 +402,42 @@ app.get("/api/admin/sync/items", requireAdminAuth, async (_req, res) => {
   }
 });
 
+// --- Alertas -------------------------------------------------------------
+
+app.get("/api/admin/alerts", requireAdminAuth, async (_req, res) => {
+  try {
+    res.json({ alerts: await listAlerts() });
+  } catch (err) {
+    console.error("[api/admin/alerts]", err);
+    sendApiError(res, err, "db_error", "No se pudieron leer las alertas.");
+  }
+});
+
+app.post("/api/admin/alerts/run", requireAdminAuth, async (_req, res) => {
+  try {
+    const result = await runAudit();
+    res.json({ ...result, alerts: await listAlerts() });
+  } catch (err) {
+    console.error("[api/admin/alerts/run]", err);
+    sendApiError(res, err, "db_error", "No se pudo revisar.");
+  }
+});
+
+// Vercel llama a esta dirección una vez por día (ver vercel.json → crons)
+app.get("/api/cron/audit", async (req, res) => {
+  const secret = process.env.CRON_SECRET?.trim();
+  if (secret && extractBearerToken(req) !== secret) {
+    res.status(401).json({ error: "unauthorized" });
+    return;
+  }
+  try {
+    res.json(await runAudit({ summary: true }));
+  } catch (err) {
+    console.error("[api/cron/audit]", err);
+    res.status(500).json({ error: "audit_failed" });
+  }
+});
+
 app.get("/api/admin/sync/settings", requireAdminAuth, async (_req, res) => {
   try {
     res.json({ enforceNp: await getEnforceNp() });
@@ -400,7 +448,9 @@ app.get("/api/admin/sync/settings", requireAdminAuth, async (_req, res) => {
 
 app.put("/api/admin/sync/settings", requireAdminAuth, async (req, res) => {
   try {
-    res.json({ enforceNp: await setEnforceNp(req.body?.enforceNp) });
+    const enforceNp = await setEnforceNp(req.body?.enforceNp);
+    await auditQuietly("enforce");
+    res.json({ enforceNp });
   } catch (err) {
     console.error("[api/admin/sync/settings]", err);
     sendApiError(res, err, "db_error", "No se pudo guardar el ajuste.");
@@ -409,7 +459,9 @@ app.put("/api/admin/sync/settings", requireAdminAuth, async (req, res) => {
 
 app.put("/api/admin/sync/items", requireAdminAuth, async (req, res) => {
   try {
-    res.json({ items: await updateSystemItemLinks(req.body?.links) });
+    const items = await updateSystemItemLinks(req.body?.links);
+    await auditQuietly("links");
+    res.json({ items });
   } catch (err) {
     console.error("[api/admin/sync/items#bulk]", err);
     sendApiError(res, err, "db_error", "No se pudieron guardar los vínculos.");
@@ -418,7 +470,9 @@ app.put("/api/admin/sync/items", requireAdminAuth, async (req, res) => {
 
 app.put("/api/admin/sync/items/:id", requireAdminAuth, async (req, res) => {
   try {
-    res.json({ item: await updateSystemItemLink(req.params.id, req.body ?? {}) });
+    const item = await updateSystemItemLink(req.params.id, req.body ?? {});
+    await auditQuietly("link");
+    res.json({ item });
   } catch (err) {
     console.error("[api/admin/sync/items#update]", err);
     sendApiError(res, err, "db_error", "No se pudo guardar el vínculo.");
@@ -539,6 +593,7 @@ app.put("/api/products/:id", requireAdminAuth, async (req, res) => {
   try {
     const product = await updateProduct(req.params.id, req.body ?? {});
     console.info("[audit]", { ...actionMeta, result: "ok", productId: product.id });
+    await auditQuietly("product-update");
     res.json({ product: withImageRefs(product) });
   } catch (err) {
     console.error("[api/products#update]", { ...actionMeta, result: "error", err });

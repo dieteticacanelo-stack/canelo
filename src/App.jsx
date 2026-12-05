@@ -15,6 +15,7 @@ import ContentPage from "./components/ContentPage";
 import OrderStatusPage from "./components/OrderStatusPage";
 import SiteContentEditor from "./components/SiteContentEditor";
 import ShippingEditor from "./components/ShippingEditor";
+import AlertsPanel from "./components/AlertsPanel";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { DEFAULT_SITE, productHasOffer, sanitizeSite } from "./utils/siteContent";
 import CartAddToast from "./components/CartAddToast";
@@ -1550,6 +1551,16 @@ export default function App() {
 
   // Link directo: /#/admin abre el ingreso y, al entrar, lleva a Gestión
   const [wantsGestion, setWantsGestion] = useState(false);
+  const [alertCount, setAlertCount] = useState(0);
+
+  // número rojo en "Gestión" con las alertas activas
+  useEffect(() => {
+    if (!isAdmin || !getAdminToken()) return;
+    fetch("/api/admin/alerts", { headers: { Authorization: `Bearer ${getAdminToken()}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => p && setAlertCount((p.alerts ?? []).filter((a) => !a.resolvedAt).length))
+      .catch(() => {});
+  }, [isAdmin]);
   useEffect(() => {
     if (route.kind !== "page" || route.slug !== "admin") return;
     window.history.replaceState(null, "", `${window.location.pathname}#/`);
@@ -1737,6 +1748,7 @@ export default function App() {
               onClick={() => setActiveView("gestion")}
             >
               Gestión
+              {alertCount > 0 && <span className="header-tab-badge">{alertCount}</span>}
             </button>
           </nav>
         )}
@@ -1884,6 +1896,8 @@ export default function App() {
             />
           </>
         )}
+
+        {isAdmin && activeView === "gestion" && <AlertsPanel onCountChange={setAlertCount} />}
 
         {isAdmin && activeView === "gestion" && <ShippingEditor />}
 

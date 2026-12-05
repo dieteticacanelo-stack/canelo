@@ -1,0 +1,291 @@
+import { getSql } from "./db.mjs";
+import { listProducts } from "./catalog.mjs";
+import { getEnforceNp, listPublicSyncState } from "./sync.mjs";
+import { getNotifyConfig } from "./checkout.mjs";
+import { applySyncState, variantsForPresentation } from "../src/utils/applySyncState.js";
+
+// Control automático: compara lo que muestra la web con lo que dice el sistema del local
+// (y revisa pagos y la conexión). Cada problema nuevo se avisa por ntfy una sola vez.
+
+const SYNC_STALE_HOURS = 8;
+const MP_PENDING_MINUTES = 60;
+
+const money = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
+
+// --- tabla -----------------------------------------------------------------
+
+let tableReady = false;
+async function ensureTable(sql) {
+  if (tableReady) return;
+  await sql`
+    CREATE TABLE IF NOT EXISTS alerts (
+      id TEXT PRIMARY KEY,
+      severity TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      first_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+      last_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+      resolved_at TIMESTAMPTZ,
+      notified_at TIMESTAMPTZ
+    )
+  `;
+  tableReady = true;
+}
+
+// --- lógica pura (testeable) ----------------------------------------------
+
+function comboKey(productId, presentationLabel, variantId) {
+  return `${productId}|${presentationLabel ?? "*"}|${variantId ?? "*"}`;
+}
+
+function describeCombo(product, presentationLabel, variantId) {
+  const variant = variantId ? product.variants?.find((v) => v.id === variantId)?.label : null;
+  return [product.name, variant, presentationLabel].filter(Boolean).join(" · ");
+}
+
+// ¿La web deja comprar esta combinación?
+export function isPurchasableOnWeb(catalogProduct, presentationLabel, variantId) {
+  if (!catalogProduct || catalogProduct.outOfStock) return false;
+  const presentations = presentationLabel
+    ? catalogProduct.presentations.filter((p) => p.label === presentationLabel)
+    : catalogProduct.presentations;
+  return presentations.some((presentation) => {
+    if (presentation.outOfStock) return false;
+    if (!variantId) return true;
+    const variant = variantsForPresentation(catalogProduct.variants, presentation.label).find((v) => v.id === variantId);
+    return Boolean(variant && !variant.outOfStock);
+  });
+}
+
+export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, orders = [], now = new Date() }) {
+  const issues = [];
+  const add = (severity, kind, key, title, detail = "") => issues.push({ id: `${kind}:${key}`, severity, kind, title, detail });
+  const productsById = new Map(products.map((p) => [p.id, p]));
+  const catalog = applySyncState(products, links);
+  const catalogById = new Map(catalog.map((p) => [p.id, p]));
+
+  const linked = systemItems.filter((i) => i.product_id && !i.ignored);
+
+  // 1) vínculos rotos
+  for (const item of linked) {
+    const product = productsById.get(item.product_id);
+    if (!product) continue;
+    if (item.presentation_label && !product.presentations.some((p) => p.label === item.presentation_label)) {
+      add("red", "broken_link", item.id, `Vínculo roto: “${item.nombre}”`,
+        `En la web, “${product.name}” ya no tiene el tamaño “${item.presentation_label}”. Volvé a vincularlo en Sistema del local.`);
+    }
+    if (item.variant_id && !(product.variants ?? []).some((v) => v.id === item.variant_id)) {
+      add("red", "broken_link", `${item.id}:v`, `Vínculo roto: “${item.nombre}”`,
+        `En la web, “${product.name}” ya no tiene ese sabor. Volvé a vincularlo en Sistema del local.`);
+    }
+  }
+
+  // 2) lo que muestra la web contra el sistema (agrupado por combinación)
+  const groups = new Map();
+  for (const item of linked) {
+    const product = productsById.get(item.product_id);
+    if (!product) continue;
+    const key = comboKey(item.product_id, item.presentation_label, item.variant_id);
+    if (!groups.has(key)) groups.set(key, { product, presentation: item.presentation_label, variant: item.variant_id, items: [] });
+    groups.get(key).items.push(item);
+  }
+  for (const [key, group] of groups) {
+    const sellable = (i) => (!enforceNp || i.en_venta) && !i.sin_stock && Number(i.stock_qty) > 0;
+    const anySellable = group.items.some(sellable);
+    const onWeb = isPurchasableOnWeb(catalogById.get(group.product.id), group.presentation, group.variant);
+    const label = describeCombo(group.product, group.presentation, group.variant);
+    if (onWeb && !anySellable) {
+      const why = group.items.every((i) => enforceNp && !i.en_venta) ? "no tiene NP" : "está sin stock";
+      add("red", "web_sells_unavailable", key, `La web vende algo que no hay: ${label}`,
+        `Se puede comprar en la web, pero en el sistema ${why} (${group.items.map((i) => i.nombre).join(", ")}).`);
+    }
+    if (!onWeb && anySellable && productsById.has(group.product.id)) {
+      add("orange", "web_hides_available", key, `No se ve en la web: ${label}`,
+        `En el sistema tiene NP y stock (${group.items.filter(sellable).map((i) => i.nombre).join(", ")}), pero en la web no se puede comprar.`);
+    }
+  }
+
+  // 3) NP activado pero sin vincular
+  for (const item of systemItems) {
+    if (item.en_venta && !item.product_id && !item.ignored) {
+      add("orange", "np_unlinked", item.id, `Con NP pero no está en la web: “${item.nombre}”`,
+        "Vinculalo en Gestión → Sistema del local, o creá el producto.");
+    }
+  }
+
+  // 4) precios distintos (cualquier diferencia)
+  for (const item of linked) {
+    const product = productsById.get(item.product_id);
+    if (!product || item.precio === null || item.precio === undefined) continue;
+    const presentation = item.presentation_label
+      ? product.presentations.find((p) => p.label === item.presentation_label)
+      : product.presentations.length === 1
+        ? product.presentations[0]
+        : null;
+    if (!presentation) continue;
+    const systemPrice = Math.round(Number(item.precio));
+    const webPrice = Math.round(Number(presentation.price));
+    if (systemPrice > 0 && webPrice !== systemPrice) {
+      add("orange", "price_mismatch", `${item.id}:${systemPrice}:${webPrice}`,
+        `Precio distinto: ${describeCombo(product, presentation.label, item.variant_id)}`,
+        `Sistema ${money(systemPrice)} · Web ${money(webPrice)} (“${item.nombre}”).`);
+    }
+  }
+
+  // 5) productos que se ven en la web sin estar en el sistema (con la regla NP activa)
+  if (enforceNp) {
+    const linkedIds = new Set(linked.map((i) => i.product_id));
+    for (const product of products) {
+      if (!linkedIds.has(product.id) && catalogById.has(product.id)) {
+        add("orange", "web_unlinked", product.id, `Se ve en la web sin estar en el sistema: ${product.name}`,
+          "Como no está vinculado, no se controla su stock ni su NP.");
+      }
+    }
+  }
+
+  // 6) el sistema dejó de mandar datos
+  if (lastSyncAt) {
+    const hours = (now.getTime() - new Date(lastSyncAt).getTime()) / 3600000;
+    if (hours > SYNC_STALE_HOURS) {
+      add("red", "sync_stale", "sync", `El sistema no actualiza la web hace ${Math.floor(hours)} horas`,
+        "Revisá que la PC del local esté prendida, con internet, y que el sistema tenga “Conexión con la página web” tildada.");
+    }
+  }
+
+  // 7) pagos
+  for (const order of orders) {
+    const minutes = (now.getTime() - new Date(order.created_at).getTime()) / 60000;
+    const who = `${order.customer_name ?? "Sin nombre"} · ${money(order.total)}`;
+    if (order.status === "payment_review") {
+      add("red", "payment_review", order.id, `Revisar pago: ${who}`, "Mercado Pago informó un monto menor al total del pedido.");
+    }
+    if (order.status === "paid" && !order.notified_at) {
+      add("orange", "paid_not_notified", order.id, `Pedido pagado: ${who}`, "No se pudo mandar el aviso del pago. Revisalo en Pedidos.");
+    }
+    if (order.status === "pending_payment" && order.payment_method === "mercadopago" && minutes > MP_PENDING_MINUTES && minutes < 48 * 60) {
+      add("orange", "payment_pending", order.id, `Pago pendiente hace ${Math.round(minutes / 60) || 1} h: ${who}`,
+        "Puede ser un pago en efectivo (Rapipago/Pago Fácil) o alguien que abandonó. Revisalo en Mercado Pago.");
+    }
+  }
+
+  return issues;
+}
+
+// --- correr el control y avisar ---------------------------------------------
+
+export async function recordSyncHeartbeat() {
+  const sql = getSql();
+  await sql`
+    INSERT INTO app_settings (key, value, updated_at) VALUES ('last_sync', to_jsonb(now()::text), now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+  `;
+}
+
+async function loadAuditData() {
+  const sql = getSql();
+  const [products, links, systemItems, enforceNp, syncRows] = await Promise.all([
+    listProducts(),
+    listPublicSyncState(),
+    sql`SELECT * FROM system_items`,
+    getEnforceNp(),
+    sql`SELECT updated_at FROM app_settings WHERE key = 'last_sync' LIMIT 1`,
+  ]);
+  let orders = [];
+  try {
+    orders = await sql`
+      SELECT id, customer_name, total, status, payment_method, notified_at, created_at
+      FROM orders WHERE created_at > now() - interval '3 days'
+    `;
+  } catch {
+    orders = [];
+  }
+  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, orders };
+}
+
+async function sendNtfy(topic, { title, message, priority = 4, tags = ["warning"] }) {
+  await fetch("https://ntfy.sh/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      topic,
+      title,
+      message: message.slice(0, 3500),
+      priority,
+      tags,
+      click: "https://www.canelotiendasaludable.com.ar/#/admin",
+    }),
+  });
+}
+
+export async function runAudit({ summary = false } = {}) {
+  const sql = getSql();
+  await ensureTable(sql);
+  const data = await loadAuditData();
+  const issues = findIssues(data);
+  const payload = JSON.stringify(issues);
+
+  // guardar: nuevos, siguen activos, y resueltos (los que ya no aparecen)
+  await sql`
+    INSERT INTO alerts (id, severity, kind, title, detail, first_seen, last_seen, resolved_at)
+    SELECT x.id, x.severity, x.kind, x.title, x.detail, now(), now(), NULL
+    FROM jsonb_to_recordset(${payload}::jsonb) AS x(id text, severity text, kind text, title text, detail text)
+    ON CONFLICT (id) DO UPDATE SET
+      severity = EXCLUDED.severity, title = EXCLUDED.title, detail = EXCLUDED.detail, last_seen = now(),
+      resolved_at = NULL,
+      notified_at = CASE WHEN alerts.resolved_at IS NOT NULL THEN NULL ELSE alerts.notified_at END
+  `;
+  const ids = issues.map((i) => i.id);
+  await sql`UPDATE alerts SET resolved_at = now() WHERE resolved_at IS NULL AND NOT (id = ANY(${ids}))`;
+
+  const { ntfyTopic } = await getNotifyConfig();
+  const pending = await sql`
+    SELECT id, severity, title, detail FROM alerts
+    WHERE resolved_at IS NULL AND notified_at IS NULL
+    ORDER BY severity DESC, first_seen ASC
+  `;
+  if (ntfyTopic && pending.length) {
+    const lines = pending.slice(0, 12).map((a) => `${a.severity === "red" ? "🔴" : "🟠"} ${a.title}`);
+    if (pending.length > 12) lines.push(`…y ${pending.length - 12} más`);
+    await sendNtfy(ntfyTopic, {
+      title: pending.length === 1 ? "Canelo web: 1 alerta nueva" : `Canelo web: ${pending.length} alertas nuevas`,
+      message: `${lines.join("\n")}\n\nTocá para ver el detalle en Gestión → Alertas.`,
+      priority: pending.some((a) => a.severity === "red") ? 5 : 4,
+    }).catch((err) => console.warn("[alerts/ntfy]", err));
+    await sql`UPDATE alerts SET notified_at = now() WHERE id = ANY(${pending.map((a) => a.id)})`;
+  }
+
+  if (summary && ntfyTopic) {
+    const active = issues.length;
+    await sendNtfy(ntfyTopic, {
+      title: active ? `Canelo web: ${active} alertas activas` : "Canelo web: todo en orden ✅",
+      message: active
+        ? `${issues.filter((i) => i.severity === "red").length} graves · ${issues.filter((i) => i.severity === "orange").length} para revisar.\nTocá para verlas en Gestión → Alertas.`
+        : "La web coincide con el sistema y no hay pagos pendientes.",
+      priority: active ? 3 : 2,
+      tags: active ? ["clipboard"] : ["white_check_mark"],
+    }).catch((err) => console.warn("[alerts/summary]", err));
+  }
+
+  return { active: issues.length, notified: ntfyTopic ? pending.length : 0, ntfyConfigured: Boolean(ntfyTopic) };
+}
+
+export async function listAlerts() {
+  const sql = getSql();
+  await ensureTable(sql);
+  const rows = await sql`
+    SELECT * FROM alerts
+    WHERE resolved_at IS NULL OR resolved_at > now() - interval '2 days'
+    ORDER BY (resolved_at IS NULL) DESC, severity DESC, first_seen DESC
+    LIMIT 300
+  `;
+  return rows.map((r) => ({
+    id: r.id,
+    severity: r.severity,
+    kind: r.kind,
+    title: r.title,
+    detail: r.detail,
+    firstSeen: r.first_seen,
+    resolvedAt: r.resolved_at,
+  }));
+}

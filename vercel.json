@@ -12,5 +12,11 @@
     "api/index.mjs": {
       "maxDuration": 15
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/audit",
+      "schedule": "30 11 * * *"
+    }
+  ]
 }
