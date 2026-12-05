@@ -14,6 +14,13 @@ function linkKey(item) {
   return `${item.productId ?? ""}|${item.presentationLabel ?? ""}|${item.variantId ?? ""}`;
 }
 
+// En la lista se ve el nombre y los tamaños, así se distinguen productos con el mismo nombre
+// (ej. "Jugo Smudis · 500ml" y "Jugo Smudis · 1L").
+export function productOptionLabel(product) {
+  const sizes = (product.presentations ?? []).map((p) => p.label).filter(Boolean);
+  return sizes.length ? `${product.name} · ${sizes.join(" / ")}` : product.name;
+}
+
 export default function SystemSyncPanel({ products, onLinksSaved, focus }) {
   const [isOpen, setIsOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -324,7 +331,7 @@ export default function SystemSyncPanel({ products, onLinksSaved, focus }) {
                           <option value="">— Elegir producto de la web —</option>
                           {sortedProducts.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name}
+                              {productOptionLabel(p)}
                             </option>
                           ))}
                         </select>
