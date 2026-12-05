@@ -32,10 +32,29 @@ async function ensureTable(sql) {
       notified_at TIMESTAMPTZ
     )
   `;
+  await sql`ALTER TABLE alerts ADD COLUMN IF NOT EXISTS target JSONB`;
   tableReady = true;
 }
 
 // --- lógica pura (testeable) ----------------------------------------------
+
+// "X 500 ML", "1kg", "250gr", "1L" → { unit: "g" | "ml", amount }
+export function parseQuantity(text) {
+  const match = /(\d+(?:[.,]\d+)?)\s*(kg|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l)(?![a-záéíóúñ])/i.exec(String(text ?? ""));
+  if (!match) return null;
+  const value = Number(match[1].replace(",", "."));
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const unit = match[2].toLowerCase();
+  if (unit.startsWith("k")) return { unit: "g", amount: Math.round(value * 1000) };
+  if (unit.startsWith("g")) return { unit: "g", amount: Math.round(value) };
+  if (unit === "ml" || unit === "cc") return { unit: "ml", amount: Math.round(value) };
+  return { unit: "ml", amount: Math.round(value * 1000) };
+}
+
+function formatQty({ unit, amount }) {
+  if (amount >= 1000 && amount % 100 === 0) return `${(amount / 1000).toString().replace(".", ",")} ${unit === "g" ? "kg" : "L"}`;
+  return `${amount} ${unit === "g" ? "g" : "ml"}`;
+}
 
 function comboKey(productId, presentationLabel, variantId) {
   return `${productId}|${presentationLabel ?? "*"}|${variantId ?? "*"}`;
@@ -62,7 +81,9 @@ export function isPurchasableOnWeb(catalogProduct, presentationLabel, variantId)
 
 export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, orders = [], now = new Date() }) {
   const issues = [];
-  const add = (severity, kind, key, title, detail = "") => issues.push({ id: `${kind}:${key}`, severity, kind, title, detail });
+  const add = (severity, kind, key, title, detail = "", target = null) =>
+    issues.push({ id: `${kind}:${key}`, severity, kind, title, detail, target });
+  const sys = (items, productId) => ({ itemIds: items.map((i) => i.id), productId: productId ?? null });
   const productsById = new Map(products.map((p) => [p.id, p]));
   const catalog = applySyncState(products, links);
   const catalogById = new Map(catalog.map((p) => [p.id, p]));
@@ -75,17 +96,46 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
     if (!product) continue;
     if (item.presentation_label && !product.presentations.some((p) => p.label === item.presentation_label)) {
       add("red", "broken_link", item.id, `Vínculo roto: “${item.nombre}”`,
-        `En la web, “${product.name}” ya no tiene el tamaño “${item.presentation_label}”. Volvé a vincularlo en Sistema del local.`);
+        `En la web, “${product.name}” ya no tiene el tamaño “${item.presentation_label}”. Volvé a vincularlo en Sistema del local.`,
+        sys([item], product.id));
     }
     if (item.variant_id && !(product.variants ?? []).some((v) => v.id === item.variant_id)) {
       add("red", "broken_link", `${item.id}:v`, `Vínculo roto: “${item.nombre}”`,
-        `En la web, “${product.name}” ya no tiene ese sabor. Volvé a vincularlo en Sistema del local.`);
+        `En la web, “${product.name}” ya no tiene ese sabor. Volvé a vincularlo en Sistema del local.`,
+        sys([item], product.id));
+    }
+  }
+
+  // 1b) vínculos dudosos: tamaño distinto (500 ml → 1 L) o sin sabor en un producto con sabores
+  const genericIds = new Set();
+  for (const item of linked) {
+    const product = productsById.get(item.product_id);
+    if (!product) continue;
+    const presentation = item.presentation_label ?? (product.presentations.length === 1 ? product.presentations[0].label : null);
+    const sysQty = parseQuantity(item.nombre);
+    const webQty = presentation ? parseQuantity(presentation) ?? (product.presentations.length === 1 ? parseQuantity(product.name) : null) : null;
+    if (sysQty && webQty && sysQty.unit === webQty.unit && sysQty.amount !== webQty.amount) {
+      add("orange", "link_size_mismatch", item.id, `Vínculo dudoso: “${item.nombre}”`,
+        `En el sistema es ${formatQty(sysQty)}, pero está vinculado a “${describeCombo(product, presentation, item.variant_id)}” (${formatQty(webQty)}). Revisá el producto y el tamaño.`,
+        sys([item], product.id));
+    }
+    const hasVariants = (product.variants ?? []).length > 0;
+    const siblingsWithVariant = linked.some(
+      (o) => o !== item && o.product_id === item.product_id && o.variant_id &&
+        (o.presentation_label ?? null) === (item.presentation_label ?? null)
+    );
+    if (hasVariants && !item.variant_id && siblingsWithVariant) {
+      genericIds.add(item.id);
+      add("orange", "link_generic", item.id, `Vínculo sin sabor: “${item.nombre}”`,
+        `Está vinculado a “${product.name}” sin elegir sabor, y los sabores ya tienen su propio vínculo. Elegí el sabor o tocá “Ignorar”.`,
+        sys([item], product.id));
     }
   }
 
   // 2) lo que muestra la web contra el sistema (agrupado por combinación)
   const groups = new Map();
   for (const item of linked) {
+    if (genericIds.has(item.id)) continue;
     const product = productsById.get(item.product_id);
     if (!product) continue;
     const key = comboKey(item.product_id, item.presentation_label, item.variant_id);
@@ -100,11 +150,13 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
     if (onWeb && !anySellable) {
       const why = group.items.every((i) => enforceNp && !i.en_venta) ? "no tiene NP" : "está sin stock";
       add("red", "web_sells_unavailable", key, `La web vende algo que no hay: ${label}`,
-        `Se puede comprar en la web, pero en el sistema ${why} (${group.items.map((i) => i.nombre).join(", ")}).`);
+        `Se puede comprar en la web, pero en el sistema ${why} (${group.items.map((i) => i.nombre).join(", ")}).`,
+        sys(group.items, group.product.id));
     }
     if (!onWeb && anySellable && productsById.has(group.product.id)) {
       add("orange", "web_hides_available", key, `No se ve en la web: ${label}`,
-        `En el sistema tiene NP y stock (${group.items.filter(sellable).map((i) => i.nombre).join(", ")}), pero en la web no se puede comprar.`);
+        `En el sistema tiene NP y stock (${group.items.filter(sellable).map((i) => i.nombre).join(", ")}), pero en la web no se puede comprar.`,
+        sys(group.items, group.product.id));
     }
   }
 
@@ -112,7 +164,7 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
   for (const item of systemItems) {
     if (item.en_venta && !item.product_id && !item.ignored) {
       add("orange", "np_unlinked", item.id, `Con NP pero no está en la web: “${item.nombre}”`,
-        "Vinculalo en Gestión → Sistema del local, o creá el producto.");
+        "Vinculalo en Gestión → Sistema del local, o creá el producto.", sys([item]));
     }
   }
 
@@ -131,7 +183,8 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
     if (systemPrice > 0 && webPrice !== systemPrice) {
       add("orange", "price_mismatch", `${item.id}:${systemPrice}:${webPrice}`,
         `Precio distinto: ${describeCombo(product, presentation.label, item.variant_id)}`,
-        `Sistema ${money(systemPrice)} · Web ${money(webPrice)} (“${item.nombre}”).`);
+        `Sistema ${money(systemPrice)} · Web ${money(webPrice)} (“${item.nombre}”).`,
+        { ...sys([item], product.id), fixPrice: { productId: product.id, presentationLabel: presentation.label, price: systemPrice } });
     }
   }
 
@@ -141,7 +194,7 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
     for (const product of products) {
       if (!linkedIds.has(product.id) && catalogById.has(product.id)) {
         add("orange", "web_unlinked", product.id, `Se ve en la web sin estar en el sistema: ${product.name}`,
-          "Como no está vinculado, no se controla su stock ni su NP.");
+          "Como no está vinculado, no se controla su stock ni su NP.", { productId: product.id, searchSystem: product.name });
       }
     }
   }
@@ -152,7 +205,8 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
       if (img.bytes > HEAVY_IMAGE_ALERT_BYTES) {
         const name = [product.name, img.label].filter(Boolean).join(" · ");
         add("orange", "heavy_image", `${product.id}:${img.label ?? "main"}`, `Foto pesada: ${name}`,
-          `Pesa ${Math.round(img.bytes / 1024)} KB y hace más lenta la página. Abrí el producto en Gestión y volvé a elegir la foto (se achica sola).`);
+          `Pesa ${Math.round(img.bytes / 1024)} KB y hace más lenta la página. Abrí el producto en Gestión y volvé a elegir la foto (se achica sola).`,
+          { productId: product.id });
       }
     }
   }
@@ -176,14 +230,14 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
     const minutes = (now.getTime() - new Date(order.created_at).getTime()) / 60000;
     const who = `${order.customer_name ?? "Sin nombre"} · ${money(order.total)}`;
     if (order.status === "payment_review") {
-      add("red", "payment_review", order.id, `Revisar pago: ${who}`, "Mercado Pago informó un monto menor al total del pedido.");
+      add("red", "payment_review", order.id, `Revisar pago: ${who}`, "Mercado Pago informó un monto menor al total del pedido.", { orders: true });
     }
     if (order.status === "paid" && !order.notified_at) {
-      add("orange", "paid_not_notified", order.id, `Pedido pagado: ${who}`, "No se pudo mandar el aviso del pago. Revisalo en Pedidos.");
+      add("orange", "paid_not_notified", order.id, `Pedido pagado: ${who}`, "No se pudo mandar el aviso del pago. Revisalo en Pedidos.", { orders: true });
     }
     if (order.status === "pending_payment" && order.payment_method === "mercadopago" && minutes > MP_PENDING_MINUTES && minutes < 48 * 60) {
       add("orange", "payment_pending", order.id, `Pago pendiente hace ${Math.round(minutes / 60) || 1} h: ${who}`,
-        "Puede ser un pago en efectivo (Rapipago/Pago Fácil) o alguien que abandonó. Revisalo en Mercado Pago.");
+        "Puede ser un pago en efectivo (Rapipago/Pago Fácil) o alguien que abandonó. Revisalo en Mercado Pago.", { orders: true });
     }
   }
 
@@ -245,11 +299,11 @@ export async function runAudit({ summary = false } = {}) {
 
   // guardar: nuevos, siguen activos, y resueltos (los que ya no aparecen)
   await sql`
-    INSERT INTO alerts (id, severity, kind, title, detail, first_seen, last_seen, resolved_at)
-    SELECT x.id, x.severity, x.kind, x.title, x.detail, now(), now(), NULL
-    FROM jsonb_to_recordset(${payload}::jsonb) AS x(id text, severity text, kind text, title text, detail text)
+    INSERT INTO alerts (id, severity, kind, title, detail, target, first_seen, last_seen, resolved_at)
+    SELECT x.id, x.severity, x.kind, x.title, x.detail, x.target, now(), now(), NULL
+    FROM jsonb_to_recordset(${payload}::jsonb) AS x(id text, severity text, kind text, title text, detail text, target jsonb)
     ON CONFLICT (id) DO UPDATE SET
-      severity = EXCLUDED.severity, title = EXCLUDED.title, detail = EXCLUDED.detail, last_seen = now(),
+      severity = EXCLUDED.severity, title = EXCLUDED.title, detail = EXCLUDED.detail, target = EXCLUDED.target, last_seen = now(),
       resolved_at = NULL,
       notified_at = CASE WHEN alerts.resolved_at IS NOT NULL THEN NULL ELSE alerts.notified_at END
   `;
@@ -303,6 +357,7 @@ export async function listAlerts() {
     kind: r.kind,
     title: r.title,
     detail: r.detail,
+    target: r.target ?? null,
     firstSeen: r.first_seen,
     resolvedAt: r.resolved_at,
   }));

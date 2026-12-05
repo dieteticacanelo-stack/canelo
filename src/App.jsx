@@ -279,6 +279,7 @@ export default function App() {
   const [newProductType, setNewProductType] = useState("simple");
   const [productAdminError, setProductAdminError] = useState("");
   const [imageNotice, setImageNotice] = useState("");
+  const [syncFocus, setSyncFocus] = useState(null);
   useEffect(() => {
     if (!imageNotice || imageNotice.endsWith("…")) return undefined;
     const id = setTimeout(() => setImageNotice(""), 5000);
@@ -1214,6 +1215,24 @@ export default function App() {
     });
   };
 
+  // Botones de las alertas
+  const handleOpenProductFromAlert = (productId) => {
+    const product = products.find((p) => p.id === productId);
+    if (!product) {
+      setProductAdminError("Ese producto ya no existe en la web.");
+      return;
+    }
+    handleStartEditProduct(product);
+  };
+
+  const handleOpenOrdersFromAlert = () => {
+    const section = document.querySelector(".orders-section");
+    if (!section) return;
+    const trigger = section.querySelector(".collapsible-trigger");
+    if (trigger?.getAttribute("aria-expanded") === "false") trigger.click();
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const handleStartEditProduct = (product) => {
     expandAdminCategory(product.category);
     setEditingProductId(product.id);
@@ -1885,7 +1904,15 @@ export default function App() {
           </>
         )}
 
-        {isAdmin && activeView === "gestion" && <AlertsPanel onCountChange={setAlertCount} />}
+        {isAdmin && activeView === "gestion" && (
+          <AlertsPanel
+            onCountChange={setAlertCount}
+            onOpenSystemItems={(request) => setSyncFocus({ ...request, nonce: Date.now() })}
+            onOpenProduct={handleOpenProductFromAlert}
+            onOpenOrders={handleOpenOrdersFromAlert}
+            onCatalogChanged={() => refreshCatalogFromApi()}
+          />
+        )}
 
         {isAdmin && activeView === "gestion" && <ShippingEditor />}
 
@@ -1899,6 +1926,7 @@ export default function App() {
 
         {isAdmin && activeView === "gestion" && (
           <SystemSyncPanel
+            focus={syncFocus}
             products={products}
             onLinksSaved={() => refreshCatalogFromApi()}
           />

@@ -182,7 +182,12 @@ export function applySyncState(products, links) {
       const withVariant = productLinks.filter(
         (l) => l.presentationLabel === presentation.label && l.variantId
       );
-      const states = own.length ? own : withVariant.length ? withVariant : whole;
+      // En productos con sabores, si hay vínculos por sabor mandan esos: un ítem genérico del sistema
+      // ("BARRA MOLÉ" sin sabor) no debe esconder todo el tamaño cuando cada sabor tiene su propio stock.
+      const hasVariants = (product.variants ?? []).length > 0;
+      const states = hasVariants && withVariant.length
+        ? withVariant
+        : own.length ? own : withVariant.length ? withVariant : whole;
       if (!states.length) {
         presentations.push(presentation); // tamaño sin vincular: se muestra como antes
         continue;
@@ -219,7 +224,8 @@ export function applySyncState(products, links) {
           }
           return {
             ...variant,
-            outOfStock: Boolean(variant.outOfStock) || agg.outOfStock,
+            // sabor vinculado: manda el sistema (se ignora la marca manual vieja de "sin stock" de la web)
+            outOfStock: agg.outOfStock,
             ...(Object.keys(availability).length ? { availability } : {}),
           };
         })
@@ -229,7 +235,8 @@ export function applySyncState(products, links) {
 
     const sellable = presentations.filter((p) => !p.outOfStock);
     const variantsAllOut = variants.length > 0 && variants.every((v) => v.outOfStock);
-    const outOfStock = Boolean(product.outOfStock) || sellable.length === 0 || variantsAllOut;
+    // producto vinculado al sistema: el stock lo decide el sistema, no la marca manual "sin stock" de la web
+    const outOfStock = sellable.length === 0 || variantsAllOut;
     const isNew = !outOfStock && presentations.some((p) => p.isNew);
 
     // el primer tamaño que se muestra es uno con stock

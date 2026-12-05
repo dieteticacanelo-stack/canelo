@@ -71,5 +71,46 @@ describe("alertas", () => {
     assert.equal(heavyIssues.length, 1);
     assert.match(heavyIssues[0].detail, /Pesa 300 KB/);
   });
+
+  it("detecta vínculos con tamaño equivocado (500 ml → 1 L)", async () => {
+    const { parseQuantity } = await import("./alerts.mjs");
+    assert.deepEqual(parseQuantity("JUGO X 500 ML SMUDIS"), { unit: "ml", amount: 500 });
+    assert.deepEqual(parseQuantity("1L"), { unit: "ml", amount: 1000 });
+    assert.deepEqual(parseQuantity("Pepas 1kg - La Francia"), { unit: "g", amount: 1000 });
+    assert.deepEqual(parseQuantity("X 250 GR"), { unit: "g", amount: 250 });
+    assert.equal(parseQuantity("Caja 12u"), null);
+    const jugo = { id: "j", name: "Jugo Smudis", presentations: [{ label: "1L", price: 4500 }], variants: [{ id: "p", label: "Pomelo" }] };
+    const items = [
+      item({ id: "a", nombre: "JUGO X 1 LT (POMELO)", product_id: "j", presentation_label: "1L", variant_id: "p" }),
+      item({ id: "b", nombre: "JUGO X 500 ML (POMELO)", product_id: "j", presentation_label: "1L", variant_id: "p" }),
+    ];
+    const issues = findIssues({ products: [jugo], links: items.map(link), systemItems: items, enforceNp: true, lastSyncAt: new Date() });
+    const dubious = issues.filter((i) => i.kind === "link_size_mismatch");
+    assert.equal(dubious.length, 1);
+    assert.deepEqual(dubious[0].target.itemIds, ["b"]);
+  });
+
+  it("un ítem sin sabor no esconde los sabores (caso Molé) y se avisa", () => {
+    const items = [
+      item({ id: "gen", nombre: "BARRA MOLÉ", variant_id: null, stock_qty: 0, en_venta: false }),
+      item({ id: "a", nombre: "BARRA MOLÉ (LIMÓN)" }),
+    ];
+    const issues = run(items);
+    assert.ok(issues.some((i) => i.kind === "link_generic" && i.target.itemIds[0] === "gen"));
+    assert.ok(!issues.some((i) => i.kind === "web_hides_available"));
+    assert.ok(!issues.some((i) => i.kind === "web_sells_unavailable"));
+  });
+
+  it("la marca manual vieja de sin stock no gana si el sistema tiene stock", () => {
+    const products = [{ ...gel, outOfStock: true, variants: gel.variants.map((v) => ({ ...v, outOfStock: true })) }];
+    const items = [item({ id: "a" })];
+    const issues = findIssues({ products, links: items.map(link), systemItems: items, enforceNp: true, lastSyncAt: new Date() });
+    assert.ok(!issues.some((i) => i.kind === "web_hides_available"));
+  });
+
+  it("precio distinto trae el botón para corregirlo", () => {
+    const issues = run([item({ id: "a", precio: 2100 })]);
+    assert.deepEqual(issues.find((i) => i.kind === "price_mismatch").target.fixPrice, { productId: "gel", presentationLabel: "1u", price: 2100 });
+  });
 });
 

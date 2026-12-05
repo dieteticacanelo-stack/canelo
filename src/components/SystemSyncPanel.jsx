@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CollapsibleSection from "./CollapsibleSection";
 import { fetchSyncSettings, fetchSystemItems, saveSyncSettings, saveSystemLinks } from "../api/adminCatalog";
 import { suggestSystemLink } from "../utils/suggestSystemLink";
@@ -14,7 +14,7 @@ function linkKey(item) {
   return `${item.productId ?? ""}|${item.presentationLabel ?? ""}|${item.variantId ?? ""}`;
 }
 
-export default function SystemSyncPanel({ products, onLinksSaved }) {
+export default function SystemSyncPanel({ products, onLinksSaved, focus }) {
   const [isOpen, setIsOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -25,6 +25,17 @@ export default function SystemSyncPanel({ products, onLinksSaved }) {
   const [drafts, setDrafts] = useState({}); // id -> {productId, presentationLabel, variantId}
   const [saving, setSaving] = useState(false);
   const [enforceNp, setEnforceNp] = useState(null);
+  const [onlyIds, setOnlyIds] = useState(null); // al venir desde una alerta: mostrar solo esos ítems
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!focus) return;
+    setIsOpen(true);
+    setFilter("todos");
+    setSearch(focus.search ?? "");
+    setOnlyIds(focus.ids?.length ? focus.ids : null);
+    requestAnimationFrame(() => rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [focus]);
 
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const sortedProducts = useMemo(
@@ -84,9 +95,10 @@ export default function SystemSyncPanel({ products, onLinksSaved }) {
         if (filter === "ignorados") return item.ignored;
         return true;
       })
+      .filter((item) => !onlyIds || onlyIds.includes(item.id))
       .filter((item) => !q || item.nombre.toLowerCase().includes(q))
       .sort((a, b) => Number(b.enVenta) - Number(a.enVenta) || a.nombre.localeCompare(b.nombre, "es"));
-  }, [items, filter, search]);
+  }, [items, filter, search, onlyIds]);
 
   const currentValue = (item) => {
     if (drafts[item.id]) return drafts[item.id];
@@ -195,6 +207,7 @@ export default function SystemSyncPanel({ products, onLinksSaved }) {
   );
 
   return (
+    <div ref={rootRef} className="system-sync-anchor">
     <CollapsibleSection
       title={`Sistema del local${counts.pendientes ? ` · ${counts.pendientes} para revisar` : ""}`}
       isOpen={isOpen}
@@ -267,6 +280,15 @@ export default function SystemSyncPanel({ products, onLinksSaved }) {
                 </button>
               )}
             </div>
+
+            {onlyIds && (
+              <p className="system-sync-notice alert-focus-note">
+                Mostrando {visibleItems.length === 1 ? "el producto" : `los ${visibleItems.length} productos`} de la alerta.{" "}
+                <button type="button" className="link-button" onClick={() => setOnlyIds(null)}>
+                  Ver todos
+                </button>
+              </p>
+            )}
 
             <ul className="system-sync-list">
               {visibleItems.map((item) => {
@@ -362,5 +384,6 @@ export default function SystemSyncPanel({ products, onLinksSaved }) {
         )}
       </div>
     </CollapsibleSection>
+    </div>
   );
 }

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import CollapsibleSection from "./CollapsibleSection";
 import { getAdminToken } from "../api/adminAuth";
 
-async function call(path, method = "GET") {
-  const response = await fetch(path, { method, headers: { Authorization: `Bearer ${getAdminToken()}` } });
+async function call(path, method = "GET", body) {
+  const headers = { Authorization: `Bearer ${getAdminToken()}` };
+  if (body) headers["Content-Type"] = "application/json";
+  const response = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new Error(payload?.error?.message || "No se pudieron leer las alertas.");
   return payload;
@@ -11,7 +13,9 @@ async function call(path, method = "GET") {
 
 const ICON = { red: "🔴", orange: "🟠" };
 
-export default function AlertsPanel({ onCountChange }) {
+const money = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
+
+export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenProduct, onOpenOrders, onCatalogChanged }) {
   const [isOpen, setIsOpen] = useState(true);
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -48,6 +52,23 @@ export default function AlertsPanel({ onCountChange }) {
     }
   };
 
+  const [fixing, setFixing] = useState("");
+  const fixPrice = async (alert) => {
+    setFixing(alert.id);
+    setError("");
+    setInfo("");
+    try {
+      const p = await call("/api/admin/alerts/fix-price", "POST", alert.target.fixPrice);
+      apply(p.alerts ?? []);
+      setInfo(`Listo: la web ahora cobra ${money(alert.target.fixPrice.price)}.`);
+      onCatalogChanged?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setFixing("");
+    }
+  };
+
   const active = alerts.filter((a) => !a.resolvedAt);
   const resolved = alerts.filter((a) => a.resolvedAt);
 
@@ -78,6 +99,34 @@ export default function AlertsPanel({ onCountChange }) {
                 <strong>{a.title}</strong>
                 {a.detail && <p>{a.detail}</p>}
                 <small>Desde {new Date(a.firstSeen).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</small>
+                {a.target && (
+                  <div className="alert-actions">
+                    {a.target.fixPrice && (
+                      <button type="button" className="button primary" disabled={fixing === a.id} onClick={() => fixPrice(a)}>
+                        {fixing === a.id ? "Guardando…" : `Poner ${money(a.target.fixPrice.price)} en la web`}
+                      </button>
+                    )}
+                    {(a.target.itemIds?.length > 0 || a.target.searchSystem) && (
+                      <button
+                        type="button"
+                        className="button"
+                        onClick={() => onOpenSystemItems?.({ ids: a.target.itemIds ?? [], search: a.target.searchSystem ?? "" })}
+                      >
+                        Ver vínculo en el sistema
+                      </button>
+                    )}
+                    {a.target.productId && (
+                      <button type="button" className="button" onClick={() => onOpenProduct?.(a.target.productId)}>
+                        Abrir producto
+                      </button>
+                    )}
+                    {a.target.orders && (
+                      <button type="button" className="button" onClick={() => onOpenOrders?.()}>
+                        Ver pedidos
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </li>
           ))}

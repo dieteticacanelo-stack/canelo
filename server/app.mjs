@@ -427,6 +427,33 @@ app.post("/api/admin/alerts/run", requireAdminAuth, async (_req, res) => {
   }
 });
 
+// Botón de una alerta de precio: pone en la web el precio que tiene el sistema.
+app.post("/api/admin/alerts/fix-price", requireAdminAuth, async (req, res) => {
+  const actionMeta = buildAuditMeta(req, { action: "alert_fix_price" });
+  try {
+    const { productId, presentationLabel } = req.body ?? {};
+    const price = Math.round(Number(req.body?.price));
+    if (!productId || !presentationLabel || !Number.isFinite(price) || price <= 0) {
+      res.status(400).json({ error: { code: "invalid_input", message: "Faltan datos para cambiar el precio." } });
+      return;
+    }
+    const product = await getProductById(productId);
+    if (!product || !product.presentations.some((p) => p.label === presentationLabel)) {
+      res.status(404).json({ error: { code: "product_not_found", message: "Ese producto o tamaño ya no existe en la web." } });
+      return;
+    }
+    await updateProduct(productId, {
+      presentations: product.presentations.map((p) => (p.label === presentationLabel ? { ...p, price } : p)),
+    });
+    console.info("[audit]", { ...actionMeta, result: "ok", productId, presentationLabel, price });
+    const result = await runAudit();
+    res.json({ ...result, alerts: await listAlerts() });
+  } catch (err) {
+    console.error("[api/admin/alerts/fix-price]", { ...actionMeta, result: "error", err });
+    sendApiError(res, err, "db_error", "No se pudo cambiar el precio.");
+  }
+});
+
 // Vercel llama a esta dirección una vez por día (ver vercel.json → crons)
 app.get("/api/cron/audit", async (req, res) => {
   const secret = process.env.CRON_SECRET?.trim();

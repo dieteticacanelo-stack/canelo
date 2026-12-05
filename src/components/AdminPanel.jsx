@@ -348,6 +348,7 @@ export default function AdminPanel({
       {isMutating && <p className="field-label">Guardando cambios...</p>}
 
       <CollapsibleSection
+        className="orders-section"
         title="Pedidos recientes"
         isOpen={isOrdersOpen}
         onToggle={() => setIsOrdersOpen((value) => !value)}
