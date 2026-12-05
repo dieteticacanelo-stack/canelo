@@ -151,3 +151,39 @@ describe("describeMedios", () => {
     expect(describeMedios(["efectivo", "transferencia", "qr"])).toBe("Pagando con efectivo o transferencia/QR");
   });
 });
+
+describe("sabor + tamaño (gel Nutremax)", () => {
+  const gel = {
+    id: "gel",
+    name: "Gel energético",
+    category: "Suplementos",
+    productType: "flavored",
+    presentations: [{ label: "1u", price: 2000 }, { label: "Caja 12u", price: 20000 }],
+    variants: [
+      { id: "limon", label: "Limón" },
+      { id: "naranja", label: "Naranja" },
+      { id: "triberry", label: "Triberry" },
+    ],
+  };
+  const l = (presentationLabel, variantId, visible, outOfStock = false) => ({
+    productId: "gel", presentationLabel, variantId, visible, outOfStock, stockLeft: outOfStock ? 0 : 3, isNew: false, ofertas: [],
+  });
+  const links = [
+    l("1u", "limon", true), l("1u", "naranja", true), l("1u", "triberry", true),
+    l("Caja 12u", "limon", true), l("Caja 12u", "naranja", false, true), l("Caja 12u", "triberry", false, true),
+  ];
+
+  it("en la caja solo se ve Limón; por unidad, los 3", async () => {
+    const { variantsForPresentation } = await import("./applySyncState");
+    const [out] = applySyncState([gel], links);
+    expect(variantsForPresentation(out.variants, "Caja 12u").map((v) => v.label)).toEqual(["Limón"]);
+    expect(variantsForPresentation(out.variants, "1u").map((v) => v.label)).toEqual(["Limón", "Naranja", "Triberry"]);
+  });
+
+  it("combinación con NP pero sin stock: aparece como sin stock", async () => {
+    const { variantsForPresentation } = await import("./applySyncState");
+    const [out] = applySyncState([gel], [...links.slice(0, 3), l("Caja 12u", "limon", true), l("Caja 12u", "naranja", true, true)]);
+    const caja = variantsForPresentation(out.variants, "Caja 12u");
+    expect(caja.find((v) => v.id === "naranja").outOfStock).toBe(true);
+  });
+});

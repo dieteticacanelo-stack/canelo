@@ -7,6 +7,7 @@ import ProductNewBadge from "./ProductNewBadge";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
 import { normalizeProductName } from "../utils/productName";
 import { getFirstAvailableVariant } from "../utils/flavorLineCart";
+import { variantsForPresentation } from "../utils/applySyncState";
 
 export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
   const [selectedVariantId, setSelectedVariantId] = useState(
@@ -22,11 +23,6 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
     setSelectedPresentation(line?.presentations?.[0]?.label ?? "");
   }, [line?.id, line?.variants, line?.presentations]);
 
-  const selectedVariant = useMemo(
-    () => line?.variants?.find((variant) => variant.id === selectedVariantId) ?? null,
-    [line?.variants, selectedVariantId]
-  );
-
   const currentPresentation = useMemo(
     () =>
       line?.presentations?.find((presentation) => presentation.label === selectedPresentation) ??
@@ -34,6 +30,25 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
       null,
     [line?.presentations, selectedPresentation]
   );
+
+  // sabores disponibles para el tamaño elegido
+  const variantsHere = useMemo(
+    () => variantsForPresentation(line?.variants, currentPresentation?.label),
+    [line?.variants, currentPresentation?.label]
+  );
+
+  const selectedVariant = useMemo(
+    () => variantsHere.find((variant) => variant.id === selectedVariantId) ?? null,
+    [variantsHere, selectedVariantId]
+  );
+
+  // si el sabor elegido no existe en este tamaño, pasamos al primero disponible
+  useEffect(() => {
+    if (!selectedVariant || selectedVariant.outOfStock) {
+      const next = getFirstAvailableVariant(variantsHere);
+      if (next && next.id !== selectedVariantId) setSelectedVariantId(next.id);
+    }
+  }, [variantsHere, selectedVariant, selectedVariantId]);
 
   const presentationPricing = useMemo(
     () => (currentPresentation ? resolvePresentationPricing(currentPresentation) : null),
@@ -85,7 +100,7 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
                 onChange={(event) => setSelectedVariantId(event.target.value)}
                 disabled={line.outOfStock}
               >
-                {line.variants.map((variant) => (
+                {variantsHere.map((variant) => (
                   <option key={variant.id} value={variant.id} disabled={variant.outOfStock}>
                     {variant.label}
                     {variant.outOfStock ? " (sin stock)" : ""}

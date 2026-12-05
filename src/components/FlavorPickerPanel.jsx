@@ -4,6 +4,7 @@ import QuantitySelector from "./QuantitySelector";
 import ProductPresentationPrice from "./ProductPresentationPrice";
 import { getFirstAvailableVariant } from "../utils/flavorLineCart";
 import { resolveVariantImage } from "../utils/variantImage";
+import { variantsForPresentation } from "../utils/applySyncState";
 
 export default function FlavorPickerPanel({
   isOpen,
@@ -39,11 +40,6 @@ export default function FlavorPickerPanel({
     }
   }, [line, isControlledPresentation]);
 
-  const selectedVariant = useMemo(
-    () => line?.variants?.find((variant) => variant.id === selectedVariantId) ?? null,
-    [line, selectedVariantId]
-  );
-
   const currentPresentation = useMemo(
     () =>
       line?.presentations?.find((presentation) => presentation.label === selectedPresentation) ??
@@ -51,6 +47,24 @@ export default function FlavorPickerPanel({
       null,
     [line, selectedPresentation]
   );
+
+  // sabores disponibles para el tamaño elegido
+  const variantsHere = useMemo(
+    () => variantsForPresentation(line?.variants, currentPresentation?.label),
+    [line, currentPresentation?.label]
+  );
+
+  const selectedVariant = useMemo(
+    () => variantsHere.find((variant) => variant.id === selectedVariantId) ?? null,
+    [variantsHere, selectedVariantId]
+  );
+
+  useEffect(() => {
+    if (!selectedVariant || selectedVariant.outOfStock) {
+      const next = getFirstAvailableVariant(variantsHere);
+      if (next && next.id !== selectedVariantId) setSelectedVariantId(next.id);
+    }
+  }, [variantsHere, selectedVariant, selectedVariantId]);
 
   if (!line) return null;
 
@@ -89,7 +103,7 @@ export default function FlavorPickerPanel({
 
         <div className="flavor-picker-body">
           <div className="flavor-chip-list" role="listbox" aria-label="Sabores">
-            {line.variants.map((variant) => {
+            {variantsHere.map((variant) => {
               const isSelected = variant.id === selectedVariantId;
               const isDisabled = variant.outOfStock;
               return (

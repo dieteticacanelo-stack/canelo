@@ -208,7 +208,20 @@ export function applySyncState(products, links) {
           if (!states.length) return variant;
           const agg = aggregate(states);
           if (!agg.visible) return null;
-          return { ...variant, outOfStock: Boolean(variant.outOfStock) || agg.outOfStock };
+          // disponibilidad por tamaño: un sabor puede estar en "1u" pero no en "Caja 12u"
+          const availability = {};
+          for (const presentation of presentations) {
+            const combo = states.filter((l) => l.presentationLabel === presentation.label);
+            if (!combo.length) continue;
+            const comboAgg = aggregate(combo);
+            if (!comboAgg.visible) availability[presentation.label] = "hidden";
+            else if (comboAgg.outOfStock) availability[presentation.label] = "out";
+          }
+          return {
+            ...variant,
+            outOfStock: Boolean(variant.outOfStock) || agg.outOfStock,
+            ...(Object.keys(availability).length ? { availability } : {}),
+          };
         })
         .filter(Boolean);
       if (!variants.length) continue;
@@ -233,4 +246,14 @@ export function applySyncState(products, links) {
     });
   }
   return result;
+}
+
+// Sabores que se pueden elegir para un tamaño: oculta los que no tienen NP en ese tamaño
+// y marca "sin stock" los que no tienen stock en ese tamaño.
+export function variantsForPresentation(variants, presentationLabel) {
+  return (variants ?? [])
+    .filter((variant) => variant.availability?.[presentationLabel] !== "hidden")
+    .map((variant) =>
+      variant.availability?.[presentationLabel] === "out" ? { ...variant, outOfStock: true } : variant
+    );
 }

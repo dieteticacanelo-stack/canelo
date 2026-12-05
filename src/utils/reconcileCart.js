@@ -62,7 +62,7 @@ export function reconcileCartItems(cartItems, products) {
 
       const presentation = line.presentations.find((entry) => entry.label === item.presentation);
 
-      if (!presentation || presentation.outOfStock) {
+      if (!presentation || presentation.outOfStock || variant.availability?.[presentation.label]) {
         removedCount += 1;
         continue;
       }

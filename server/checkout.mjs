@@ -101,7 +101,9 @@ export function priceCartItems(catalog, rawItems) {
     if (raw?.variantId) {
       const variant = (product.variants ?? []).find((v) => v.id === raw.variantId);
       if (!variant) throw new CheckoutError("product_unavailable", `Ese sabor de “${product.name}” ya no está.`, 409);
-      if (variant.outOfStock) throw new CheckoutError("out_of_stock", `“${product.name} – ${variant.label}” se quedó sin stock.`, 409);
+      const combo = variant.availability?.[presentation.label];
+      if (combo === "hidden") throw new CheckoutError("product_unavailable", `“${product.name} – ${variant.label}” no está disponible en ${presentation.label}.`, 409);
+      if (variant.outOfStock || combo === "out") throw new CheckoutError("out_of_stock", `“${product.name} – ${variant.label}” se quedó sin stock.`, 409);
       variantLabel = variant.label;
     }
     const pricing = resolvePresentationPricing(presentation);
