@@ -4,6 +4,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/sistema",
+      "destination": "/sistema/index.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api"
     }
@@ -17,6 +21,21 @@
     {
       "path": "/api/cron/audit?summary=1",
       "schedule": "30 11 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sistema/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ]
 }

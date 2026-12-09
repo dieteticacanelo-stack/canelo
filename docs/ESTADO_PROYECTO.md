@@ -55,6 +55,16 @@ Documento vivo para que cualquier chat nuevo pueda seguir el trabajo sin perder 
 - Paso a paso, en lenguaje simple. Publicar en la web solo con su "sí".
 - Probar el sistema con Playwright usando el respaldo JSON y `sessionStorage.canelo_ingreso_ok='1'`.
 
+## Sistema en internet (etapa 1 lista, 9/12)
+
+- Dirección: `/sistema` (ingreso) y `/sistema/app.html` (el sistema). Sin indexar en buscadores.
+- Fuente del sistema: `sistema/fuente/lista_precios.html`. Para publicar una mejora: editar la fuente, correr `sistema/armar.sh` (agrega la conexión con la web y la nube) y publicar.
+- Ingreso: el dueño con usuario y clave de Gestión; vendedores (el primo) en la tabla `pos_users`, se crean desde el globito ☁️ → Usuarios. Sesión de 60 días por PC.
+- Datos: tabla `pos_records` (colección, registro, datos, rev). Cada PC manda lo que cambió (`/api/pos/push`) y trae lo de la otra cada 10 s (`/api/pos/changes`).
+- Mezcla a tres bandas (`server/pos.mjs`): cada campo se queda con quien lo cambió; stock y contador se suman; listas con id (gastos, etc.) se juntan; contador de tickets = el mayor.
+- Probado con dos navegadores (respaldo real): ventas simultáneas del mismo producto, gastos de caja a la vez y cambio de precio remoto.
+- Primera carga: el dueño sube su último respaldo JSON en `/sistema` (solo una vez).
+
 ## Próximo gran paso: el sistema en internet (antes del 31/12)
 
 Objetivo: abrir el sistema desde una dirección con usuario y contraseña, desde cualquier PC, con los datos compartidos en vivo (las dos PC escriben a la vez sin pisarse) y sin descargar más archivos.

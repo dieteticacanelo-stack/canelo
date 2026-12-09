@@ -51,6 +51,19 @@ import {
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
 import { applyPriceUpdates, checkPriceUpdates } from "./priceSync.mjs";
+import {
+  deletePosUser,
+  getChanges,
+  getSnapshot,
+  hasData,
+  importBackup,
+  listPosUsers,
+  loginPosUser,
+  PosError,
+  pushChanges,
+  savePosUser,
+  verifyPosToken,
+} from "./pos.mjs";
 import { getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
@@ -86,6 +99,7 @@ app.use("/api/admin/site", express.json({ limit: "400kb" }));
 // Productos con foto: dejamos entrar hasta 3 MB para poder responder un mensaje claro si la foto es pesada
 // (el control real de peso está en catalog.mjs → findOversizedImage).
 app.use(["/api/products", "/api/admin/catalog/import/items"], express.json({ limit: "3mb" }));
+app.use(["/api/pos/push", "/api/pos/import"], express.json({ limit: "12mb" }));
 app.use(express.json());
 
 function sendApiError(res, err, defaultCode = "internal_error", defaultMessage = "Error interno") {
@@ -374,7 +388,7 @@ app.post("/api/sync/items", async (req, res) => {
       body = {};
     }
   }
-  if (!verifySyncKey(extractBearerToken(req) ?? body?.key)) {
+  if (!syncAuthorized(req, body)) {
     res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
     return;
   }
@@ -507,6 +521,111 @@ app.post("/api/admin/alerts/fix-price", requireAdminAuth, async (req, res) => {
 });
 
 // Vercel llama a esta dirección una vez por día (ver vercel.json → crons)
+// Las rutas /api/sync/* aceptan la clave del sistema o la sesión del sistema abierto desde la web.
+function syncAuthorized(req, body) {
+  if (verifySyncKey(extractBearerToken(req) ?? body?.key)) return true;
+  return Boolean(verifyPosToken(body?.posToken ?? extractBearerToken(req)));
+}
+
+// ---------------------------------------------------------------------------
+// Sistema del local en internet (/sistema): ingreso, datos y usuarios
+
+function requirePos(req, res, next) {
+  const session = verifyPosToken(extractBearerToken(req));
+  if (!session) {
+    res.status(401).json({ error: { code: "unauthorized", message: "Tu sesión del sistema venció. Volvé a ingresar." } });
+    return;
+  }
+  req.pos = session;
+  next();
+}
+
+function requirePosOwner(req, res, next) {
+  if (req.pos?.role !== "dueno") {
+    res.status(403).json({ error: { code: "forbidden", message: "Solo el dueño puede hacer esto." } });
+    return;
+  }
+  next();
+}
+
+function sendPosError(res, err, fallback) {
+  if (err instanceof PosError) {
+    res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    return;
+  }
+  console.error("[api/pos]", err);
+  sendApiError(res, err, "db_error", fallback);
+}
+
+app.post("/api/pos/login", async (req, res) => {
+  try {
+    const result = await loginPosUser(req.body?.user, req.body?.password, { validateOwner: validateAdminCredentials });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    sendPosError(res, err, "No se pudo ingresar.");
+  }
+});
+
+app.get("/api/pos/status", requirePos, async (req, res) => {
+  try {
+    res.json({ ok: true, user: req.pos.user, role: req.pos.role, hasData: await hasData() });
+  } catch (err) {
+    sendPosError(res, err, "No se pudo leer el estado.");
+  }
+});
+
+app.get("/api/pos/snapshot", requirePos, async (_req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await getSnapshot());
+  } catch (err) {
+    sendPosError(res, err, "No se pudieron traer los datos.");
+  }
+});
+
+app.get("/api/pos/changes", requirePos, async (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await getChanges(req.query.since));
+  } catch (err) {
+    sendPosError(res, err, "No se pudieron traer los cambios.");
+  }
+});
+
+app.post("/api/pos/push", requirePos, async (req, res) => {
+  try {
+    res.json(await pushChanges(req.body?.changes, req.pos.user));
+  } catch (err) {
+    sendPosError(res, err, "No se pudieron guardar los cambios.");
+  }
+});
+
+app.post("/api/pos/import", requirePos, requirePosOwner, async (req, res) => {
+  try {
+    res.json({ ok: true, ...(await importBackup(req.body?.backup, req.pos.user)) });
+  } catch (err) {
+    sendPosError(res, err, "No se pudo cargar el respaldo.");
+  }
+});
+
+app.get("/api/pos/users", requirePos, requirePosOwner, async (_req, res) => {
+  try {
+    res.json({ users: await listPosUsers() });
+  } catch (err) {
+    sendPosError(res, err, "No se pudieron leer los usuarios.");
+  }
+});
+
+app.post("/api/pos/users", requirePos, requirePosOwner, async (req, res) => {
+  try {
+    if (req.body?.delete) await deletePosUser(req.body?.username);
+    else await savePosUser({ username: req.body?.username, password: req.body?.password, role: req.body?.role });
+    res.json({ users: await listPosUsers() });
+  } catch (err) {
+    sendPosError(res, err, "No se pudo guardar el usuario.");
+  }
+});
+
 // "¿Actualizar también en la web?" desde el sistema del local.
 // price-check: qué precios de la web cambiarían; price-apply: los cambia (solo si dijiste que sí).
 function parseSyncBody(req) {
@@ -528,7 +647,7 @@ for (const [path, apply] of [["/api/sync/price-check", false], ["/api/sync/price
       return;
     }
     const body = parseSyncBody(req);
-    if (!verifySyncKey(extractBearerToken(req) ?? body?.key)) {
+    if (!syncAuthorized(req, body)) {
       res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
       return;
     }
@@ -560,7 +679,7 @@ app.post("/api/sync/ping", async (req, res) => {
       body = {};
     }
   }
-  if (!verifySyncKey(extractBearerToken(req) ?? body?.key)) {
+  if (!syncAuthorized(req, body)) {
     res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
     return;
   }

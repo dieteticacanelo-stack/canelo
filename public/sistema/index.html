@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Canelo · Sistema</title>
+<style>
+  :root { --verde: #1f5130; --verde2: #2f7a47; --naranja: #e8a33d; --texto: #1f1f1f; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texto);
+    background: radial-gradient(circle at 20% 20%, #f6efe2 0, #efe6d4 45%, #e7dcc5 100%);
+    padding: 20px;
+  }
+  .caja { width: 100%; max-width: 420px; background: #fff; border-radius: 18px; padding: 28px 26px;
+    box-shadow: 0 18px 50px rgba(31, 81, 48, .18); }
+  h1 { margin: 0 0 4px; color: var(--verde); font-size: 26px; }
+  .sub { margin: 0 0 20px; color: #666; font-size: 14px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
+  input[type=text], input[type=password] { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1.5px solid #ccc; font-size: 16px; }
+  input:focus { outline: none; border-color: var(--verde2); }
+  button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 10px; background: var(--verde);
+    color: #fff; font-weight: 700; font-size: 16px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .msg { margin-top: 14px; font-size: 14px; min-height: 20px; }
+  .error { color: #b3261e; }
+  .ok { color: #1e7a34; }
+  .oculto { display: none; }
+  .nota { font-size: 13px; color: #666; margin-top: 16px; line-height: 1.4; }
+  .barra { height: 8px; background: #eee; border-radius: 99px; overflow: hidden; margin-top: 14px; }
+  .barra > div { height: 100%; width: 0; background: var(--verde2); transition: width .3s; }
+  a { color: var(--verde2); }
+</style>
+</head>
+<body>
+<main class="caja">
+  <h1>Canelo · Sistema</h1>
+  <p class="sub" id="sub">Ingresá con tu usuario para abrir el sistema del local.</p>
+
+  <form id="formIngreso" autocomplete="on">
+    <label for="usuario">Usuario</label>
+    <input type="text" id="usuario" name="username" autocomplete="username" autocapitalize="none" required>
+    <label for="clave">Clave</label>
+    <input type="password" id="clave" name="password" autocomplete="current-password" required>
+    <button type="submit" id="btnIngresar">Ingresar</button>
+  </form>
+
+  <section id="pasoRespaldo" class="oculto">
+    <p><b>Todavía no hay datos en la nube.</b></p>
+    <p class="nota">Elegí tu último respaldo del sistema (el archivo <code>lista_precios_datos (…).json</code> que se guarda con
+      “Guardar archivo”). Se copian a la nube tus productos, ventas, caja, mixes, pedidos y demás. El archivo de tu PC no se toca.</p>
+    <input type="file" id="archivo" accept=".json,application/json">
+    <button type="button" id="btnSubir">Subir respaldo a la nube</button>
+  </section>
+
+  <div class="barra oculto" id="barra"><div id="barraRelleno"></div></div>
+  <p class="msg" id="msg" role="status"></p>
+  <p class="nota" id="notaRecargar"></p>
+</main>
+
+<script>
+// Claves que usa el sistema en este navegador (mismo formato que el archivo lista_precios)
+const COLS = {
+  items:        ['lista_precios_items_v1', 'list'],
+  ventas:       ['lista_precios_ventas_v1', 'list'],
+  mixes:        ['lista_precios_mixes_v1', 'list'],
+  promos:       ['lista_precios_promos_v1', 'list'],
+  arqueos:      ['lista_precios_arqueos_v1', 'dict'],
+  cajaDia:      ['lista_precios_cajadia_v1', 'dict'],
+  tienda:       ['lista_precios_tienda_v1', 'single'],
+  ticketCounter:['lista_precios_ticket_counter_v1', 'counter'],
+  mixRefs:      ['lista_precios_mixrefs_v1', 'single'],
+  sorteo:       ['lista_precios_sorteo_v1', 'single'],
+  recargos:     ['lista_precios_recargos_v1', 'single'],
+  sponsors:     ['lista_precios_sponsors_v1', 'single'],
+  bloqueos:     ['lista_precios_bloqueos_v1', 'single'],
+  fraccion:     ['lista_precios_fracc_v1', 'single'],
+  pedidos:      ['pedidos-hojas', 'single']
+};
+const $ = (id) => document.getElementById(id);
+const msg = (texto, tipo) => { $('msg').textContent = texto; $('msg').className = 'msg ' + (tipo || ''); };
+const barra = (pct) => { $('barra').classList.remove('oculto'); $('barraRelleno').style.width = pct + '%'; };
+
+async function api(ruta, opciones) {
+  const token = localStorage.getItem('canelo_pos_token');
+  const r = await fetch(ruta, Object.assign({ cache: 'no-store' }, opciones || {}, {
+    headers: Object.assign({}, token ? { Authorization: 'Bearer ' + token } : {}, (opciones && opciones.body) ? { 'Content-Type': 'application/json' } : {})
+  }));
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((d && d.error && d.error.message) || ('Error ' + r.status));
+  return d;
+}
+
+// Baja todos los datos de la nube y los deja listos para el sistema en este navegador
+async function bajarDatos() {
+  msg('Trayendo tus datos de la nube…');
+  barra(40);
+  const snap = await api('/api/pos/snapshot');
+  barra(75);
+  const porCol = {};
+  for (const r of snap.records) {
+    if (!COLS[r.c]) continue;
+    (porCol[r.c] = porCol[r.c] || {})[r.id] = r.data;
+  }
+  const base = {};
+  for (const c of Object.keys(COLS)) {
+    const [key, kind] = COLS[c];
+    const regs = porCol[c] || {};
+    base[c] = {};
+    Object.keys(regs).forEach((id) => { base[c][id] = JSON.stringify(regs[id]); });
+    if (kind === 'list') localStorage.setItem(key, JSON.stringify(Object.values(regs)));
+    else if (kind === 'dict') localStorage.setItem(key, JSON.stringify(regs));
+    else if (regs._ !== undefined) localStorage.setItem(key, kind === 'counter' ? String(regs._) : JSON.stringify(regs._));
+    else localStorage.removeItem(key);
+  }
+  localStorage.setItem('canelo_pos_base', JSON.stringify(base));
+  localStorage.setItem('canelo_pos_rev', String(snap.rev));
+  barra(100);
+  msg('Listo. Abriendo el sistema…', 'ok');
+  location.replace('/sistema/app.html');
+}
+
+async function despuesDeIngresar() {
+  const estado = await api('/api/pos/status');
+  if (estado.hasData) return bajarDatos();
+  if (estado.role === 'dueno') {
+    $('formIngreso').classList.add('oculto');
+    $('pasoRespaldo').classList.remove('oculto');
+    $('sub').textContent = 'Hola ' + estado.user + '. Falta un paso, solo esta vez.';
+    msg('');
+  } else {
+    msg('Todavía no hay datos en la nube. Pedile al dueño que suba el respaldo.', 'error');
+  }
+}
+
+$('formIngreso').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('btnIngresar').disabled = true;
+  msg('Ingresando…');
+  try {
+    const d = await api('/api/pos/login', { method: 'POST', body: JSON.stringify({ user: $('usuario').value, password: $('clave').value }) });
+    localStorage.setItem('canelo_pos_token', d.token);
+    localStorage.setItem('canelo_pos_user', d.user);
+    localStorage.setItem('canelo_pos_role', d.role);
+    await despuesDeIngresar();
+  } catch (err) {
+    msg(err.message, 'error');
+    $('btnIngresar').disabled = false;
+  }
+});
+
+$('btnSubir').addEventListener('click', async () => {
+  const file = $('archivo').files[0];
+  if (!file) return msg('Elegí el archivo del respaldo.', 'error');
+  $('btnSubir').disabled = true;
+  try {
+    msg('Leyendo el respaldo…');
+    barra(10);
+    const backup = JSON.parse(await file.text());
+    if (!backup || !Array.isArray(backup.items)) throw new Error('Ese archivo no es un respaldo del sistema.');
+    msg('Subiendo ' + backup.items.length + ' productos y ' + (backup.ventas || []).length + ' ventas…');
+    barra(25);
+    await api('/api/pos/import', { method: 'POST', body: JSON.stringify({ backup }) });
+    await bajarDatos();
+  } catch (err) {
+    msg('No se pudo: ' + err.message, 'error');
+    $('btnSubir').disabled = false;
+  }
+});
+
+// Al entrar: si ya hay sesión y datos en esta PC, se abre directo
+(function () {
+  const params = new URLSearchParams(location.search);
+  const token = localStorage.getItem('canelo_pos_token');
+  if (token && localStorage.getItem('canelo_pos_rev') && !params.has('volver')) {
+    location.replace('/sistema/app.html');
+    return;
+  }
+  if (token && params.has('volver')) {
+    // vuelve porque faltaban datos o venció la sesión: se intenta seguir sin pedir clave
+    despuesDeIngresar().catch(() => {
+      localStorage.removeItem('canelo_pos_token');
+      msg('Tu sesión venció. Volvé a ingresar.', 'error');
+    });
+  }
+  const u = localStorage.getItem('canelo_pos_user');
+  if (u) $('usuario').value = u;
+})();
+</script>
+</body>
+</html>
