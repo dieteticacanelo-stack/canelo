@@ -228,7 +228,7 @@ app.get("/api/categories", async (req, res) => {
   try {
     const categories = await listCategories();
     if (!("fresh" in req.query)) {
-      res.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=600");
+      res.set("Cache-Control", "public, max-age=0, s-maxage=15, stale-while-revalidate=45");
     }
     res.json({ categories });
   } catch (err) {
@@ -243,7 +243,7 @@ app.get("/api/products", async (req, res) => {
     const products = await listProducts({ category });
     // el CDN de Vercel guarda la lista unos segundos; Gestión pide "?fresh" para ver lo último
     if (!("fresh" in req.query)) {
-      res.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=600");
+      res.set("Cache-Control", "public, max-age=0, s-maxage=15, stale-while-revalidate=45");
     }
     res.json({ products: products.map(withImageRefs) });
   } catch (err) {
@@ -324,7 +324,7 @@ app.put("/api/admin/shipping", requireAdminAuth, async (req, res) => {
 // --- Barra de novedades -----------------------------------------------
 
 app.get("/api/announcements", async (req, res) => {
-  res.set("Cache-Control", "fresh" in req.query ? "no-store" : "public, max-age=0, s-maxage=30, stale-while-revalidate=600");
+  res.set("Cache-Control", "fresh" in req.query ? "no-store" : "public, max-age=0, s-maxage=15, stale-while-revalidate=45");
   res.json({ announcements: await getAnnouncements() });
 });
 
@@ -338,7 +338,7 @@ app.put("/api/admin/announcements", requireAdminAuth, async (req, res) => {
 });
 
 app.get("/api/site", async (req, res) => {
-  res.set("Cache-Control", "fresh" in req.query ? "no-store" : "public, max-age=0, s-maxage=30, stale-while-revalidate=600");
+  res.set("Cache-Control", "fresh" in req.query ? "no-store" : "public, max-age=0, s-maxage=15, stale-while-revalidate=45");
   res.json({ site: await getSite() });
 });
 

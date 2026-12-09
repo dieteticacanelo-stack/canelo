@@ -489,7 +489,7 @@ export default function App() {
       lastRefresh = Date.now();
       refreshCatalogFromApi({ background: true });
     };
-    const interval = window.setInterval(refresh, 90_000);
+    const interval = window.setInterval(refresh, 45_000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     return () => {
