@@ -2740,3 +2740,32 @@ html {
   font-weight: 600;
   font-size: 0.85rem;
 }
+
+/* Ficha de producto: vínculo con el sistema */
+.product-sync-links {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #cfd8cf;
+  background: #f6faf6;
+  font-size: 0.9rem;
+}
+.product-sync-links.is-unlinked {
+  border-color: #f0c27a;
+  background: #fff8ec;
+}
+.product-sync-links ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.product-sync-links .psl-name {
+  font-weight: 600;
+}
+.product-sync-links .psl-state {
+  display: block;
+  color: #555;
+  font-size: 0.82rem;
+}
+.product-sync-links p {
+  margin: 6px 0;
+}

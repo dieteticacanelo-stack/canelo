@@ -18,6 +18,7 @@ function OrderStatusBadge({ order }) {
 }
 import CollapsibleSection from "./CollapsibleSection";
 import ProductEditModal from "./ProductEditModal";
+import ProductSyncLinks from "./ProductSyncLinks";
 import CatalogImportPanel from "./CatalogImportPanel";
 import AdminPresentationsFields from "./AdminPresentationsFields";
 import AdminVariantsFields from "./AdminVariantsFields";
@@ -203,6 +204,8 @@ function CategoryAdminRow({
 }
 
 export default function AdminPanel({
+  onOpenSystemItems,
+  products,
   allCategories,
   storeFilterCategories,
   shelfCategories,
@@ -754,6 +757,14 @@ export default function AdminPanel({
           onEditVariantImageFile={onEditVariantImageFile}
           isActionDisabled={isActionDisabled}
           isSaving={isMutating}
+          syncSlot={
+            <ProductSyncLinks
+              product={products?.find((p) => p.id === editingProductId)}
+              products={products}
+              onOpenSystemItems={onOpenSystemItems}
+              onClose={onCancelEditProduct}
+            />
+          }
         />
       )}
     </section>

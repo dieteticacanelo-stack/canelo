@@ -46,6 +46,7 @@ export default function FlavoredProductEditModal({
   onEditProductImageFile,
   isActionDisabled = false,
   isSaving = false,
+  syncSlot = null,
 }) {
   const previewProduct = draftToPreviewProduct(draft);
 
@@ -76,6 +77,8 @@ export default function FlavoredProductEditModal({
             <X aria-hidden="true" />
           </button>
         </div>
+
+        {syncSlot}
 
         <section className="product-edit-preview" aria-label="Vista previa en catálogo">
           <FlavorLineCard line={previewProduct} onAddToCart={() => {}} preview />

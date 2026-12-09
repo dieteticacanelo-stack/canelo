@@ -1943,6 +1943,8 @@ export default function App() {
 
         {isAdmin && activeView === "gestion" && (
           <AdminPanel
+            products={products}
+            onOpenSystemItems={(request) => setSyncFocus({ ...request, nonce: Date.now() })}
             allCategories={allCategories}
             storeFilterCategories={storeFilterCategories}
             shelfCategories={shelfCategories}

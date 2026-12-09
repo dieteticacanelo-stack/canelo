@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CollapsibleSection from "./CollapsibleSection";
 import { fetchSyncSettings, fetchSystemItems, saveSyncSettings, saveSystemLinks } from "../api/adminCatalog";
+import { searchSystemItems } from "../utils/systemSearch";
 import { suggestSystemLink } from "../utils/suggestSystemLink";
 
 const FILTERS = [
@@ -93,8 +94,16 @@ export default function SystemSyncPanel({ products, onLinksSaved, focus }) {
     [items]
   );
 
+  const productsById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const isSearching = search.trim().length > 0;
+
   const visibleItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    // Al buscar se busca en TODOS (vinculados, sin vincular e ignorados), sin importar el filtro de arriba.
+    if (isSearching) {
+      return searchSystemItems(items, search, { productsById, suggestions }).sort(
+        (a, b) => Number(b.enVenta) - Number(a.enVenta) || a.nombre.localeCompare(b.nombre, "es")
+      );
+    }
     return items
       .filter((item) => {
         if (filter === "pendientes") return !item.productId && !item.ignored;
@@ -103,9 +112,8 @@ export default function SystemSyncPanel({ products, onLinksSaved, focus }) {
         return true;
       })
       .filter((item) => !onlyIds || onlyIds.includes(item.id))
-      .filter((item) => !q || item.nombre.toLowerCase().includes(q))
       .sort((a, b) => Number(b.enVenta) - Number(a.enVenta) || a.nombre.localeCompare(b.nombre, "es"));
-  }, [items, filter, search, onlyIds]);
+  }, [items, filter, search, isSearching, onlyIds, productsById, suggestions]);
 
   const currentValue = (item) => {
     if (drafts[item.id]) return drafts[item.id];
@@ -277,9 +285,12 @@ export default function SystemSyncPanel({ products, onLinksSaved, focus }) {
               <input
                 type="search"
                 className="system-sync-search"
-                placeholder="Buscar en el sistema…"
+                placeholder="Buscar por nombre del sistema o de la web…"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  if (e.target.value) setOnlyIds(null);
+                }}
               />
               {confidentCount > 0 && (
                 <button type="button" className="button primary" disabled={saving} onClick={acceptConfident}>
@@ -288,7 +299,15 @@ export default function SystemSyncPanel({ products, onLinksSaved, focus }) {
               )}
             </div>
 
-            {onlyIds && (
+            {isSearching && (
+              <p className="system-sync-notice">
+                {visibleItems.length
+                  ? `${visibleItems.length} resultado${visibleItems.length === 1 ? "" : "s"} buscando en todos (vinculados, sin vincular e ignorados).`
+                  : "No encontré nada con esas palabras, ni con una letra de diferencia. Probá con una sola palabra clave."}
+              </p>
+            )}
+
+            {onlyIds && !isSearching && (
               <p className="system-sync-notice alert-focus-note">
                 Mostrando {visibleItems.length === 1 ? "el producto" : `los ${visibleItems.length} productos`} de la alerta.{" "}
                 <button type="button" className="link-button" onClick={() => setOnlyIds(null)}>

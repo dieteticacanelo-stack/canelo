@@ -56,6 +56,7 @@ export default function FlavorLineEditModal({
   onClearVariantImage,
   isActionDisabled = false,
   isSaving = false,
+  syncSlot = null,
 }) {
   const previewLine = draftToPreviewLine(draft);
 
@@ -86,6 +87,8 @@ export default function FlavorLineEditModal({
             <X aria-hidden="true" />
           </button>
         </div>
+
+        {syncSlot}
 
         <section className="product-edit-preview" aria-label="Vista previa en catálogo">
           <GranolaLineCard line={previewLine} onOpenFlavorPicker={() => {}} preview />

@@ -51,6 +51,7 @@ export default function ProductEditModal({
   onClearVariantImage,
   isActionDisabled = false,
   isSaving = false,
+  syncSlot = null,
 }) {
   if (draft?.productType === PRODUCT_TYPE_FLAVORED) {
     return (
@@ -70,6 +71,7 @@ export default function ProductEditModal({
         onEditProductImageFile={onEditProductImageFile}
         isActionDisabled={isActionDisabled}
         isSaving={isSaving}
+        syncSlot={syncSlot}
       />
     );
   }
@@ -94,6 +96,7 @@ export default function ProductEditModal({
         onClearVariantImage={onClearVariantImage}
         isActionDisabled={isActionDisabled}
         isSaving={isSaving}
+        syncSlot={syncSlot}
       />
     );
   }
@@ -127,6 +130,8 @@ export default function ProductEditModal({
             <X aria-hidden="true" />
           </button>
         </div>
+
+        {syncSlot}
 
         <section className="product-edit-preview" aria-label="Vista previa en catálogo">
           <button
