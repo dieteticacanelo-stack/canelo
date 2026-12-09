@@ -534,7 +534,8 @@ for (const [path, apply] of [["/api/sync/price-check", false], ["/api/sync/price
     }
     try {
       const ids = Array.isArray(body?.ids) ? body.ids : [];
-      const changes = apply ? await applyPriceUpdates(ids) : await checkPriceUpdates(ids);
+      const prices = body?.prices && typeof body.prices === "object" ? body.prices : {};
+      const changes = apply ? await applyPriceUpdates(ids, prices) : await checkPriceUpdates(ids, prices);
       if (apply && changes.length) await auditQuietly("price-apply");
       res.json({ ok: true, changes });
     } catch (err) {

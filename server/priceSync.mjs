@@ -45,24 +45,29 @@ export function planPriceUpdates(systemItems, products, ids) {
   return plan;
 }
 
-async function loadPlan(ids) {
+// prices: { id: precio } que manda el sistema en el momento (así no hay que esperar la sincronización completa)
+async function loadPlan(ids, prices = {}) {
   const sql = getSql();
   const list = (ids ?? []).map(String).slice(0, 500);
   if (!list.length) return { plan: [], products: [] };
-  const [items, products] = await Promise.all([
+  const [rows, products] = await Promise.all([
     sql`SELECT id, nombre, precio, product_id, presentation_label, variant_id, ignored FROM system_items WHERE id = ANY(${list})`,
     listProducts(),
   ]);
+  const items = rows.map((row) => {
+    const fresh = Math.round(Number(prices?.[row.id]));
+    return Number.isFinite(fresh) && fresh > 0 ? { ...row, precio: fresh } : row;
+  });
   return { plan: planPriceUpdates(items, products, list), products };
 }
 
-export async function checkPriceUpdates(ids) {
-  const { plan } = await loadPlan(ids);
+export async function checkPriceUpdates(ids, prices) {
+  const { plan } = await loadPlan(ids, prices);
   return plan;
 }
 
-export async function applyPriceUpdates(ids) {
-  const { plan, products } = await loadPlan(ids);
+export async function applyPriceUpdates(ids, prices) {
+  const { plan, products } = await loadPlan(ids, prices);
   if (!plan.length) return [];
   const byProduct = new Map();
   for (const change of plan) {
