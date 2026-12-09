@@ -478,9 +478,23 @@ app.post("/api/admin/alerts/fix-price", requireAdminAuth, async (req, res) => {
       res.status(404).json({ error: { code: "product_not_found", message: "Ese producto o tamaño ya no existe en la web." } });
       return;
     }
-    await updateProduct(productId, {
-      presentations: product.presentations.map((p) => (p.label === presentationLabel ? { ...p, price } : p)),
-    });
+    const variantId = req.body?.variantId ? String(req.body.variantId) : null;
+    if (variantId) {
+      // granolas: se cambia el precio de ese sabor, no el de todos
+      if (!(product.variants ?? []).some((v) => v.id === variantId)) {
+        res.status(404).json({ error: { code: "product_not_found", message: "Ese sabor ya no existe en la web." } });
+        return;
+      }
+      await updateProduct(productId, {
+        variants: product.variants.map((v) =>
+          v.id === variantId ? { ...v, prices: { ...(v.prices ?? {}), [presentationLabel]: price } } : v
+        ),
+      });
+    } else {
+      await updateProduct(productId, {
+        presentations: product.presentations.map((p) => (p.label === presentationLabel ? { ...p, price } : p)),
+      });
+    }
     console.info("[audit]", { ...actionMeta, result: "ok", productId, presentationLabel, price });
     const result = await runAudit();
     res.json({ ...result, alerts: await listAlerts() });

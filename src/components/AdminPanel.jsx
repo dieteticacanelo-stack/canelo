@@ -603,6 +603,7 @@ export default function AdminPanel({
               onAddVariant={onAddNewProductVariant}
               onRemoveVariant={onRemoveNewProductVariant}
               disabled={isActionDisabled}
+              presentations={newProductPresentations}
             />
           )}
           <label className="stock-toggle">

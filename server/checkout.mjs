@@ -1,3 +1,4 @@
+import { presentationForVariant } from "../src/utils/variantPrice.js";
 import crypto from "crypto";
 import { getSql } from "./db.mjs";
 import { listProducts } from "./catalog.mjs";
@@ -98,6 +99,7 @@ export function priceCartItems(catalog, rawItems) {
       throw new CheckoutError("out_of_stock", `“${product.name} ${presentation.label}” se quedó sin stock. Sacalo del carrito.`, 409);
     }
     let variantLabel = null;
+    let pricedPresentation = presentation;
     if (raw?.variantId) {
       const variant = (product.variants ?? []).find((v) => v.id === raw.variantId);
       if (!variant) throw new CheckoutError("product_unavailable", `Ese sabor de “${product.name}” ya no está.`, 409);
@@ -105,8 +107,9 @@ export function priceCartItems(catalog, rawItems) {
       if (combo === "hidden") throw new CheckoutError("product_unavailable", `“${product.name} – ${variant.label}” no está disponible en ${presentation.label}.`, 409);
       if (variant.outOfStock || combo === "out") throw new CheckoutError("out_of_stock", `“${product.name} – ${variant.label}” se quedó sin stock.`, 409);
       variantLabel = variant.label;
+      pricedPresentation = presentationForVariant(presentation, variant); // precio propio del sabor
     }
-    const pricing = resolvePresentationPricing(presentation);
+    const pricing = resolvePresentationPricing(pricedPresentation);
     return {
       productId: product.id,
       productName: variantLabel ? `${product.name} – ${variantLabel}` : product.name,

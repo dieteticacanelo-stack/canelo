@@ -8,6 +8,7 @@ import { resolvePresentationPricing } from "../utils/presentationPricing";
 import { normalizeProductName } from "../utils/productName";
 import { getFirstAvailableVariant } from "../utils/flavorLineCart";
 import { variantsForPresentation } from "../utils/applySyncState";
+import { presentationForVariant } from "../utils/variantPrice";
 
 export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
   const [selectedVariantId, setSelectedVariantId] = useState(
@@ -50,9 +51,15 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
     }
   }, [variantsHere, selectedVariant, selectedVariantId]);
 
+  // el precio que se muestra y se cobra es el del sabor elegido (si tiene precio propio)
+  const pricedPresentation = useMemo(
+    () => presentationForVariant(currentPresentation, selectedVariant),
+    [currentPresentation, selectedVariant]
+  );
+
   const presentationPricing = useMemo(
-    () => (currentPresentation ? resolvePresentationPricing(currentPresentation) : null),
-    [currentPresentation]
+    () => (pricedPresentation ? resolvePresentationPricing(pricedPresentation) : null),
+    [pricedPresentation]
   );
 
   const displayName = normalizeProductName(line.name, line.category);
@@ -68,7 +75,7 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
 
   const handleAdd = () => {
     if (!canAdd) return;
-    onAddToCart(line, selectedVariant, currentPresentation);
+    onAddToCart(line, selectedVariant, pricedPresentation);
   };
 
   return (
@@ -85,7 +92,7 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
           isKeto={line.isKeto}
           isGlutenFree={line.isGlutenFree}
         />
-        {currentPresentation && <ProductPresentationPrice presentation={currentPresentation} />}
+        {pricedPresentation && <ProductPresentationPrice presentation={pricedPresentation} />}
 
         {preview ? (
           <p className="product-preview-note">Vista previa del catálogo</p>

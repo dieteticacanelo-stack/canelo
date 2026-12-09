@@ -1053,6 +1053,7 @@ export default function App() {
               .filter(Boolean),
             isVegan: variant.isVegan,
             outOfStock: variant.outOfStock,
+            prices: variant.prices,
           })),
           { defaultImage: lineImage, lineImage, productType: newProductType }
         )
@@ -1263,6 +1264,7 @@ export default function App() {
         contentsText: (variant.contents ?? []).join("\n"),
         isVegan: Boolean(variant.isVegan),
         outOfStock: Boolean(variant.outOfStock),
+        prices: variant.prices ? { ...variant.prices } : {},
       })),
     });
     setProductAdminError("");
@@ -1442,6 +1444,7 @@ export default function App() {
               .filter(Boolean),
             isVegan: variant.isVegan,
             outOfStock: variant.outOfStock,
+            prices: variant.prices,
           })),
           {
             defaultImage: lineImage,

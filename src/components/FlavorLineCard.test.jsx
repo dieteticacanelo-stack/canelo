@@ -219,4 +219,30 @@ describe("FlavorLineCard", () => {
     expect(html).toContain("Sin stock");
     expect(html).not.toContain("Agregar al carrito");
   });
+
+  it("muestra y agrega al carrito el precio propio del sabor elegido (granolas)", () => {
+    const onAddToCart = vi.fn();
+    const granola = {
+      ...line,
+      productType: "flavor-line",
+      variants: [
+        { id: "trad", label: "Tradicional", image: line.image, outOfStock: false },
+        { id: "prot", label: "Proteica", image: line.image, outOfStock: false, prices: { "1kg": 9900 } },
+      ],
+    };
+    const { container, root } = renderFlavorLineCard(<FlavorLineCard line={granola} onAddToCart={onAddToCart} />);
+    expect(container.textContent).toContain("7.500");
+    const select = container.querySelector("select.flavor-line-select");
+    act(() => {
+      select.value = "prot";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.textContent).toContain("9.900");
+    act(() => {
+      container.querySelector("button.primary").click();
+    });
+    expect(onAddToCart.mock.calls[0][2].price).toBe(9900);
+    act(() => root.unmount());
+  });
 });
+

@@ -2769,3 +2769,30 @@ html {
 .product-sync-links p {
   margin: 6px 0;
 }
+
+/* Precio por sabor (granolas) */
+.flavor-variant-prices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 6px 0;
+}
+.flavor-variant-prices-title {
+  width: 100%;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.flavor-variant-price {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+.flavor-variant-price input {
+  width: 130px;
+}
+.flavor-variant-prices small {
+  width: 100%;
+  color: #666;
+}

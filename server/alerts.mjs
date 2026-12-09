@@ -2,6 +2,7 @@ import { getSql } from "./db.mjs";
 import { listProducts } from "./catalog.mjs";
 import { ensureAutoLinkColumn, getEnforceNp, listPublicSyncState, planAutoLinks } from "./sync.mjs";
 import { getNotifyConfig } from "./checkout.mjs";
+import { presentationForVariant } from "../src/utils/variantPrice.js";
 import { HEAVY_IMAGE_ALERT_BYTES, listProductImageWeights, withImageRefs } from "./imageRefs.mjs";
 import { applySyncState, variantsForPresentation } from "../src/utils/applySyncState.js";
 
@@ -231,13 +232,19 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
         ? product.presentations[0]
         : null;
     if (!presentation) continue;
+    // en las líneas de sabores (granolas) cada sabor puede tener su precio
+    const perFlavor = product.productType === "flavor-line" && item.variant_id;
+    const variant = perFlavor ? (product.variants ?? []).find((v) => v.id === item.variant_id) : null;
     const systemPrice = Math.round(Number(item.precio));
-    const webPrice = Math.round(Number(presentation.price));
+    const webPrice = Math.round(Number(presentationForVariant(presentation, variant).price));
     if (systemPrice > 0 && webPrice !== systemPrice) {
       add("orange", "price_mismatch", `${item.id}:${systemPrice}:${webPrice}`,
         `Precio distinto: ${describeCombo(product, presentation.label, item.variant_id)}`,
         `Sistema ${money(systemPrice)} · Web ${money(webPrice)} (“${item.nombre}”).`,
-        { ...sys([item], product.id), fixPrice: { productId: product.id, presentationLabel: presentation.label, price: systemPrice } });
+        {
+          ...sys([item], product.id),
+          fixPrice: { productId: product.id, presentationLabel: presentation.label, price: systemPrice, ...(variant ? { variantId: variant.id } : {}) },
+        });
     }
   }
 

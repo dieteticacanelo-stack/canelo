@@ -214,6 +214,7 @@ export default function FlavorLineEditModal({
             disabled={isActionDisabled}
             showVariantMetaFields
             onVariantMetaChange={onEditVariantField}
+            presentations={draft.presentations ?? []}
           />
 
           {productAdminError && <p className="admin-error">{productAdminError}</p>}

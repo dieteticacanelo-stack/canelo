@@ -1,3 +1,4 @@
+import { sanitizeVariantPrices } from "./variantPrice.js";
 import { normalizeProductName } from "./productName.js";
 import { normalizeCategoryLabel } from "./catalogCategories.js";
 import { resolveProductCategoryAndVegan } from "./productCategories.js";
@@ -133,6 +134,7 @@ export function sanitizeVariants(
         contents,
         isVegan: Boolean(variant?.isVegan),
         outOfStock: Boolean(variant?.outOfStock),
+        ...(sanitizeVariantPrices(variant?.prices) ? { prices: sanitizeVariantPrices(variant?.prices) } : {}),
       };
     })
     .filter(Boolean);

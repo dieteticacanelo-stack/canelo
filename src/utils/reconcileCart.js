@@ -1,6 +1,7 @@
 import { buildCartPresentationFields } from "./cartItemPricing";
 import { productHasFlavorVariants } from "./sanitizeCatalog";
 import { resolveVariantImage } from "./variantImage.js";
+import { presentationForVariant } from "./variantPrice.js";
 
 function cartItemMatchesCatalogSnapshot(item, nextItem) {
   return (
@@ -67,7 +68,7 @@ export function reconcileCartItems(cartItems, products) {
         continue;
       }
 
-      const priceFields = buildCartPresentationFields(presentation);
+      const priceFields = buildCartPresentationFields(presentationForVariant(presentation, variant));
       const nextItem = {
         ...item,
         key: `${variant.id}-${presentation.label}`,

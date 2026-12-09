@@ -18,6 +18,7 @@ export default function AdminVariantsFields({
   disabled = false,
   showVariantMetaFields = false,
   onVariantMetaChange,
+  presentations = [],
 }) {
   const isFlavorLine = productType === PRODUCT_TYPE_FLAVOR_LINE;
   const isFlavored = productType === PRODUCT_TYPE_FLAVORED;
@@ -116,6 +117,33 @@ export default function AdminVariantsFields({
                   disabled={disabled}
                 />
               </>
+            )}
+            {isFlavorLine && presentations.some((p) => String(p.label ?? "").trim()) && (
+              <div className="flavor-variant-prices">
+                <span className="flavor-variant-prices-title">Precio de este sabor</span>
+                {presentations
+                  .filter((p) => String(p.label ?? "").trim())
+                  .map((presentation) => {
+                    const label = String(presentation.label).trim();
+                    return (
+                      <label key={label} className="flavor-variant-price">
+                        <span>{label}</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          value={variant.prices?.[label] ?? ""}
+                          placeholder={presentation.price ? `General: ${presentation.price}` : "Precio"}
+                          onChange={(event) =>
+                            onVariantChange(index, "prices", { ...(variant.prices ?? {}), [label]: event.target.value })
+                          }
+                          disabled={disabled}
+                        />
+                      </label>
+                    );
+                  })}
+                <small>Vacío = usa el precio general de arriba.</small>
+              </div>
             )}
             {showVariantMetaFields && isFlavorLine && onVariantMetaChange && (
               <>

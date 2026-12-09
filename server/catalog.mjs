@@ -9,6 +9,7 @@ import {
 } from "../src/utils/validateShelfCategoryReorder.js";
 import { sanitizeShelfNote, sanitizePresentations, InvalidPresentationDiscountError } from "../src/utils/sanitizeCatalog.js";
 import { normalizeVariantImageForStorage } from "../src/utils/variantImage.js";
+import { sanitizeVariantPrices } from "../src/utils/variantPrice.js";
 
 const DEFAULT_PRODUCT_IMAGE = "/images/products/almendra.svg";
 const DEFAULT_CATEGORY = "Sin tacc";
@@ -102,6 +103,7 @@ function normalizeVariants(variants, { lineImage = DEFAULT_PRODUCT_IMAGE, produc
         contents,
         isVegan: normalizeBoolean(variant?.isVegan),
         outOfStock: normalizeBoolean(variant?.outOfStock),
+        ...(sanitizeVariantPrices(variant?.prices) ? { prices: sanitizeVariantPrices(variant?.prices) } : {}),
       };
     })
     .filter(Boolean);
