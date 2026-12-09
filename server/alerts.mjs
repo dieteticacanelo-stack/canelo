@@ -10,7 +10,16 @@ import { applySyncState, variantsForPresentation } from "../src/utils/applySyncS
 
 // Horario en que el sistema del local debería estar abierto (hora de Argentina, UTC-3).
 // Fuera de este horario no se avisa que está desconectado.
-export const STORE_HOURS = { days: [1, 2, 3, 4, 5, 6], open: 9 * 60, close: 21 * 60 }; // lun a sáb, 9 a 21
+// Lun a vie 9–13 y 17–21; sábado 9–13. (0 = domingo)
+const H = (from, to) => ({ open: from * 60, close: to * 60 });
+export const STORE_HOURS = {
+  1: [H(9, 13), H(17, 21)],
+  2: [H(9, 13), H(17, 21)],
+  3: [H(9, 13), H(17, 21)],
+  4: [H(9, 13), H(17, 21)],
+  5: [H(9, 13), H(17, 21)],
+  6: [H(9, 13)],
+};
 const SYNC_SILENCE_MINUTES = 30; // el sistema manda una señal cada 5 minutos
 const SYNC_GRACE_AFTER_OPEN = 30;
 
@@ -30,7 +39,9 @@ function formatWhen(date, now) {
 
 export function checkSyncStale({ lastSyncAt, syncVersion = null, now = new Date(), hours = STORE_HOURS }) {
   const clock = argentinaClock(now);
-  const open = hours.days.includes(clock.day) && clock.minutes >= hours.open + SYNC_GRACE_AFTER_OPEN && clock.minutes < hours.close;
+  const open = (hours[clock.day] ?? []).some(
+    (r) => clock.minutes >= r.open + SYNC_GRACE_AFTER_OPEN && clock.minutes < r.close
+  );
   if (!open) return null;
   const minutes = lastSyncAt ? (now.getTime() - new Date(lastSyncAt).getTime()) / 60000 : Infinity;
   if (minutes <= SYNC_SILENCE_MINUTES) return null;

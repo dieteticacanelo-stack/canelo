@@ -4,7 +4,7 @@ name: Revisar la web cada 15 minutos
 # avisa al celular si el sistema dejó de conectarse). Gratis con GitHub Actions.
 on:
   schedule:
-    - cron: "*/15 11-23 * * 1-6" # lun a sáb, 8 a 20:59 hora de Argentina
+    - cron: "*/15 12-16,20-23 * * 1-6" # horario del local (9–13 y 17–21 hora de Argentina)
   workflow_dispatch:
 
 jobs:

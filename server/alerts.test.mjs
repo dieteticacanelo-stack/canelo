@@ -117,6 +117,12 @@ describe("alertas", () => {
     const { checkSyncStale } = await import("./alerts.mjs");
     // sábado 5/12/2026 12:20 en Argentina = 15:20 UTC
     const now = new Date("2026-12-05T15:20:00Z");
+    // sábado 18:00 → cerrado (sábado solo de mañana); miércoles 15:00 → siesta, cerrado; miércoles 18:00 → abierto
+    assert.equal(checkSyncStale({ lastSyncAt: null, now: new Date("2026-12-05T21:00:00Z") }), null);
+    assert.equal(checkSyncStale({ lastSyncAt: null, now: new Date("2026-12-09T18:00:00Z") }), null);
+    assert.ok(checkSyncStale({ lastSyncAt: null, now: new Date("2026-12-09T21:00:00Z") }));
+    // 17:20 recién abierto (media hora de margen) → todavía no avisa
+    assert.equal(checkSyncStale({ lastSyncAt: null, now: new Date("2026-12-09T20:20:00Z") }), null);
     assert.ok(checkSyncStale({ lastSyncAt: new Date("2026-12-04T22:23:00Z"), syncVersion: "lista_precios_155", now }));
     assert.equal(checkSyncStale({ lastSyncAt: new Date("2026-12-05T15:10:00Z"), now }), null);
     // 23:00 del sábado → fuera de horario
