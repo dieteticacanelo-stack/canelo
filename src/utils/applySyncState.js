@@ -189,7 +189,14 @@ export function applySyncState(products, links) {
         ? withVariant
         : own.length ? own : withVariant.length ? withVariant : whole;
       if (!states.length) {
-        presentations.push(presentation); // tamaño sin vincular: se muestra como antes
+        // Tamaño sin vincular de un producto que SÍ está vinculado (ej. avellanas: el sistema tiene
+        // un solo artículo a granel, vinculado al 1kg). Ese tamaño sigue el NP y el stock del artículo,
+        // así no queda a la venta algo que en el sistema está sin NP o sin stock.
+        const inherited = productLinks.filter((l) => !l.variantId);
+        const source = inherited.length ? inherited : productLinks;
+        const agg = aggregate(source);
+        if (!agg.visible) continue;
+        presentations.push({ ...presentation, outOfStock: agg.outOfStock, inheritedSync: true });
         continue;
       }
       const agg = aggregate(states);

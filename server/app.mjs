@@ -37,6 +37,7 @@ import {
 import { getSql } from "./db.mjs";
 import { decodeDataUri, isDataUri, pickStoredImage, withImageRefs } from "./imageRefs.mjs";
 import {
+  confirmAutoLink,
   SyncError,
   isSyncConfigured,
   getEnforceNp,
@@ -427,6 +428,19 @@ app.post("/api/admin/alerts/run", requireAdminAuth, async (_req, res) => {
   } catch (err) {
     console.error("[api/admin/alerts/run]", err);
     sendApiError(res, err, "db_error", "No se pudo revisar.");
+  }
+});
+
+// Botón "Está bien" de un vínculo automático
+app.post("/api/admin/sync/items/:id/confirm", requireAdminAuth, async (req, res) => {
+  try {
+    await confirmAutoLink(req.params.id);
+    const result = await runAudit();
+    const [alerts, sync] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null)]);
+    res.json({ ...result, alerts, sync });
+  } catch (err) {
+    console.error("[api/admin/sync/items/confirm]", err);
+    sendApiError(res, err, "db_error", "No se pudo confirmar el vínculo.");
   }
 });
 

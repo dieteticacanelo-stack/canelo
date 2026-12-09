@@ -74,6 +74,22 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
     }
   };
 
+  const confirmLink = async (alert) => {
+    setFixing(alert.id);
+    setError("");
+    setInfo("");
+    try {
+      const p = await call(`/api/admin/sync/items/${encodeURIComponent(alert.target.confirmItemId)}/confirm`, "POST");
+      apply(p.alerts ?? []);
+      setSync(p.sync ?? null);
+      setInfo("Listo, vínculo confirmado.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setFixing("");
+    }
+  };
+
   const active = alerts.filter((a) => !a.resolvedAt);
   const resolved = alerts.filter((a) => a.resolvedAt);
 
@@ -110,6 +126,11 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
                     {a.target.fixPrice && (
                       <button type="button" className="button primary" disabled={fixing === a.id} onClick={() => fixPrice(a)}>
                         {fixing === a.id ? "Guardando…" : `Poner ${money(a.target.fixPrice.price)} en la web`}
+                      </button>
+                    )}
+                    {a.target.confirmItemId && (
+                      <button type="button" className="button primary" disabled={fixing === a.id} onClick={() => confirmLink(a)}>
+                        {fixing === a.id ? "Guardando…" : "Está bien"}
                       </button>
                     )}
                     {(a.target.itemIds?.length > 0 || a.target.searchSystem) && (

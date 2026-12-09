@@ -1,6 +1,6 @@
 import { getSql } from "./db.mjs";
 import { listProducts } from "./catalog.mjs";
-import { getEnforceNp, listPublicSyncState } from "./sync.mjs";
+import { ensureAutoLinkColumn, getEnforceNp, listPublicSyncState, planAutoLinks } from "./sync.mjs";
 import { getNotifyConfig } from "./checkout.mjs";
 import { HEAVY_IMAGE_ALERT_BYTES, listProductImageWeights, withImageRefs } from "./imageRefs.mjs";
 import { applySyncState, variantsForPresentation } from "../src/utils/applySyncState.js";
@@ -136,6 +136,16 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
         `En la web, “${product.name}” ya no tiene ese sabor. Volvé a vincularlo en Sistema del local.`,
         sys([item], product.id));
     }
+  }
+
+  // 1a) vinculados automáticamente por nombre: para que los confirmes
+  for (const item of linked) {
+    if (!item.auto_linked) continue;
+    const product = productsById.get(item.product_id);
+    if (!product) continue;
+    add("orange", "link_auto", item.id, `Vinculado solo: “${item.nombre}”`,
+      `El sistema lo vinculó por el nombre con “${describeCombo(product, item.presentation_label, item.variant_id)}”. Si está bien, tocá “Está bien”; si no, corregilo en Sistema del local.`,
+      { ...sys([item], product.id), confirmItemId: item.id });
   }
 
   // 1b) vínculos dudosos: tamaño distinto (500 ml → 1 L) o sin sabor en un producto con sabores
@@ -339,7 +349,20 @@ async function sendNtfy(topic, { title, message, priority = 4, tags = ["warning"
 export async function runAudit({ summary = false } = {}) {
   const sql = getSql();
   await ensureTable(sql);
-  const data = await loadAuditData();
+  await ensureAutoLinkColumn(sql);
+  let data = await loadAuditData();
+  // vínculos automáticos por nombre (quedan para confirmar en Alertas)
+  const plan = planAutoLinks(data.systemItems, data.products);
+  if (plan.length) {
+    await sql`
+      UPDATE system_items s
+      SET product_id = x.product_id, presentation_label = x.presentation_label, variant_id = x.variant_id, auto_linked = true
+      FROM jsonb_to_recordset(${JSON.stringify(plan)}::jsonb)
+        AS x(id text, product_id text, presentation_label text, variant_id text)
+      WHERE s.id = x.id AND s.product_id IS NULL AND NOT s.ignored
+    `;
+    data = await loadAuditData();
+  }
   const issues = findIssues(data);
   const payload = JSON.stringify(issues);
 

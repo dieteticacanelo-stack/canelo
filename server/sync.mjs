@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { getSql } from "./db.mjs";
+import { suggestSystemLink } from "../src/utils/suggestSystemLink.js";
 
 // Sincronización con el sistema del local (lista_precios.html).
 // El sistema manda sus productos (stock, NP / en venta, oferta) y la web los
@@ -284,6 +285,7 @@ function mapAdminRow(row) {
     presentationLabel: row.presentation_label,
     variantId: row.variant_id,
     ignored: row.ignored,
+    autoLinked: Boolean(row.auto_linked),
     updatedAt: row.updated_at,
   };
 }
@@ -296,6 +298,7 @@ export async function listSystemItemsForAdmin() {
 
 export async function updateSystemItemLink(id, input) {
   const sql = getSql();
+  await ensureAutoLinkColumn(sql);
   const productId = input?.productId ? String(input.productId).trim() : null;
   const presentationLabel = input?.presentationLabel ? String(input.presentationLabel).trim() : null;
   const variantId = input?.variantId ? String(input.variantId).trim() : null;
@@ -309,7 +312,8 @@ export async function updateSystemItemLink(id, input) {
     SET product_id = ${ignored ? null : productId},
         presentation_label = ${ignored ? null : presentationLabel},
         variant_id = ${ignored ? null : variantId},
-        ignored = ${ignored}
+        ignored = ${ignored},
+        auto_linked = false
     WHERE id = ${id}
     RETURNING *
   `;
@@ -335,12 +339,14 @@ export async function updateSystemItemLinks(list) {
     })
     .filter((e) => e.id);
   if (!clean.length) return [];
+  await ensureAutoLinkColumn(sql);
   const rows = await sql`
     UPDATE system_items s
     SET product_id = x.product_id,
         presentation_label = x.presentation_label,
         variant_id = x.variant_id,
-        ignored = x.ignored
+        ignored = x.ignored,
+        auto_linked = false
     FROM jsonb_to_recordset(${JSON.stringify(clean)}::jsonb)
       AS x(id text, product_id text, presentation_label text, variant_id text, ignored boolean)
     WHERE s.id = x.id
@@ -348,6 +354,64 @@ export async function updateSystemItemLinks(list) {
     RETURNING s.*
   `;
   return rows.map(mapAdminRow);
+}
+
+// --- Vínculo automático por nombre ------------------------------------------
+// Si el nombre del sistema coincide claramente con UN producto de la web (y su tamaño/sabor),
+// se vincula solo. Queda marcado como "automático" para que lo confirmes desde Alertas.
+
+const AUTO_MIN_MARGIN = 0.15; // el mejor tiene que ganarle por lejos al segundo
+let autoColumnReady = false;
+
+export async function ensureAutoLinkColumn(sql = getSql()) {
+  if (autoColumnReady) return;
+  await sql`ALTER TABLE system_items ADD COLUMN IF NOT EXISTS auto_linked boolean NOT NULL DEFAULT false`;
+  autoColumnReady = true;
+}
+
+// Lógica pura (testeable): decide qué vincular.
+export function planAutoLinks(systemItems, products) {
+  const comboKey = (productId, presentationLabel, variantId) => `${productId}|${presentationLabel ?? ""}|${variantId ?? ""}`;
+  const taken = new Set(
+    systemItems.filter((i) => i.product_id).map((i) => comboKey(i.product_id, i.presentation_label, i.variant_id))
+  );
+  const plan = [];
+  for (const item of systemItems) {
+    if (item.product_id || item.ignored) continue;
+    const s = suggestSystemLink(item.nombre, products);
+    if (!s || !s.confident || s.score - (s.runnerUp ?? 0) < AUTO_MIN_MARGIN) continue;
+    const product = products.find((p) => p.id === s.productId);
+    // en productos con sabores hay que saber el sabor; si no, mejor que lo elijas vos
+    if ((product?.variants ?? []).length && !s.variantId) continue;
+    const key = comboKey(s.productId, s.presentationLabel, s.variantId);
+    if (taken.has(key)) continue; // ya hay otro artículo en ese lugar
+    taken.add(key);
+    plan.push({ id: item.id, product_id: s.productId, presentation_label: s.presentationLabel, variant_id: s.variantId });
+  }
+  return plan;
+}
+
+export async function autoLinkSystemItems(products) {
+  const sql = getSql();
+  await ensureAutoLinkColumn(sql);
+  const items = await sql`SELECT id, nombre, product_id, presentation_label, variant_id, ignored FROM system_items`;
+  const plan = planAutoLinks(items, products);
+  if (!plan.length) return [];
+  await sql`
+    UPDATE system_items s
+    SET product_id = x.product_id, presentation_label = x.presentation_label, variant_id = x.variant_id, auto_linked = true
+    FROM jsonb_to_recordset(${JSON.stringify(plan)}::jsonb)
+      AS x(id text, product_id text, presentation_label text, variant_id text)
+    WHERE s.id = x.id AND s.product_id IS NULL AND NOT s.ignored
+  `;
+  return plan;
+}
+
+export async function confirmAutoLink(id) {
+  const sql = getSql();
+  await ensureAutoLinkColumn(sql);
+  const rows = await sql`UPDATE system_items SET auto_linked = false WHERE id = ${id} RETURNING id`;
+  if (!rows.length) throw new SyncError("item_not_found", "Ese producto del sistema no existe.");
 }
 
 // --- Ajuste: "solo se ve en la web lo que tiene NP activado" -------------

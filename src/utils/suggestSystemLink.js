@@ -73,6 +73,7 @@ export function suggestSystemLink(itemName, products) {
   const itemTokens = nameTokens(itemName);
   const itemSizes = extractSizes(itemName);
   let best = null;
+  let runnerUp = 0; // puntaje del segundo mejor: si está muy cerca, no es seguro
 
   for (const product of products ?? []) {
     const productTokens = nameTokens(product.name);
@@ -93,7 +94,10 @@ export function suggestSystemLink(itemName, products) {
     }
 
     if (!best || score > best.score) {
+      if (best) runnerUp = Math.max(runnerUp, best.score);
       best = { productId: product.id, variantId, score, product };
+    } else {
+      runnerUp = Math.max(runnerUp, score);
     }
   }
 
@@ -116,6 +120,7 @@ export function suggestSystemLink(itemName, products) {
     presentationLabel,
     variantId: best.variantId,
     score: Math.round(best.score * 100) / 100,
+    runnerUp: Math.round(runnerUp * 100) / 100,
     // seguro = nombre muy parecido y, si la web tiene varios tamaños, se encontró el tamaño
     confident: best.score >= 0.75 && (presentations.length <= 1 || Boolean(presentationLabel)),
   };
