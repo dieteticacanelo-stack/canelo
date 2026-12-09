@@ -50,7 +50,15 @@ import {
   verifySyncKey,
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
-import { getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
+import {
+  acceptAlert,
+  getSyncStatus,
+  listAcceptedAlerts,
+  listAlerts,
+  recordSyncHeartbeat,
+  runAudit,
+  unacceptAlert,
+} from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
 async function auditQuietly(reason) {
@@ -412,8 +420,12 @@ app.get("/api/admin/sync/items", requireAdminAuth, async (_req, res) => {
 
 app.get("/api/admin/alerts", requireAdminAuth, async (_req, res) => {
   try {
-    const [alerts, sync] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null)]);
-    res.json({ alerts, sync });
+    const [alerts, sync, accepted] = await Promise.all([
+      listAlerts(),
+      getSyncStatus().catch(() => null),
+      listAcceptedAlerts().catch(() => []),
+    ]);
+    res.json({ alerts, sync, accepted });
   } catch (err) {
     console.error("[api/admin/alerts]", err);
     sendApiError(res, err, "db_error", "No se pudieron leer las alertas.");
@@ -447,6 +459,25 @@ app.post("/api/admin/alerts/check", requireAdminAuth, async (req, res) => {
   } catch (err) {
     console.error("[api/admin/alerts/check]", err);
     sendApiError(res, err, "db_error", "No se pudo revisar la alerta.");
+  }
+});
+
+// "Está bien así": aceptar un aviso que está bien a propósito (o volver a avisar)
+app.post("/api/admin/alerts/accept", requireAdminAuth, async (req, res) => {
+  try {
+    const id = String(req.body?.id ?? "");
+    if (req.body?.undo) await unacceptAlert(id);
+    else await acceptAlert(id);
+    if (req.body?.undo) await runAudit();
+    const [alerts, sync, accepted] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null), listAcceptedAlerts()]);
+    res.json({ alerts, sync, accepted });
+  } catch (err) {
+    if (err?.code === "not_acceptable") {
+      res.status(400).json({ error: { code: err.code, message: err.message } });
+      return;
+    }
+    console.error("[api/admin/alerts/accept]", err);
+    sendApiError(res, err, "db_error", "No se pudo guardar.");
   }
 });
 

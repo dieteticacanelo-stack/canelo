@@ -132,5 +132,14 @@ describe("alertas", () => {
     const stale = checkSyncStale({ lastSyncAt: new Date("2026-12-04T22:23:00Z"), syncVersion: "lista_precios_155", now });
     assert.match(stale.detail, /viernes 4 19:23 \(desde lista_precios_155\)/);
   });
+
+  it("solo se pueden aceptar los avisos que pueden estar bien a propósito", async () => {
+    const { isAcceptable } = await import("./alerts.mjs");
+    assert.ok(isAcceptable("web_unlinked:ntegra-de-cereal-sin-tacc"));
+    assert.ok(isAcceptable("price_mismatch:x:1600:1500"));
+    assert.equal(isAcceptable("web_sells_unavailable:x"), false);
+    assert.equal(isAcceptable("web_hides_available:x"), false);
+    assert.equal(isAcceptable("sync_stale:sync"), false);
+  });
 });
 

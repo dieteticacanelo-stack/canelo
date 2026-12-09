@@ -374,7 +374,16 @@ export async function runAudit({ summary = false } = {}) {
     `;
     data = await loadAuditData();
   }
-  const issues = findIssues(data);
+  // las que marcaste "Está bien así" no se muestran mientras el problema siga igual
+  const accepted = await getAcceptedAlerts(sql);
+  const allIssues = findIssues(data);
+  const acceptedIds = new Set(accepted.map((a) => a.id));
+  const issues = allIssues.filter((i) => !acceptedIds.has(i.id));
+  // si el problema desapareció, la aceptación se borra: si vuelve a pasar, vuelve a avisar
+  const stillThere = new Set(allIssues.map((i) => i.id));
+  if (accepted.some((a) => !stillThere.has(a.id))) {
+    await saveAcceptedAlerts(sql, accepted.filter((a) => stillThere.has(a.id)));
+  }
   const payload = JSON.stringify(issues);
 
   // guardar: nuevos, siguen activos, y resueltos (los que ya no aparecen)
@@ -441,4 +450,56 @@ export async function listAlerts() {
     firstSeen: r.first_seen,
     resolvedAt: r.resolved_at,
   }));
+}
+
+// --- "Está bien así" ----------------------------------------------------------
+// Solo para avisos que pueden estar bien a propósito. Los graves (la web vende algo que el
+// sistema no tiene, o esconde algo que sí tiene, pagos, sistema desconectado) no se pueden aceptar.
+export const ACCEPTABLE_KINDS = new Set([
+  "web_unlinked",
+  "np_unlinked",
+  "link_generic",
+  "link_size_mismatch",
+  "price_mismatch",
+  "heavy_image",
+]);
+
+export function isAcceptable(id) {
+  return ACCEPTABLE_KINDS.has(String(id).split(":")[0]);
+}
+
+async function getAcceptedAlerts(sql = getSql()) {
+  const rows = await sql`SELECT value FROM app_settings WHERE key = 'accepted_alerts' LIMIT 1`;
+  return Array.isArray(rows[0]?.value) ? rows[0].value : [];
+}
+
+async function saveAcceptedAlerts(sql, list) {
+  await sql`
+    INSERT INTO app_settings (key, value, updated_at) VALUES ('accepted_alerts', ${JSON.stringify(list)}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+  `;
+}
+
+export async function listAcceptedAlerts() {
+  return getAcceptedAlerts(getSql());
+}
+
+export async function acceptAlert(id) {
+  if (!isAcceptable(id)) {
+    const err = new Error("Este aviso no se puede marcar como “Está bien así”: hay que corregirlo.");
+    err.code = "not_acceptable";
+    throw err;
+  }
+  const sql = getSql();
+  await ensureTable(sql);
+  const [row] = await sql`SELECT title FROM alerts WHERE id = ${id} LIMIT 1`;
+  const list = (await getAcceptedAlerts(sql)).filter((a) => a.id !== id);
+  list.push({ id, title: row?.title ?? id, at: new Date().toISOString() });
+  await saveAcceptedAlerts(sql, list);
+  await sql`UPDATE alerts SET resolved_at = now() WHERE id = ${id} AND resolved_at IS NULL`;
+}
+
+export async function unacceptAlert(id) {
+  const sql = getSql();
+  await saveAcceptedAlerts(sql, (await getAcceptedAlerts(sql)).filter((a) => a.id !== id));
 }

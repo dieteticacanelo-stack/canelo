@@ -13,6 +13,14 @@ async function call(path, method = "GET", body) {
 
 const ICON = { red: "🔴", orange: "🟠" };
 
+// avisos que pueden estar bien a propósito (los graves hay que corregirlos sí o sí)
+const ACCEPTABLE_KINDS = new Set(["web_unlinked", "np_unlinked", "link_generic", "link_size_mismatch", "price_mismatch", "heavy_image"]);
+const ACCEPT_HINT = {
+  web_unlinked: "Queda sin vincular: la web no va a controlar su NP ni su stock.",
+  np_unlinked: "Ese artículo del sistema no se va a vender en la web.",
+  price_mismatch: "Se mantienen los dos precios distintos. Si alguno cambia, te vuelve a avisar.",
+};
+
 const money = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 
 export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSystemItems, onOpenProduct, onOpenOrders, onCatalogChanged }) {
@@ -22,6 +30,8 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [sync, setSync] = useState(null);
+  const [accepted, setAccepted] = useState([]);
+  const [showAccepted, setShowAccepted] = useState(false);
 
   const apply = useCallback(
     (list) => {
@@ -41,6 +51,7 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
           if (cancelled) return;
           apply(p.alerts ?? []);
           setSync(p.sync ?? null);
+          setAccepted(p.accepted ?? []);
         })
         .catch((err) => !cancelled && setError(err.message));
     load();
@@ -119,6 +130,23 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
     }
   };
 
+  const acceptAlertAction = async (alert, undo = false) => {
+    setFixing(alert.id);
+    setError("");
+    setInfo("");
+    try {
+      const p = await call("/api/admin/alerts/accept", "POST", { id: alert.id, undo });
+      apply(p.alerts ?? []);
+      setSync(p.sync ?? null);
+      setAccepted(p.accepted ?? []);
+      setInfo(undo ? "Listo, te va a volver a avisar." : "Listo, marcado como “Está bien así”.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setFixing("");
+    }
+  };
+
   const active = alerts.filter((a) => !a.resolvedAt);
   const resolved = alerts.filter((a) => a.resolvedAt);
 
@@ -181,6 +209,17 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
                         Ver pedidos
                       </button>
                     )}
+                    {ACCEPTABLE_KINDS.has(a.kind) && (
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={fixing === a.id}
+                        title={ACCEPT_HINT[a.kind] ?? "No hace falta cambiar nada"}
+                        onClick={() => acceptAlertAction(a)}
+                      >
+                        Está bien así
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="button alert-done"
@@ -201,6 +240,25 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
             </li>
           ))}
         </ul>
+        {accepted.length > 0 && (
+          <details className="alerts-resolved" open={showAccepted} onToggle={(e) => setShowAccepted(e.currentTarget.open)}>
+            <summary>Marcadas “Está bien así” ({accepted.length})</summary>
+            <ul className="alerts-list">
+              {accepted.map((a) => (
+                <li key={a.id} className="alert-item alert-resolved">
+                  <div>
+                    <strong>{a.title}</strong>
+                    <div className="alert-actions">
+                      <button type="button" className="button" disabled={fixing === a.id} onClick={() => acceptAlertAction(a, true)}>
+                        Volver a avisar
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {resolved.length > 0 && (
           <details className="alerts-resolved">
             <summary>Resueltas en los últimos 2 días ({resolved.length})</summary>
