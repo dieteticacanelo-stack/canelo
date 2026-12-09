@@ -50,6 +50,7 @@ import {
   verifySyncKey,
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
+import { applyPriceUpdates, checkPriceUpdates } from "./priceSync.mjs";
 import { getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
@@ -80,6 +81,7 @@ app.use("/api/sync/items", express.json({ limit: "2mb" }));
 // que algunos antivirus o navegadores bloquean cuando la página se abre como archivo)
 app.use("/api/sync/items", express.text({ type: "text/plain", limit: "2mb" }));
 app.use("/api/sync/ping", express.text({ type: "text/plain", limit: "10kb" }));
+app.use(["/api/sync/price-check", "/api/sync/price-apply"], express.text({ type: "text/plain", limit: "50kb" }));
 app.use("/api/admin/site", express.json({ limit: "400kb" }));
 // Productos con foto: dejamos entrar hasta 3 MB para poder responder un mensaje claro si la foto es pesada
 // (el control real de peso está en catalog.mjs → findOversizedImage).
@@ -505,6 +507,43 @@ app.post("/api/admin/alerts/fix-price", requireAdminAuth, async (req, res) => {
 });
 
 // Vercel llama a esta dirección una vez por día (ver vercel.json → crons)
+// "¿Actualizar también en la web?" desde el sistema del local.
+// price-check: qué precios de la web cambiarían; price-apply: los cambia (solo si dijiste que sí).
+function parseSyncBody(req) {
+  let body = req.body;
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+  return body ?? {};
+}
+
+for (const [path, apply] of [["/api/sync/price-check", false], ["/api/sync/price-apply", true]]) {
+  app.post(path, async (req, res) => {
+    if (!isSyncConfigured()) {
+      res.status(503).json({ error: { code: "sync_not_configured", message: "Falta configurar SYNC_API_KEY en el servidor." } });
+      return;
+    }
+    const body = parseSyncBody(req);
+    if (!verifySyncKey(extractBearerToken(req) ?? body?.key)) {
+      res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
+      return;
+    }
+    try {
+      const ids = Array.isArray(body?.ids) ? body.ids : [];
+      const changes = apply ? await applyPriceUpdates(ids) : await checkPriceUpdates(ids);
+      if (apply && changes.length) await auditQuietly("price-apply");
+      res.json({ ok: true, changes });
+    } catch (err) {
+      console.error(`[${path}]`, err);
+      sendApiError(res, err, "db_error", "No se pudieron revisar los precios de la web.");
+    }
+  });
+}
+
 // Señal de vida del sistema del local (cada 5 minutos mientras está abierto).
 // Si la web no tiene lo último que mandó el sistema, le pide que reenvíe todo.
 app.post("/api/sync/ping", async (req, res) => {
