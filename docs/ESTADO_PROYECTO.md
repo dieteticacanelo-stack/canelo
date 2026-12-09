@@ -1,0 +1,78 @@
+# Canelo — estado del proyecto
+
+Documento vivo para que cualquier chat nuevo pueda seguir el trabajo sin perder contexto.
+Última actualización: 9/12/2026.
+
+## El negocio
+
+- **Canelo Tienda Saludable**, Alta Gracia (Córdoba). Productos saludables, incluidos sin TACC, por unidad y fraccionados (compra por kilo y vende por partes). Repone con varios mayoristas (FLOP manda PDF semanal) que piden un mínimo por pedido.
+- Dueño: Juan Cruz. Atienden una **empleada** y su **primo**.
+- Horario: lunes a viernes 9–13 y 17–21; sábados 9–13.
+- Viaje del dueño desde el **31/12/2026** (unos 15 días). Se lleva su PC; en el local queda otra PC con el primo. Durante el viaje: hace caja todos los días, cambia precios, controla stock y trabajamos fuerte en mejoras y rediseño del sistema.
+- Textos en español rioplatense, con voseo.
+
+## Las dos piezas
+
+### 1. Tienda web — www.canelotiendasaludable.com.ar
+- Repositorio: GitHub `dieteticacanelo-stack/canelo` (rama `main` = producción; Vercel publica solo).
+- Vite + React; API Express en `server/app.mjs` como función de Vercel (`api/index.mjs`); base de datos Neon Postgres.
+- Gestión (admin): `/#/admin`. Pedidos por WhatsApp y Mercado Pago (Orders API, **todavía en modo prueba**). Envíos por zona.
+- Notificaciones al celular con ntfy (canal se carga en Gestión → Envíos y pagos).
+- Revisión automática: Vercel cron diario 8:30 (resumen) + GitHub Actions cada ~15 min en horario del local (`.github/workflows/revisar-web.yml`).
+
+### 2. Sistema del local — `lista_precios_XXX.html`
+- App de un solo archivo HTML en la PC del local (Windows), JavaScript puro, datos en `localStorage` del navegador, respaldo JSON (`lista_precios_datos (NN).json`).
+- Hardware: lector de código de barras; ticketera Xprinter XP-V320N 80 mm con **QZ Tray** (tickets completos con corte).
+- Versión en uso: **`lista_precios_156_web.html`** (Descargas). Las versiones nuevas se hacían en otro chat; desde ahora todo se trabaja acá.
+- Secciones: Lista de precios (corazón: mayorista, minorista, ganancia, stock; buscador tolerante; botón NP; Cargar PDF del mayorista; Revisión de precios con Conexiones), Ventas (pestañas simultáneas, Vender / Reponer stock, cajas que descuentan unidades, panel de cobro con medios, descuentos, vuelto, envío, cuotas, ticket), Caja (arqueos, Pedidos Ma), Más vendidos, Calculadora de mix, Fraccionamiento, Pedidos mayorista, Sorteos y Sponsors, Pantalla dividida. Secciones con código de acceso (candados): Caja, Más vendidos, Mix, Sorteos, Sponsors. La empleada solo carga apertura de caja y gastos/ingresos, sin ver totales.
+- Ctrl+Z / Ctrl+Y global (80 pasos, con aviso).
+
+## Conexión sistema ↔ web (hecha en este chat)
+
+- El bloque "CANELO: CONEXIÓN CON LA PÁGINA WEB (NO BORRAR)" se agrega con `poner_conexion_web.py` (herramienta en el chat; reaplicable a cualquier versión).
+- El sistema manda a `/api/sync/items` (texto plano, clave `SYNC_API_KEY` en el cuerpo) cada vez que guarda: nombre, NP (en venta), stock, minorista, ofertas y reglas. Señal de vida cada 5 min (`/api/sync/ping`).
+- Globito 🌐 abajo a la izquierda: verde = web al día; rojo = no pudo; si no aparece, esa versión NO está conectada.
+- **NP ya está conectado con la web**: con el ajuste activo, en la web solo se ve lo que tiene NP. (El resumen del otro chat decía que era solo interno: quedó desactualizado.)
+- Cartel "¿Actualizar también en la web?" al cambiar un precio minorista (cualquier camino: lista, mix, factura). Sí → `/api/sync/price-apply`; No → queda alerta de precio en Gestión.
+- Vínculos: Gestión → Sistema del local. Vínculo automático por nombre cuando la coincidencia es clara. Tamaños sin vínculo siguen al artículo vinculado del producto. Buscador tolerante (también por nombre de la web). La ficha de cada producto muestra su vínculo.
+- Alertas en Gestión con botones (ver vínculo, abrir producto, poner precio, ver pedidos, "✓ Listo" que revisa y solo saca la alerta si está corregida).
+- Granolas (tipo "línea de sabores"): precio propio por sabor y por tamaño.
+- El precio de la web NO lo cambia el sistema solo: siempre pregunta (decisión del dueño).
+
+## Decisiones importantes (de ambos chats)
+
+- Fraccionamiento pasa a la lista solo con botón (no automático): cambiar precio implica sistema, web y local. Al pasar, recalcula los mixes que usan ese producto.
+- Reconocimiento deductivo de equivalentes (`listaNombre`, `pdfNombre`, `gemelos`); alertas en Revisión → Conexiones.
+- Arándanos rojos y azules: mismo precio, 6 ítems anclados a un único cálculo; el PDF toma "arándanos rojos".
+- Reglas de oferta por producto: se SUMAN todas las activas; último escalón vale para las siguientes unidades; envío gratis desde monto configurable (`tienda.envioGratisDesde`).
+- Orden de Ventas: opción B (promos arriba; Vender/Reponer + pestañas; cargar producto; productos + panel de cobro; día de trabajo; tickets).
+
+## Cómo prefiere trabajar el dueño
+
+- Variedad de opciones; si algo no funciona, probar alternativas en vez de insistir.
+- Cambios visuales: mostrar mockup antes de ejecutar.
+- Que el sistema sea deductivo y avise todo lo que debería estar conectado y no lo está.
+- Paso a paso, en lenguaje simple. Publicar en la web solo con su "sí".
+- Probar el sistema con Playwright usando el respaldo JSON y `sessionStorage.canelo_ingreso_ok='1'`.
+
+## Próximo gran paso: el sistema en internet (antes del 31/12)
+
+Objetivo: abrir el sistema desde una dirección con usuario y contraseña, desde cualquier PC, con los datos compartidos en vivo (las dos PC escriben a la vez sin pisarse) y sin descargar más archivos.
+
+- Etapa 1: sistema actual (156_web) en internet, datos a la base, sincronización entre PC; uso en paralelo al archivo.
+- Etapa 2: números de ticket sin repetir entre PC, caja desde cualquiera, funcionamiento sin internet con cola, copias automáticas.
+- Etapa 3: prueba como si ya estuviera de viaje.
+- Usuarios: dueño (todo) y vendedores (empleada, primo) con permisos limitados; cada venta registra quién la hizo.
+- Ojo: la ticketera usa QZ Tray; desde una dirección web hay que autorizar el sitio en QZ Tray.
+- Reemplaza la idea pendiente "Exportar/Importar cambios de precios".
+
+## Pendientes
+
+- Mercado Pago en producción (credenciales, webhook, compra real chica).
+- Envíos: valores reales (Alta Gracia $3.500; resto con precios de ejemplo).
+- Botón de arrepentimiento + Términos y Privacidad.
+- Lo vendido por la web no descuenta stock del sistema (se resuelve con el sistema en internet).
+- Cambiar contraseña de Neon y actualizarla en Vercel (se pegó en un chat).
+- "Está bien así" en alertas: hecho en la rama `esta-bien-asi`, **sin publicar** (el dueño dijo "por ahora no").
+- Ideas del sistema: Pedidos Ma que se guarde/imprima/WhatsApp; logo en el ticket.
+- Más adelante: seguimiento de envíos, Andreani (contrato), cuenta MP personal vs empresa (contador).
