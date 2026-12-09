@@ -2733,3 +2733,10 @@ html {
 .alert-actions .alert-done {
   margin-left: auto;
 }
+
+.alert-still {
+  margin: 6px 0 0;
+  color: #b3261e;
+  font-weight: 600;
+  font-size: 0.85rem;
+}

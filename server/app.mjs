@@ -50,7 +50,7 @@ import {
   verifySyncKey,
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
-import { dismissAlert, getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
+import { getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
 async function auditQuietly(reason) {
@@ -431,19 +431,22 @@ app.post("/api/admin/alerts/run", requireAdminAuth, async (_req, res) => {
   }
 });
 
-// Botón "Listo" de una alerta: la saca de la lista aunque el problema siga
-app.post("/api/admin/alerts/dismiss", requireAdminAuth, async (req, res) => {
+// Botón "Listo" de una alerta: "ya lo corregí". Se revisa en el momento:
+// si el problema ya no está, la alerta se resuelve; si sigue, queda y se avisa.
+app.post("/api/admin/alerts/check", requireAdminAuth, async (req, res) => {
   try {
-    if (!req.body?.id) {
+    const id = String(req.body?.id ?? "");
+    if (!id) {
       res.status(400).json({ error: { code: "invalid_input", message: "Falta la alerta." } });
       return;
     }
-    await dismissAlert(req.body.id);
+    await runAudit();
     const [alerts, sync] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null)]);
-    res.json({ alerts, sync });
+    const stillActive = alerts.some((a) => a.id === id && !a.resolvedAt);
+    res.json({ alerts, sync, stillActive });
   } catch (err) {
-    console.error("[api/admin/alerts/dismiss]", err);
-    sendApiError(res, err, "db_error", "No se pudo quitar la alerta.");
+    console.error("[api/admin/alerts/check]", err);
+    sendApiError(res, err, "db_error", "No se pudo revisar la alerta.");
   }
 });
 

@@ -76,8 +76,6 @@ async function ensureTable(sql) {
     )
   `;
   await sql`ALTER TABLE alerts ADD COLUMN IF NOT EXISTS target JSONB`;
-  // "Listo": la sacaste a mano. Vuelve a aparecer solo si el problema se arregla y después vuelve a pasar.
-  await sql`ALTER TABLE alerts ADD COLUMN IF NOT EXISTS dismissed_at TIMESTAMPTZ`;
   tableReady = true;
 }
 
@@ -387,18 +385,15 @@ export async function runAudit({ summary = false } = {}) {
     ON CONFLICT (id) DO UPDATE SET
       severity = EXCLUDED.severity, title = EXCLUDED.title, detail = EXCLUDED.detail, target = EXCLUDED.target, last_seen = now(),
       resolved_at = NULL,
-      dismissed_at = CASE WHEN alerts.resolved_at IS NOT NULL THEN NULL ELSE alerts.dismissed_at END,
       notified_at = CASE WHEN alerts.resolved_at IS NOT NULL THEN NULL ELSE alerts.notified_at END
   `;
   const ids = issues.map((i) => i.id);
   await sql`UPDATE alerts SET resolved_at = now() WHERE resolved_at IS NULL AND NOT (id = ANY(${ids}))`;
-  const dismissedRows = await sql`SELECT id FROM alerts WHERE resolved_at IS NULL AND dismissed_at IS NOT NULL`;
-  const dismissedIds = new Set(dismissedRows.map((r) => r.id));
 
   const { ntfyTopic } = await getNotifyConfig();
   const pending = await sql`
     SELECT id, severity, title, detail FROM alerts
-    WHERE resolved_at IS NULL AND dismissed_at IS NULL AND notified_at IS NULL
+    WHERE resolved_at IS NULL AND notified_at IS NULL
     ORDER BY severity DESC, first_seen ASC
   `;
   if (ntfyTopic && pending.length) {
@@ -412,22 +407,19 @@ export async function runAudit({ summary = false } = {}) {
     await sql`UPDATE alerts SET notified_at = now() WHERE id = ANY(${pending.map((a) => a.id)})`;
   }
 
-  const [{ n: activeCount }] = await sql`SELECT count(*)::int AS n FROM alerts WHERE resolved_at IS NULL AND dismissed_at IS NULL`;
-  const visible = issues.filter((i) => !dismissedIds.has(i.id));
-
   if (summary && ntfyTopic) {
-    const active = activeCount;
+    const active = issues.length;
     await sendNtfy(ntfyTopic, {
       title: active ? `Canelo web: ${active} alertas activas` : "Canelo web: todo en orden ✅",
       message: active
-        ? `${visible.filter((i) => i.severity === "red").length} graves · ${visible.filter((i) => i.severity === "orange").length} para revisar.\nTocá para verlas en Gestión → Alertas.`
+        ? `${issues.filter((i) => i.severity === "red").length} graves · ${issues.filter((i) => i.severity === "orange").length} para revisar.\nTocá para verlas en Gestión → Alertas.`
         : "La web coincide con el sistema y no hay pagos pendientes.",
       priority: active ? 3 : 2,
       tags: active ? ["clipboard"] : ["white_check_mark"],
     }).catch((err) => console.warn("[alerts/summary]", err));
   }
 
-  return { active: activeCount, notified: ntfyTopic ? pending.length : 0, ntfyConfigured: Boolean(ntfyTopic) };
+  return { active: issues.length, notified: ntfyTopic ? pending.length : 0, ntfyConfigured: Boolean(ntfyTopic) };
 }
 
 export async function listAlerts() {
@@ -435,9 +427,8 @@ export async function listAlerts() {
   await ensureTable(sql);
   const rows = await sql`
     SELECT * FROM alerts
-    WHERE (resolved_at IS NULL AND (dismissed_at IS NULL OR dismissed_at > now() - interval '2 days'))
-       OR resolved_at > now() - interval '2 days'
-    ORDER BY (resolved_at IS NULL AND dismissed_at IS NULL) DESC, severity DESC, first_seen DESC
+    WHERE resolved_at IS NULL OR resolved_at > now() - interval '2 days'
+    ORDER BY (resolved_at IS NULL) DESC, severity DESC, first_seen DESC
     LIMIT 300
   `;
   return rows.map((r) => ({
@@ -448,14 +439,6 @@ export async function listAlerts() {
     detail: r.detail,
     target: r.target ?? null,
     firstSeen: r.first_seen,
-    // las que marcaste "Listo" se muestran junto con las resueltas
-    resolvedAt: r.resolved_at ?? r.dismissed_at ?? null,
-    dismissed: !r.resolved_at && Boolean(r.dismissed_at),
+    resolvedAt: r.resolved_at,
   }));
-}
-
-export async function dismissAlert(id) {
-  const sql = getSql();
-  await ensureTable(sql);
-  await sql`UPDATE alerts SET dismissed_at = now() WHERE id = ${String(id)} AND resolved_at IS NULL`;
 }

@@ -103,14 +103,19 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
     }
   };
 
-  const dismiss = async (alert) => {
-    // la sacamos de la vista al instante; el servidor la guarda como "Listo"
-    apply(alerts.map((x) => (x.id === alert.id ? { ...x, resolvedAt: new Date().toISOString(), dismissed: true } : x)));
+  const [stillOpen, setStillOpen] = useState({}); // alertas que tocaste "Listo" pero siguen
+  const checkDone = async (alert) => {
+    setFixing(alert.id);
+    setError("");
     try {
-      const p = await call("/api/admin/alerts/dismiss", "POST", { id: alert.id });
+      const p = await call("/api/admin/alerts/check", "POST", { id: alert.id });
       apply(p.alerts ?? []);
+      setSync(p.sync ?? null);
+      setStillOpen((m) => ({ ...m, [alert.id]: Boolean(p.stillActive) }));
     } catch (err) {
       setError(err.message);
+    } finally {
+      setFixing("");
     }
   };
 
@@ -127,7 +132,7 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
       <div className="alerts-panel">
         <div className="alerts-toolbar">
           <p className="field-label">
-            La web se revisa sola cada vez que el sistema manda datos o corregís algo, y seguido en horario del local. Lo que corregís desaparece solo; si no, tocá “✓ Listo”.
+            La web se revisa sola cada vez que el sistema manda datos o corregís algo, y seguido en horario del local. Lo que corregís desaparece solo; si querés confirmarlo al momento, tocá “✓ Listo”.
           </p>
           <button type="button" className="button" onClick={runNow} disabled={loading}>
             {loading ? "Revisando…" : "Revisar ahora"}
@@ -176,10 +181,21 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
                         Ver pedidos
                       </button>
                     )}
-                    <button type="button" className="button alert-done" onClick={() => dismiss(a)} title="Sacarla de la lista">
-                      ✓ Listo
+                    <button
+                      type="button"
+                      className="button alert-done"
+                      disabled={fixing === a.id}
+                      onClick={() => checkDone(a)}
+                      title="Ya lo corregí: revisar de nuevo"
+                    >
+                      {fixing === a.id ? "Revisando…" : "✓ Listo"}
                     </button>
                   </div>
+                )}
+                {!a.resolvedAt && stillOpen[a.id] && (
+                  <p className="alert-still">
+                    Todavía no está corregido: sigue habiendo diferencia entre el sistema y la web. Usá los botones de arriba para arreglarlo.
+                  </p>
                 )}
               </div>
             </li>
