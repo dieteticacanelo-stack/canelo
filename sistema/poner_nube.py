@@ -20,8 +20,12 @@ HEAD_SCRIPT = """<script>
     }
     window.__canelo_nube = true;
     sessionStorage.setItem('canelo_ingreso_ok', '1'); // ya ingresó con su usuario
-    if (!localStorage.getItem('canelo_websync_v1')){
-      localStorage.setItem('canelo_websync_v1', JSON.stringify({ url: location.origin, key: 'sesion', on: true }));
+    // Conexión con la web: APAGADA mientras se prueba en paralelo con el archivo de siempre
+    // (si no, los dos le mandarían stock y NP a la web y se pisarían). El día del cambio se tilda
+    // "Conectado" en Tienda → Conexión con la página web.
+    if (!localStorage.getItem('canelo_nube_web_inicial')){
+      localStorage.setItem('canelo_websync_v1', JSON.stringify({ url: location.origin, key: 'sesion', on: false }));
+      localStorage.setItem('canelo_nube_web_inicial', '1');
     }
   }catch(e){}
 })();

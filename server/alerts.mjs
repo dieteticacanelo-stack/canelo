@@ -1,6 +1,6 @@
 import { getSql } from "./db.mjs";
 import { listProducts } from "./catalog.mjs";
-import { ensureAutoLinkColumn, getEnforceNp, listPublicSyncState, planAutoLinks } from "./sync.mjs";
+import { ensureAutoLinkColumn, ensureRemovedColumn, getEnforceNp, listPublicSyncState, planAutoLinks } from "./sync.mjs";
 import { getNotifyConfig } from "./checkout.mjs";
 import { presentationForVariant } from "../src/utils/variantPrice.js";
 import { HEAVY_IMAGE_ALERT_BYTES, listProductImageWeights, withImageRefs } from "./imageRefs.mjs";
@@ -329,10 +329,11 @@ export async function getSyncStatus() {
 
 async function loadAuditData() {
   const sql = getSql();
+  await ensureRemovedColumn(sql);
   const [products, links, systemItems, enforceNp, syncRows] = await Promise.all([
     listProducts(),
     listPublicSyncState(),
-    sql`SELECT * FROM system_items`,
+    sql`SELECT * FROM system_items WHERE removed_at IS NULL`,
     getEnforceNp(),
     sql`SELECT value, updated_at FROM app_settings WHERE key = 'last_sync' LIMIT 1`,
   ]);

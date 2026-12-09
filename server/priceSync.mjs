@@ -1,6 +1,7 @@
 // "¿Actualizar también en la web?": cuando cambiás el precio minorista en el sistema del local,
 // el sistema pregunta y, si decís que sí, la web toma ese precio.
 import { getSql } from "./db.mjs";
+import { ensureRemovedColumn } from "./sync.mjs";
 import { listProducts, updateProduct } from "./catalog.mjs";
 import { presentationForVariant } from "../src/utils/variantPrice.js";
 
@@ -50,8 +51,9 @@ async function loadPlan(ids, prices = {}) {
   const sql = getSql();
   const list = (ids ?? []).map(String).slice(0, 500);
   if (!list.length) return { plan: [], products: [] };
+  await ensureRemovedColumn(sql);
   const [rows, products] = await Promise.all([
-    sql`SELECT id, nombre, precio, product_id, presentation_label, variant_id, ignored FROM system_items WHERE id = ANY(${list})`,
+    sql`SELECT id, nombre, precio, product_id, presentation_label, variant_id, ignored FROM system_items WHERE id = ANY(${list}) AND removed_at IS NULL`,
     listProducts(),
   ]);
   const items = rows.map((row) => {

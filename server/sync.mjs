@@ -195,6 +195,15 @@ export function buildPublicLinkState(row, now = new Date()) {
 
 // --- base de datos ------------------------------------------------------
 
+// Los artículos que se borran en el sistema quedan marcados (removed_at): dejan de contar en la web
+// y en las alertas, pero se guarda su vínculo por si vuelven a aparecer.
+let removedColumnReady = false;
+export async function ensureRemovedColumn(sql = getSql()) {
+  if (removedColumnReady) return;
+  await sql`ALTER TABLE system_items ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ`;
+  removedColumnReady = true;
+}
+
 export async function upsertSystemItems(rawItems) {
   if (!Array.isArray(rawItems)) {
     throw new SyncError("invalid_items", "Se esperaba una lista de productos.");
@@ -204,6 +213,7 @@ export async function upsertSystemItems(rawItems) {
     throw new SyncError("too_many_items", "Demasiados productos en un envío.");
   }
   const sql = getSql();
+  await ensureRemovedColumn(sql);
   // todo en una sola consulta: rápido aunque el sistema tenga cientos de productos
   const payload = JSON.stringify(
     items.map((item) => ({
@@ -234,8 +244,10 @@ export async function upsertSystemItems(rawItems) {
       sin_stock = EXCLUDED.sin_stock,
       precio = EXCLUDED.precio,
       oferta = EXCLUDED.oferta,
+      removed_at = NULL,
       updated_at = now()
-    WHERE system_items.nombre IS DISTINCT FROM EXCLUDED.nombre
+    WHERE system_items.removed_at IS NOT NULL
+       OR system_items.nombre IS DISTINCT FROM EXCLUDED.nombre
        OR system_items.en_venta IS DISTINCT FROM EXCLUDED.en_venta
        OR system_items.stock_qty IS DISTINCT FROM EXCLUDED.stock_qty
        OR system_items.sin_stock IS DISTINCT FROM EXCLUDED.sin_stock
@@ -243,23 +255,36 @@ export async function upsertSystemItems(rawItems) {
        OR system_items.oferta IS DISTINCT FROM EXCLUDED.oferta
     RETURNING id
   `;
-  const changed = rows.length;
+  let changed = rows.length;
+  // lo que ya no está en el sistema (se borró allá): se marca como borrado.
+  // Solo con una lista completa (por seguridad, si llega una lista muy corta no se borra nada).
+  const [{ n: activos }] = await sql`SELECT count(*)::int AS n FROM system_items WHERE removed_at IS NULL`;
+  if (items.length >= 20 && items.length >= activos * 0.6) {
+    const ids = items.map((i) => i.id);
+    const removed = await sql`
+      UPDATE system_items SET removed_at = now()
+      WHERE removed_at IS NULL AND NOT (id = ANY(${ids}))
+      RETURNING id
+    `;
+    changed += removed.length;
+  }
   const pending = await sql`
     SELECT count(*)::int AS n FROM system_items
-    WHERE en_venta AND product_id IS NULL AND NOT ignored
+    WHERE en_venta AND product_id IS NULL AND NOT ignored AND removed_at IS NULL
   `;
   return { received: items.length, changed, pendingLinks: pending[0]?.n ?? 0 };
 }
 
 export async function listPublicSyncState(now = new Date()) {
   const sql = getSql();
+  await ensureRemovedColumn(sql);
   const enforceNp = await getEnforceNp();
   const rows = await sql`
     SELECT s.product_id, s.presentation_label, s.variant_id, s.en_venta, s.en_venta_since,
            s.stock_qty, s.sin_stock, s.oferta
     FROM system_items s
     JOIN products p ON p.id = s.product_id
-    WHERE NOT s.ignored
+    WHERE NOT s.ignored AND s.removed_at IS NULL
   `;
   const links = rows.map((row) => buildPublicLinkState(row, now));
   return enforceNp ? links : links.map((link) => ({ ...link, visible: true, isNew: link.isNew }));
@@ -292,7 +317,8 @@ function mapAdminRow(row) {
 
 export async function listSystemItemsForAdmin() {
   const sql = getSql();
-  const rows = await sql`SELECT * FROM system_items ORDER BY nombre ASC`;
+  await ensureRemovedColumn(sql);
+  const rows = await sql`SELECT * FROM system_items WHERE removed_at IS NULL ORDER BY nombre ASC`;
   return rows.map(mapAdminRow);
 }
 
@@ -394,7 +420,8 @@ export function planAutoLinks(systemItems, products) {
 export async function autoLinkSystemItems(products) {
   const sql = getSql();
   await ensureAutoLinkColumn(sql);
-  const items = await sql`SELECT id, nombre, product_id, presentation_label, variant_id, ignored FROM system_items`;
+  await ensureRemovedColumn(sql);
+  const items = await sql`SELECT id, nombre, product_id, presentation_label, variant_id, ignored FROM system_items WHERE removed_at IS NULL`;
   const plan = planAutoLinks(items, products);
   if (!plan.length) return [];
   await sql`
