@@ -280,6 +280,8 @@ export default function App() {
   const [productAdminError, setProductAdminError] = useState("");
   const [imageNotice, setImageNotice] = useState("");
   const [syncFocus, setSyncFocus] = useState(null);
+  const [alertsRefreshKey, setAlertsRefreshKey] = useState(0);
+  const bumpAlerts = () => setAlertsRefreshKey((k) => k + 1);
   useEffect(() => {
     if (!imageNotice || imageNotice.endsWith("…")) return undefined;
     const id = setTimeout(() => setImageNotice(""), 5000);
@@ -1175,6 +1177,7 @@ export default function App() {
 
     await withAdminPendingAction("apply-promo", async () => {
       await updateProductApi(promoProduct.id, { presentations });
+      bumpAlerts();
       await refreshCatalogFromApi({ showRefreshing: true });
       setPromoAdminError("");
       setPromoSuccessMessage("Promo aplicada");
@@ -1205,6 +1208,7 @@ export default function App() {
 
     await withAdminPendingAction("remove-promo", async () => {
       await updateProductApi(promoProduct.id, { presentations });
+      bumpAlerts();
       await refreshCatalogFromApi({ showRefreshing: true });
       setPromoAdminError("");
       setPromoSuccessMessage("Promo quitada");
@@ -1478,6 +1482,7 @@ export default function App() {
 
     await withAdminPendingAction("update-product", async () => {
       await updateProductApi(productId, updatedProduct);
+      bumpAlerts();
       await refreshCatalogFromApi({ showRefreshing: true });
       expandAdminCategory(normalizedCategory);
       setEditingProductId(null);
@@ -1907,6 +1912,7 @@ export default function App() {
         {isAdmin && activeView === "gestion" && (
           <AlertsPanel
             onCountChange={setAlertCount}
+            refreshKey={alertsRefreshKey}
             onOpenSystemItems={(request) => setSyncFocus({ ...request, nonce: Date.now() })}
             onOpenProduct={handleOpenProductFromAlert}
             onOpenOrders={handleOpenOrdersFromAlert}
@@ -1928,7 +1934,10 @@ export default function App() {
           <SystemSyncPanel
             focus={syncFocus}
             products={products}
-            onLinksSaved={() => refreshCatalogFromApi()}
+            onLinksSaved={() => {
+              refreshCatalogFromApi();
+              bumpAlerts();
+            }}
           />
         )}
 

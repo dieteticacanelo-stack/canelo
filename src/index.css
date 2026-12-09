@@ -2729,3 +2729,7 @@ html {
   background: #fdecea;
   color: #b3261e;
 }
+
+.alert-actions .alert-done {
+  margin-left: auto;
+}

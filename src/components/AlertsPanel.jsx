@@ -15,7 +15,7 @@ const ICON = { red: "🔴", orange: "🟠" };
 
 const money = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 
-export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenProduct, onOpenOrders, onCatalogChanged }) {
+export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSystemItems, onOpenProduct, onOpenOrders, onCatalogChanged }) {
   const [isOpen, setIsOpen] = useState(true);
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -31,14 +31,27 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
     [onCountChange]
   );
 
+  // Se recarga sola: al abrir, cada vez que corregís algo (vínculo, producto, precio) y cada 30 segundos.
+  // El servidor ya recalcula las alertas después de cada cambio, así que lo corregido desaparece de la lista.
   useEffect(() => {
-    call("/api/admin/alerts")
-      .then((p) => {
-        apply(p.alerts ?? []);
-        setSync(p.sync ?? null);
-      })
-      .catch((err) => setError(err.message));
-  }, [apply]);
+    let cancelled = false;
+    const load = () =>
+      call("/api/admin/alerts")
+        .then((p) => {
+          if (cancelled) return;
+          apply(p.alerts ?? []);
+          setSync(p.sync ?? null);
+        })
+        .catch((err) => !cancelled && setError(err.message));
+    load();
+    const again = setTimeout(load, 2500); // por si el recálculo terminó un instante después
+    const interval = setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      clearTimeout(again);
+      clearInterval(interval);
+    };
+  }, [apply, refreshKey]);
 
   const runNow = async () => {
     setLoading(true);
@@ -90,6 +103,17 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
     }
   };
 
+  const dismiss = async (alert) => {
+    // la sacamos de la vista al instante; el servidor la guarda como "Listo"
+    apply(alerts.map((x) => (x.id === alert.id ? { ...x, resolvedAt: new Date().toISOString(), dismissed: true } : x)));
+    try {
+      const p = await call("/api/admin/alerts/dismiss", "POST", { id: alert.id });
+      apply(p.alerts ?? []);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const active = alerts.filter((a) => !a.resolvedAt);
   const resolved = alerts.filter((a) => a.resolvedAt);
 
@@ -103,7 +127,7 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
       <div className="alerts-panel">
         <div className="alerts-toolbar">
           <p className="field-label">
-            La web se revisa sola cada vez que el sistema manda datos y todos los días a las 8:30. Los problemas nuevos te llegan al celular.
+            La web se revisa sola cada vez que el sistema manda datos o corregís algo, y seguido en horario del local. Lo que corregís desaparece solo; si no, tocá “✓ Listo”.
           </p>
           <button type="button" className="button" onClick={runNow} disabled={loading}>
             {loading ? "Revisando…" : "Revisar ahora"}
@@ -121,19 +145,19 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
                 <strong>{a.title}</strong>
                 {a.detail && <p>{a.detail}</p>}
                 <small>Desde {new Date(a.firstSeen).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</small>
-                {a.target && (
+                {!a.resolvedAt && (
                   <div className="alert-actions">
-                    {a.target.fixPrice && (
+                    {a.target?.fixPrice && (
                       <button type="button" className="button primary" disabled={fixing === a.id} onClick={() => fixPrice(a)}>
                         {fixing === a.id ? "Guardando…" : `Poner ${money(a.target.fixPrice.price)} en la web`}
                       </button>
                     )}
-                    {a.target.confirmItemId && (
+                    {a.target?.confirmItemId && (
                       <button type="button" className="button primary" disabled={fixing === a.id} onClick={() => confirmLink(a)}>
                         {fixing === a.id ? "Guardando…" : "Está bien"}
                       </button>
                     )}
-                    {(a.target.itemIds?.length > 0 || a.target.searchSystem) && (
+                    {(a.target?.itemIds?.length > 0 || a.target?.searchSystem) && (
                       <button
                         type="button"
                         className="button"
@@ -142,16 +166,19 @@ export default function AlertsPanel({ onCountChange, onOpenSystemItems, onOpenPr
                         Ver vínculo en el sistema
                       </button>
                     )}
-                    {a.target.productId && (
+                    {a.target?.productId && (
                       <button type="button" className="button" onClick={() => onOpenProduct?.(a.target.productId)}>
                         Abrir producto
                       </button>
                     )}
-                    {a.target.orders && (
+                    {a.target?.orders && (
                       <button type="button" className="button" onClick={() => onOpenOrders?.()}>
                         Ver pedidos
                       </button>
                     )}
+                    <button type="button" className="button alert-done" onClick={() => dismiss(a)} title="Sacarla de la lista">
+                      ✓ Listo
+                    </button>
                   </div>
                 )}
               </div>

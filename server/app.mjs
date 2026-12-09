@@ -50,7 +50,7 @@ import {
   verifySyncKey,
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
-import { getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
+import { dismissAlert, getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
 async function auditQuietly(reason) {
@@ -428,6 +428,22 @@ app.post("/api/admin/alerts/run", requireAdminAuth, async (_req, res) => {
   } catch (err) {
     console.error("[api/admin/alerts/run]", err);
     sendApiError(res, err, "db_error", "No se pudo revisar.");
+  }
+});
+
+// Botón "Listo" de una alerta: la saca de la lista aunque el problema siga
+app.post("/api/admin/alerts/dismiss", requireAdminAuth, async (req, res) => {
+  try {
+    if (!req.body?.id) {
+      res.status(400).json({ error: { code: "invalid_input", message: "Falta la alerta." } });
+      return;
+    }
+    await dismissAlert(req.body.id);
+    const [alerts, sync] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null)]);
+    res.json({ alerts, sync });
+  } catch (err) {
+    console.error("[api/admin/alerts/dismiss]", err);
+    sendApiError(res, err, "db_error", "No se pudo quitar la alerta.");
   }
 });
 
