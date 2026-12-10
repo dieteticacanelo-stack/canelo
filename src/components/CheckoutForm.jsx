@@ -79,9 +79,14 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], re
 
   const shippingCost = quote?.ok ? quote.cost : 0;
   // Descuento por medio de pago (promos del sistema del local, ej. 5% en efectivo o transferencia)
-  const promo = data.payment ? promoParaMedio(promos, data.payment) : null;
+  const promo = data.payment ? promoParaMedio(promos, data.payment, subtotal) : null;
   const paymentDiscount = descuentoPromo(subtotal, promo);
-  const bestPromo = promos.reduce((b, p) => (!b || p.pct > b.pct ? p : b), null);
+  const reachable = promos.filter((p) => (p.minMonto || 0) <= subtotal);
+  const bestPromo = reachable.reduce((b, p) => (!b || p.pct > b.pct ? p : b), null);
+  // promo que todavía no alcanza por monto: la de menor mínimo
+  const nextPromo = promos
+    .filter((p) => (p.minMonto || 0) > subtotal && (!bestPromo || p.pct > bestPromo.pct))
+    .reduce((b, p) => (!b || p.minMonto < b.minMonto ? p : b), null);
   // Recargo por medio de pago (ej. crédito +10%): se suma después del descuento, sin contar el envío
   const recargoPct = data.payment ? recargos[data.payment] ?? 0 : 0;
   const paymentSurcharge = recargoMonto(subtotal - paymentDiscount, recargoPct);
@@ -204,9 +209,16 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], re
             {data.method === "delivery" && !quote?.ok ? " (sin el envío)" : ""}.
           </p>
         )}
+        {nextPromo && (
+          <p className="checkout-promo-hint next">
+            💡 Te faltan <strong>{formatPrice(nextPromo.minMonto - subtotal)}</strong> para tener{" "}
+            <strong>{nextPromo.pct}% de descuento</strong> pagando con <strong>{mediosTexto(nextPromo.medios)}</strong> (en compras desde{" "}
+            {formatPrice(nextPromo.minMonto)}).
+          </p>
+        )}
         <div className="checkout-pay-options">
           {MEDIOS_PAGO.map((m) => {
-            const p = promoParaMedio(promos, m.id);
+            const p = promoParaMedio(promos, m.id, subtotal);
             return (
               <label key={m.id} className={`checkout-pay-option ${data.payment === m.id ? "selected" : ""}`}>
                 <input type="radio" name="payment" checked={data.payment === m.id} onChange={() => { set({ payment: m.id }); setErrors((e) => ({ ...e, payment: undefined })); }} />

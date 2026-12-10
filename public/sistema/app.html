@@ -1753,7 +1753,9 @@
           <label><input type="checkbox" class="promo-med" value="debito"> 💳 Débito</label>
           <label><input type="checkbox" class="promo-med" value="credito"> 💳 Crédito</label>
         </div></div>
+        <label>Superando $ (opcional)<input type="text" id="promoMin" inputmode="decimal" placeholder="sin mínimo" style="width:110px;"></label>
         <button class="btn-add" id="promoAgregarBtn" type="button">+ Agregar promo</button>
+        <button class="btn-ghost" id="promoCancelarBtn" type="button" style="display:none;">Cancelar</button>
       </div>
     </details>
     <details class="promos-panel" id="ofertasPanel">
@@ -3237,6 +3239,7 @@ function actualizarResumenVenta(){
   reglasRecalcular();
   const pend = pendientesDe(ventasHoy, slotActivo);
   subtotalVentaActual = pend.reduce((s, v) => s + ingresoTrasProducto(v), 0);
+  try{ aplicarPromoAuto(); }catch(e){}
   actualizarTotalVenta();
   const tg = ventasHoy.reduce((s, v) => s + gananciaNeta(v), 0);
   const ti = ventasHoy.reduce((s, v) => s + ingresoNeto(v), 0);
@@ -3365,11 +3368,23 @@ function promoMediosTxt(pr){
   return 'pagando con ' + ms.map(m => m === 'qr' ? 'QR' : medioNombre(m).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' o $1');
 }
 function promoAplicaAViejo(pr, medio){ return pr.aplica === 'ambos' || (pr.aplica === 'efectivo' && medio === 'efectivo') || (pr.aplica === 'posnet' && ['debito','credito','posnet'].indexOf(medio) >= 0) || (pr.aplica === 'digital' && (medio === 'transferencia' || medio === 'qr')); }
-function promoParaMedio(medio){
+// Monto minimo de la promo (0 = sin minimo). Se compara con el subtotal de la venta (antes del descuento).
+function promoMin(pr){ const n = parsePrice(pr && pr.minMonto); return (isNaN(n) || n <= 0) ? 0 : n; }
+function subtotalVentaEnCurso(){
+  try{ return pendientesDe(ventasDelDia(fechaSeleccionada), slotActivo).reduce((s, v) => s + ingresoTrasProducto(v), 0); }catch(e){ return 0; }
+}
+function promoParaMedio(medio, subtotal){
   const hoy = todayISO();
+  const sub = subtotal === undefined ? subtotalVentaEnCurso() : subtotal;
   let mejor = null;
-  promos.forEach(pr => { if (promoVigente(pr, hoy) && promoAplicaA(pr, medio) && (!mejor || pr.pct > mejor.pct)) mejor = pr; });
+  promos.forEach(pr => { if (promoVigente(pr, hoy) && promoAplicaA(pr, medio) && sub >= promoMin(pr) && (!mejor || pr.pct > mejor.pct)) mejor = pr; });
   return mejor;
+}
+// La promo vigente de ese medio que todavia no se alcanza por monto (para avisar cuanto falta)
+function promoQueFalta(medio, subtotal){
+  const hoy = todayISO(); let cand = null;
+  promos.forEach(pr => { if (promoVigente(pr, hoy) && promoAplicaA(pr, medio) && subtotal < promoMin(pr) && (!cand || promoMin(pr) < promoMin(cand))) cand = pr; });
+  return cand;
 }
 function fechaCorta(iso){ const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : iso; }
 function aplicaTxt(a){ return a === 'efectivo' ? 'pagando en efectivo' : (a === 'posnet' ? 'pagando con tarjeta' : (a === 'digital' ? 'pagando por transferencia o QR' : 'con cualquier medio de pago')); }
@@ -3391,7 +3406,12 @@ function aplicarPromoAuto(){
   }
   const nota = document.getElementById('promoNota');
   const act = e.auto ? promos.find(x => x.id === e.auto) : null;
-  if (nota) nota.textContent = act ? '🎉 ' + act.nombre + ': ' + formatEsAR(act.pct) + '% aplicado (' + promoMediosTxt(act) + ')' : '';
+  let txtNota = act ? '🎉 ' + act.nombre + ': ' + formatEsAR(act.pct) + '% aplicado (' + promoMediosTxt(act) + ')' : '';
+  if (!act){
+    const sub = subtotalVentaEnCurso(), falta = sub > 0 ? promoQueFalta(e.medio, sub) : null;
+    if (falta) txtNota = '💡 Faltan ' + fmt(promoMin(falta) - sub) + ' para el ' + formatEsAR(falta.pct) + '% de ' + falta.nombre + ' (' + promoMediosTxt(falta) + ', superando ' + fmt(promoMin(falta)) + ')';
+  }
+  if (nota) nota.textContent = txtNota;
   document.querySelectorAll('.medio-btn').forEach(b => b.classList.toggle('active', b.dataset.m === e.medio));
 }
 function renderPromos(){
@@ -3416,14 +3436,40 @@ function renderPromos(){
   promos.forEach(pr => {
     const row = document.createElement('div'); row.className = 'promo-row';
     const est = promoVigente(pr, hoy) ? ['on', 'VIGENTE'] : (pr.desde > hoy ? ['prox', 'PRÓXIMA'] : ['off', 'VENCIDA']);
-    row.innerHTML = '<b>' + escHtml(pr.nombre) + '</b> <span>' + escHtml(formatEsAR(pr.pct)) + '% · ' + escHtml(promoMediosTxt(pr)) + ' · ' + escHtml(fechaCorta(pr.desde)) + ' al ' + escHtml(fechaCorta(pr.hasta)) + '</span> <span class="pr-estado ' + est[0] + '">' + est[1] + '</span>';
-    const del = document.createElement('button'); del.className = 'btn-ghost'; del.textContent = '✕ Borrar'; del.style.marginLeft = 'auto';
+    row.innerHTML = '<b>' + escHtml(pr.nombre) + '</b> <span>' + escHtml(formatEsAR(pr.pct)) + '% · ' + escHtml(promoMediosTxt(pr)) + (promoMin(pr) ? ' · superando ' + escHtml(fmt(promoMin(pr))) : '') + ' · ' + escHtml(fechaCorta(pr.desde)) + ' al ' + escHtml(fechaCorta(pr.hasta)) + '</span> <span class="pr-estado ' + est[0] + '">' + est[1] + '</span>';
+    if (promoEditandoId === pr.id) row.style.background = '#FFF6E5';
+    const ed = document.createElement('button'); ed.className = 'btn-ghost'; ed.textContent = '✎ Editar'; ed.style.marginLeft = 'auto';
+    ed.addEventListener('click', () => promoEditar(pr));
+    row.appendChild(ed);
+    const del = document.createElement('button'); del.className = 'btn-ghost'; del.textContent = '✕ Borrar';
     del.addEventListener('click', () => {
       if (!confirm('¿Borrar la promo "' + pr.nombre + '"?')) return;
-      promos = promos.filter(x => x.id !== pr.id); scheduleSave(); renderVentas();
+      promos = promos.filter(x => x.id !== pr.id); if (promoEditandoId === pr.id) promoLimpiarForm(); scheduleSave(); renderVentas();
     });
     row.appendChild(del); cont.appendChild(row);
   });
+}
+let promoEditandoId = '';
+function promoLimpiarForm(){
+  promoEditandoId = '';
+  ['promoNombre','promoPct','promoDesde','promoHasta','promoMin'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.querySelectorAll('.promo-med').forEach(c => { c.checked = c.value === 'efectivo'; });
+  document.getElementById('promoAgregarBtn').textContent = '+ Agregar promo';
+  document.getElementById('promoCancelarBtn').style.display = 'none';
+}
+function promoEditar(pr){
+  promoEditandoId = pr.id;
+  document.getElementById('promoNombre').value = pr.nombre || '';
+  document.getElementById('promoPct').value = pr.pct === undefined ? '' : String(pr.pct);
+  document.getElementById('promoDesde').value = pr.desde || '';
+  document.getElementById('promoHasta').value = pr.hasta || '';
+  document.getElementById('promoMin').value = pr.minMonto || '';
+  const ms = promoMedios(pr);
+  document.querySelectorAll('.promo-med').forEach(c => { c.checked = !ms.length || ms.indexOf(c.value) >= 0; });
+  document.getElementById('promoAgregarBtn').textContent = '✔ Guardar cambios';
+  document.getElementById('promoCancelarBtn').style.display = '';
+  renderPromos();
+  document.getElementById('promoNombre').focus();
 }
 function agregarPromo(){
   const nombre = document.getElementById('promoNombre').value.trim();
@@ -3437,9 +3483,13 @@ function agregarPromo(){
   if (hasta < desde){ alert('La fecha "hasta" no puede ser anterior a "desde".'); return; }
   const clave = medios.slice().sort().join(',');
   const aplicaViejo = !medios.length ? 'ambos' : ({ 'efectivo': 'efectivo', 'credito,debito': 'posnet', 'qr,transferencia': 'digital' })[clave] || 'medios';   // para versiones viejas del sistema
-  promos.push({ id: uid(), nombre: nombre, pct: pct, desde: desde, hasta: hasta, medios: medios, aplica: aplicaViejo });
-  document.querySelectorAll('.promo-med').forEach(c => { c.checked = c.value === 'efectivo'; });
-  ['promoNombre','promoPct','promoDesde','promoHasta'].forEach(id => document.getElementById(id).value = '');
+  const minTxt = document.getElementById('promoMin').value.trim(), minN = parsePrice(minTxt);
+  if (minTxt && (isNaN(minN) || minN < 0)){ alert('El monto mínimo tiene que ser un número (o dejalo vacío).'); return; }
+  const datos = { nombre: nombre, pct: pct, desde: desde, hasta: hasta, medios: medios, aplica: aplicaViejo, minMonto: minTxt && minN > 0 ? minTxt : '' };
+  const ex = promoEditandoId ? promos.find(x => x.id === promoEditandoId) : null;
+  snapshot();
+  if (ex) Object.assign(ex, datos); else promos.push(Object.assign({ id: uid() }, datos));
+  promoLimpiarForm();
   scheduleSave(); renderVentas();
 }
 
@@ -7323,6 +7373,7 @@ document.getElementById('restaQuitarBtn').addEventListener('click', () => {
   actualizarTotalVenta(); renderTicketsInfoPendiente();
 });
 document.getElementById('promoAgregarBtn').addEventListener('click', agregarPromo);
+document.getElementById('promoCancelarBtn').addEventListener('click', () => { promoLimpiarForm(); renderPromos(); });
 const REC_IDS = { recDebito:'debito', recCredito:'credito', recTransferencia:'transferencia', recQr:'qr' };
 Object.keys(REC_IDS).forEach(id => document.getElementById(id).addEventListener('input', e => {
   recargos[REC_IDS[id]] = e.target.value; scheduleSave(); actualizarTotalVenta(); renderTicketsInfoPendiente();
@@ -11072,7 +11123,7 @@ function webSyncPayload(){
 function webSyncPromos(){
   try{
     return (Array.isArray(promos) ? promos : []).map(pr => ({ id: String(pr.id || ''), nombre: pr.nombre || '', pct: pr.pct, desde: pr.desde || '', hasta: pr.hasta || '',
-      medios: typeof promoMedios === 'function' ? promoMedios(pr) : (Array.isArray(pr.medios) ? pr.medios : []), aplica: pr.aplica || '' }));
+      medios: typeof promoMedios === 'function' ? promoMedios(pr) : (Array.isArray(pr.medios) ? pr.medios : []), aplica: pr.aplica || '', minMonto: pr.minMonto || '' }));
   }catch(e){ return []; }
 }
 function webSyncRecargos(){

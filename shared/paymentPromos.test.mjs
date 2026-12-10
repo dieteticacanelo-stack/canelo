@@ -27,3 +27,10 @@ test("recargos por medio de pago", () => {
   assert.deepEqual(sanitizeRecargos({ debito: "5", credito: "10", transferencia: "", qr: "0" }), { debito: 5, credito: 10 });
   assert.equal(recargoMonto(10000, 10), 1000);
 });
+
+test("monto mínimo de la promo", () => {
+  const v = vigentes([{ id: "m", nombre: "Min", pct: 5, desde: "2026-12-01", hasta: "2026-12-31", medios: ["efectivo"], minMonto: "40.000" }], new Date("2026-12-10T15:00:00Z"));
+  assert.equal(v[0].minMonto, 40000);
+  assert.equal(promoParaMedio(v, "efectivo", 39999), null);
+  assert.equal(promoParaMedio(v, "efectivo", 40000).pct, 5);
+});

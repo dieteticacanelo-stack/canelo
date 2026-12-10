@@ -10,6 +10,13 @@ export const MEDIOS_PAGO = [
 ];
 const IDS = MEDIOS_PAGO.map((m) => m.id);
 const LEGACY = { efectivo: ["efectivo"], posnet: ["debito", "credito"], digital: ["transferencia", "qr"], ambos: [] };
+// "$40.000" / "40000" / "40.000,50" → 40000
+function parseMonto(v) {
+  const t = String(v ?? "").replace(/[^\d,.-]/g, "");
+  if (!t) return 0;
+  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : /\.\d{3}(\.|$)/.test(t) ? t.replace(/\./g, "") : t);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
 const isDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 export function sanitizePaymentPromos(raw) {
@@ -24,6 +31,7 @@ export function sanitizePaymentPromos(raw) {
         desde: isDate(p?.desde) ? p.desde : "",
         hasta: isDate(p?.hasta) ? p.hasta : "",
         medios: [...new Set(medios.map(String))].filter((m) => IDS.includes(m)),
+        minMonto: parseMonto(p?.minMonto),
       };
     })
     .filter((p) => p.pct > 0 && p.pct <= 100 && p.desde && p.hasta && p.desde <= p.hasta)
@@ -41,10 +49,11 @@ export function vigentes(promos, now = new Date()) {
 }
 
 // La mejor promo para un medio de pago (la de mayor %), o null
-export function promoParaMedio(promos, medio) {
+export function promoParaMedio(promos, medio, subtotal = Infinity) {
   let best = null;
   for (const p of promos ?? []) {
     if (p.medios.length && !p.medios.includes(medio)) continue;
+    if ((p.minMonto || 0) > subtotal) continue;
     if (!best || p.pct > best.pct) best = p;
   }
   return best;

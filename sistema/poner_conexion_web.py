@@ -71,7 +71,7 @@ function webSyncPayload(){
 function webSyncPromos(){
   try{
     return (Array.isArray(promos) ? promos : []).map(pr => ({ id: String(pr.id || ''), nombre: pr.nombre || '', pct: pr.pct, desde: pr.desde || '', hasta: pr.hasta || '',
-      medios: typeof promoMedios === 'function' ? promoMedios(pr) : (Array.isArray(pr.medios) ? pr.medios : []), aplica: pr.aplica || '' }));
+      medios: typeof promoMedios === 'function' ? promoMedios(pr) : (Array.isArray(pr.medios) ? pr.medios : []), aplica: pr.aplica || '', minMonto: pr.minMonto || '' }));
   }catch(e){ return []; }
 }
 function webSyncRecargos(){
