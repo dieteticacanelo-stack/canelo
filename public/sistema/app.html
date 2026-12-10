@@ -11412,6 +11412,29 @@ try{
   };
 }catch(e){ console.warn('[nube] qz', e); }
 
+// Botón para descargar el certificado de Canelo e instalarlo en QZ Tray (una vez por PC)
+(function(){
+  const prueba = document.getElementById('qzPruebaBtn');
+  if (!prueba || document.getElementById('qzCertBtn')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'btn-ghost'; btn.id = 'qzCertBtn';
+  btn.textContent = '⬇ Certificado para QZ Tray';
+  btn.title = 'Se instala una vez en QZ Tray (Advanced → Site Manager → +) para poder marcar Remember + Allow';
+  btn.addEventListener('click', async () => {
+    try{
+      const r = await fetch('/api/pos/qz-cert', { headers: { 'Authorization': 'Bearer ' + nubeToken() }, cache: 'no-store' });
+      if (!r.ok) throw new Error('Error ' + r.status);
+      const blob = new Blob([await r.text()], { type: 'application/x-x509-ca-cert' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'canelo-ticketera.crt';
+      document.body.appendChild(a); a.click(); a.remove();
+      const m = document.getElementById('qzMsg');
+      if (m) m.textContent = 'Descargado "canelo-ticketera.crt". En QZ Tray: Advanced → Site Manager → + → elegí ese archivo, aceptá y reiniciá QZ Tray.';
+    }catch(err){ alert('No se pudo descargar: ' + (err && err.message ? err.message : err)); }
+  });
+  prueba.insertAdjacentElement('afterend', btn);
+})();
+
 (function(){
   const b = document.getElementById('nubeBadge');
   if (b) b.addEventListener('click', nubeMenu);
