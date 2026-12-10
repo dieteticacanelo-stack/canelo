@@ -2875,16 +2875,16 @@ html {
   --pie-verde: #0c5921;
   --pie-verde-osc: #0a4a1c;
   --pie-naranja: #ffa628;
-  margin-top: 2.5rem;
-  margin-bottom: 4.5rem;
-  border-radius: 0.8rem;
+  /* ocupa todo el ancho de la pantalla, aunque la página esté centrada */
+  width: 100vw;
+  margin: 2.5rem calc(50% - 50vw) 0;
   overflow: hidden;
   background: #eaf3ec;
   color: #123d1d;
   font-size: 0.9rem;
 }
 .site-footer-band { height: 7px; background: linear-gradient(90deg, var(--pie-verde) 0 70%, var(--pie-naranja) 70% 100%); }
-.site-footer-main { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 2rem; padding: 2.4rem 2.2rem 2rem; }
+.site-footer-main { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 2rem; max-width: 1240px; margin: 0 auto; padding: 2.4rem 2.2rem 2rem; }
 .site-footer-brand img { display: block; width: 190px; height: auto; }
 .site-footer-brand p { margin: 0.9rem 0 0; max-width: 17rem; line-height: 1.5; }
 .site-footer-social { display: flex; gap: 0.6rem; margin-top: 1rem; }
@@ -2898,7 +2898,7 @@ html {
 .site-footer-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.9rem; }
 .site-footer-chips span { background: #ffffff; border: 1px solid #c3dcc9; border-radius: 8px; padding: 0.3rem 0.6rem; font-size: 0.8rem; font-weight: 700; }
 .site-footer-bottom { background: var(--pie-verde); color: #ffffff; }
-.site-footer-bottom-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1rem 2.2rem; }
+.site-footer-bottom-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; max-width: 1240px; margin: 0 auto; padding: 1rem 2.2rem 1.2rem; }
 .site-footer-legal { margin: 0; font-size: 0.8rem; opacity: 0.95; line-height: 1.5; }
 .site-footer-legal a { color: inherit; text-decoration: underline; }
 .site-footer-bottom-actions { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
@@ -2911,3 +2911,34 @@ html {
   .site-footer-brand, .site-footer-main > .site-footer-col:last-child { grid-column: 1 / -1; }
   .site-footer-bottom-inner { flex-direction: column; align-items: flex-start; padding: 1rem 1.2rem; }
 }
+
+/* Botón flotante de WhatsApp (arriba del carrito) */
+.whatsapp-float {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + 64px);
+  z-index: 19;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 52px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  background: #25d366;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+  box-shadow: 0 0 0 3px #ffffff, 0 12px 28px rgba(10, 40, 20, 0.3);
+}
+.whatsapp-float svg { width: 28px; height: 28px; flex: none; }
+.whatsapp-float:hover { background: #1ebe5b; }
+@media (max-width: 640px) {
+  .whatsapp-float { right: 0.85rem; bottom: calc(0.85rem + 62px); width: 52px; padding: 0; justify-content: center; }
+  .whatsapp-float-label { display: none; }
+}
+.app-container:has(> main > .site-footer) { padding-bottom: 0; }
+@media (max-width: 760px) {
+  .site-footer-bottom-inner { padding-bottom: 8.5rem; }
+}
+@media (min-width: 761px) { .site-footer-bottom-inner { padding-right: 13rem; } }

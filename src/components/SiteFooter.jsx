@@ -5,8 +5,6 @@ import {
 } from "../config/siteFooter";
 import { buildWhatsAppLink } from "../utils/whatsapp";
 
-const WHATSAPP_PHONE =
-  import.meta.env.VITE_WHATSAPP_PHONE?.replace(/\D/g, "") || "5491122334455";
 
 const DEFENSA_CONSUMIDOR_URL = "https://www.argentina.gob.ar/iniciar-un-reclamo-ante-defensa-de-las-y-los-consumidores";
 
@@ -27,11 +25,12 @@ export default function SiteFooter({
   pages = {}, // páginas cargadas en Gestión → Menú y páginas
   categories = [],
   whatsappInquiryMessage = siteFooterWhatsappInquiryMessage,
-  whatsappPhone = WHATSAPP_PHONE,
+  whatsappPhone = "",
   showAdminLink = false,
   onAdminAccessClick,
 }) {
   const whatsappHref =
+    whatsappPhone &&
     whatsappInquiryMessage &&
     buildWhatsAppLink({ phoneNumber: whatsappPhone, message: whatsappInquiryMessage, client: "desktop" });
   const infoLinks = INFO_PAGES.filter(([slug]) => pages?.[slug]);

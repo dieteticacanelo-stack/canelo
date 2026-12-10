@@ -5,6 +5,8 @@ import AdminPanel from "./components/AdminPanel";
 import { getPromoStateForProduct } from "./components/AdminPromoTools";
 import ProductCard from "./components/ProductCard";
 import HolidayBanner from "./components/HolidayBanner";
+import WhatsAppFloat from "./components/WhatsAppFloat";
+import { storePhone } from "./utils/storePhone";
 import HolidayEditor from "./components/HolidayEditor";
 import GranolaLineCard from "./components/GranolaLineCard";
 import FlavorLineCard from "./components/FlavorLineCard";
@@ -246,6 +248,7 @@ export default function App() {
   const [announcements, setAnnouncements] = useState([]);
   const [site, setSite] = useState(() => sanitizeSite(DEFAULT_SITE));
   const giftTags = useMemo(() => giftTagsById(site), [site]);
+  const whatsappPhone = useMemo(() => storePhone(site), [site]);
   const route = useHashRoute();
   // Catálogo que ve el cliente: aplica stock / NP / ofertas del sistema del local.
   const catalogProducts = useMemo(() => applySyncState(products, syncLinks), [products, syncLinks]);
@@ -1789,7 +1792,7 @@ export default function App() {
       )}
 
       <main>
-        {activeView === "catalogo" && route.kind === "arrepentimiento" && <ArrepentimientoPage />}
+        {activeView === "catalogo" && route.kind === "arrepentimiento" && <ArrepentimientoPage whatsappPhone={whatsappPhone} />}
         {activeView === "catalogo" && route.kind === "page" && (
           <ContentPage page={site.pages[route.slug]} />
         )}
@@ -1923,6 +1926,7 @@ export default function App() {
         </div>
 
             <SiteFooter
+              whatsappPhone={whatsappPhone}
               seller={site.legal}
               pages={site.pages}
               categories={allCategories}
@@ -2125,7 +2129,10 @@ export default function App() {
         )}
       </button>
 
+      {activeView === "catalogo" && !isCartOpen && <WhatsAppFloat phone={whatsappPhone} />}
+
       <CartDrawer
+        whatsappPhone={whatsappPhone}
         isOpen={isCartOpen}
         onClose={() => setCartOpen(false)}
         items={items}

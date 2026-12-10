@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { buildWhatsAppLink } from "../utils/whatsapp";
 
-const WHATSAPP_PHONE = import.meta.env.VITE_WHATSAPP_PHONE?.replace(/\D/g, "") || "";
 
 // Botón de arrepentimiento (Ley 24.240 art. 34 y Disposición 954/2025):
 // sin registrarse, con constancia (código) al instante.
-export default function ArrepentimientoPage() {
+export default function ArrepentimientoPage({ whatsappPhone = "" }) {
   const [form, setForm] = useState({ nombre: "", contacto: "", pedido: "", fechaCompra: "", detalle: "", empresa: "" });
   const [enviando, setEnviando] = useState(false);
   const [codigo, setCodigo] = useState("");
@@ -33,9 +32,9 @@ export default function ArrepentimientoPage() {
   };
 
   if (codigo) {
-    const wa = WHATSAPP_PHONE
+    const wa = whatsappPhone
       ? buildWhatsAppLink({
-          phoneNumber: WHATSAPP_PHONE,
+          phoneNumber: whatsappPhone,
           message: `Hola, usé el botón de arrepentimiento. Mi código es ${codigo}.`,
           client: "desktop",
         })

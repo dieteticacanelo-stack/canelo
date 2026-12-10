@@ -3,6 +3,7 @@ import CollapsibleSection from "./CollapsibleSection";
 import ContentPage from "./ContentPage";
 import { saveSiteRequest } from "../api/adminCatalog";
 import { MENU_TYPES, sanitizeSite, slugify } from "../utils/siteContent";
+import { normalizeArPhone } from "../utils/storePhone";
 
 const FIXED_TYPES = new Set(["home", "shop", "offers"]);
 
@@ -242,6 +243,32 @@ export default function SiteContentEditor({ site, onSaved }) {
             );
           })}
         </ul>
+
+        <fieldset className="site-editor-legal">
+          <legend>WhatsApp de la tienda (adonde llegan los pedidos)</legend>
+          <label className="site-editor-field">
+            <span>Número con característica, sin 0 ni 15</span>
+            <input
+              type="tel"
+              value={draft.legal?.whatsapp ?? ""}
+              placeholder="Ej: 3547 123456"
+              onChange={(e) => setDraft((d) => ({ ...d, legal: { ...(d.legal ?? {}), whatsapp: e.target.value } }))}
+            />
+          </label>
+          {(() => {
+            const phone = normalizeArPhone(draft.legal?.whatsapp);
+            if (!draft.legal?.whatsapp) return <small>Si lo dejás vacío se usa el número cargado en Vercel.</small>;
+            if (!phone) return <small className="admin-error">Ese número no parece completo: tiene que tener 10 números (característica + número).</small>;
+            return (
+              <small>
+                ✔ Los pedidos van a llegar a +{phone}.{" "}
+                <a href={`https://wa.me/${phone}?text=${encodeURIComponent("Prueba desde la web de Canelo")}`} target="_blank" rel="noopener noreferrer">
+                  Probar el link
+                </a>
+              </small>
+            );
+          })()}
+        </fieldset>
 
         <fieldset className="site-editor-legal">
           <legend>Datos del vendedor (pie de la página, obligatorio para vender online)</legend>

@@ -8,10 +8,9 @@ import CheckoutForm from "./CheckoutForm";
 import { fetchCheckoutConfig, startMercadoPagoCheckout } from "../api/checkout";
 import { DEFAULT_SHIPPING, sanitizeShipping } from "../../shared/shipping.mjs";
 
-const WHATSAPP_PHONE =
-  import.meta.env.VITE_WHATSAPP_PHONE?.replace(/\D/g, "") || "5491122334455";
 
 export default function CartDrawer({
+  whatsappPhone = "",
   isOpen,
   onClose,
   items,
@@ -52,7 +51,7 @@ export default function CartDrawer({
     }
 
     const message = buildWhatsAppMessage({ customer, items, totals });
-    openWhatsAppLink({ phoneNumber: WHATSAPP_PHONE, message });
+    openWhatsAppLink({ phoneNumber: whatsappPhone, message });
     void createOrder({
       customerName: customer.name,
       customerPhone: customer.phone,

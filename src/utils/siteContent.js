@@ -18,6 +18,7 @@ export const DEFAULT_LEGAL = {
   domicilio: "España 353, Alta Gracia, Córdoba",
   dataFiscalUrl: "",
   dataFiscalImg: "",
+  whatsapp: "",
 };
 
 // Banner de fiestas (se edita en Gestión → Menú y páginas → Decoración de fiestas)
@@ -150,6 +151,7 @@ export function sanitizeSite(raw) {
     domicilio: str(rawLegal.domicilio, 200).trim(),
     dataFiscalUrl: url(rawLegal.dataFiscalUrl),
     dataFiscalImg: url(rawLegal.dataFiscalImg),
+    whatsapp: str(rawLegal.whatsapp, 30).replace(/[^\d+ ()-]/g, "").trim(),
   };
   const rawDecor = base.decor && typeof base.decor === "object" ? base.decor : {};
   const seen = new Set();
