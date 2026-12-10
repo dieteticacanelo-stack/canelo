@@ -33,7 +33,6 @@ export function validateCheckout(data, { needsEmail }) {
   if (data.phone.replace(/\D/g, "").length < 8) errors.phone = "Poné un teléfono con código de área.";
   if (needsEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) errors.email = "Poné un email válido.";
   if (data.method === "delivery") {
-    if (data.dni.replace(/\D/g, "").length < 7) errors.dni = "El DNI lo pide el correo.";
     if (!data.province) errors.province = "Elegí la provincia.";
     if (data.city.trim().length < 2) errors.city = "Poné la localidad.";
     if (data.postalCode.replace(/\D/g, "").length < 4) errors.postalCode = "Poné el código postal.";
@@ -85,14 +84,22 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
 
   const submit = (kind) => {
     const errs = validateCheckout(data, { needsEmail: kind === "mp" });
-    if (data.method === "delivery" && quote && !quote.ok) errs.postalCode = "No hacemos envíos a esa zona.";
+    if (kind === "mp" && data.method === "delivery" && quote && !quote.ok) errs.postalCode = "El envío a esta dirección se coordina por WhatsApp: usá el botón de WhatsApp.";
     setErrors(errs);
     if (Object.keys(errs).length) {
       const first = document.querySelector(`#checkout-${Object.keys(errs)[0]}`);
       first?.focus();
       return;
     }
-    const payload = { ...data, shippingCost, total, shippingLabel: quote?.label ?? "", shippingDays: quote?.days ?? "" };
+    const shippingCoordinate = data.method === "delivery" && !quote?.ok;
+    const payload = {
+      ...data,
+      shippingCost,
+      total,
+      shippingCoordinate,
+      shippingLabel: shippingCoordinate ? "a coordinar por WhatsApp" : quote?.label ?? "",
+      shippingDays: quote?.days ?? "",
+    };
     if (kind === "mp") onPayMercadoPago(payload);
     else onWhatsApp(payload);
   };
@@ -129,7 +136,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
           <input type="radio" name="method" checked={data.method === "delivery"} onChange={() => set({ method: "delivery" })} />
           <div>
             <strong>Envío a domicilio</strong>
-            <small>Por Andreani. Calculá el costo con tu código postal.</small>
+            <small>Poné tu código postal para ver el costo. Si no está en nuestra zona, lo coordinamos por WhatsApp.</small>
           </div>
         </label>
       </fieldset>
@@ -153,7 +160,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
           {field("apartment", "Piso / depto (opcional)", { autoComplete: "address-line2" })}
 
           {data.postalCode.replace(/\D/g, "").length >= 4 && quote && (
-            <div className={`checkout-quote ${quote.ok ? "" : "error"}`}>
+            <div className={`checkout-quote ${quote.ok ? "" : "coordinate"}`}>
               {quote.ok ? (
                 <>
                   <span>
@@ -163,7 +170,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
                   <strong>{quote.free ? "¡Gratis!" : formatPrice(quote.cost)}</strong>
                 </>
               ) : (
-                <span>No hacemos envíos a esa zona. Escribinos por WhatsApp.</span>
+                <span>El envío a esta dirección se coordina por WhatsApp.</span>
               )}
             </div>
           )}
@@ -178,7 +185,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
         {field("name", "Nombre y apellido", { autoComplete: "name" })}
         <div className="checkout-row">
           {field("phone", "Teléfono / WhatsApp", { inputMode: "tel", autoComplete: "tel", placeholder: "351 1234567" })}
-          {data.method === "delivery" && field("dni", "DNI", { inputMode: "numeric", maxLength: 10 })}
+          {data.method === "delivery" && field("dni", "DNI (opcional)", { inputMode: "numeric", maxLength: 10 })}
         </div>
         {field("email", "Email (para el comprobante)", { type: "email", inputMode: "email", autoComplete: "email" })}
         <label className="checkout-field" htmlFor="checkout-notes">
@@ -197,9 +204,11 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
           <strong>
             {data.method === "pickup" || quote?.free
               ? "Gratis"
-              : quote?.ok && data.postalCode.replace(/\D/g, "").length >= 4
-                ? formatPrice(shippingCost)
-                : "—"}
+              : data.postalCode.replace(/\D/g, "").length < 4
+                ? "—"
+                : quote?.ok
+                  ? formatPrice(shippingCost)
+                  : "A coordinar"}
           </strong>
         </div>
         <div className="summary-row total">

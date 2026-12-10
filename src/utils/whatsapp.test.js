@@ -114,3 +114,15 @@ describe("whatsapp utils", () => {
     );
   });
 });
+
+describe("envío a coordinar", () => {
+  it("avisa que el envío se coordina y que el total es sin envío", () => {
+    const msg = buildWhatsAppMessage({
+      customer: { method: "delivery", name: "Ana", phone: "3511234567", street: "San Martín 10", city: "Anisacate", postalCode: "5189", province: "Córdoba", shippingCoordinate: true, total: 5000 },
+      items: [{ name: "Maní", presentation: "500gr", quantity: 1, unitPrice: 5000 }],
+      totals: { total: 5000 },
+    });
+    expect(msg).toContain("Envío: a coordinar por WhatsApp");
+    expect(msg).toContain("Total (sin envío): $5.000");
+  });
+});

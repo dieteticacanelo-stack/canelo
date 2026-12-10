@@ -11,11 +11,12 @@ export const PROVINCIAS = [
 // ✏️ Precios de ejemplo: se cambian desde Gestión → Envíos.
 export const DEFAULT_SHIPPING = {
   freeShippingFrom: 70000,
+  mpOnline: false,
   pickup: { enabled: true, address: "España 353, Alta Gracia, Córdoba", note: "Te avisamos por WhatsApp cuando esté listo." },
   zones: [
-    { id: "alta-gracia", name: "Alta Gracia", postalCodes: "5186", provinces: [], price: 2500, days: "24 a 48 hs", freeEligible: true, enabled: true },
-    { id: "cordoba", name: "Provincia de Córdoba", postalCodes: "", provinces: ["Córdoba"], price: 6500, days: "2 a 4 días hábiles", freeEligible: true, enabled: true },
-    { id: "resto-pais", name: "Resto del país", postalCodes: "", provinces: ["*"], price: 9500, days: "3 a 7 días hábiles", freeEligible: false, enabled: true },
+    { id: "alta-gracia", name: "Alta Gracia", postalCodes: "5186", provinces: [], price: 3500, days: "24 a 48 hs", freeEligible: true, enabled: true },
+    { id: "cordoba", name: "Provincia de Córdoba", postalCodes: "", provinces: ["Córdoba"], price: 6500, days: "2 a 4 días hábiles", freeEligible: true, enabled: false },
+    { id: "resto-pais", name: "Resto del país", postalCodes: "", provinces: ["*"], price: 9500, days: "3 a 7 días hábiles", freeEligible: false, enabled: false },
   ],
 };
 
@@ -54,6 +55,8 @@ export function sanitizeShipping(raw) {
   const num = (v, d = 0) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : d);
   return {
     freeShippingFrom: num(base.freeShippingFrom, 0),
+    // Cobro online con Mercado Pago: apagado salvo que se prenda a mano en Gestión
+    mpOnline: base.mpOnline === true,
     pickup: {
       enabled: base.pickup?.enabled !== false,
       address: String(base.pickup?.address ?? "").slice(0, 200),
@@ -96,7 +99,8 @@ export function quoteShipping(config, { method, postalCode, province, subtotal }
     return config?.pickup?.enabled ? { ok: true, cost: 0, label: "Retiro en el local", zone: null, free: true } : { ok: false, reason: "pickup_disabled" };
   }
   const zone = findZone(config, { postalCode, province });
-  if (!zone) return { ok: false, reason: "no_zone" };
+  // Sin zona: el envío se arregla por WhatsApp (el pedido por WhatsApp igual se puede mandar)
+  if (!zone) return { ok: false, reason: "no_zone", coordinate: true };
   const free = zone.freeEligible && config.freeShippingFrom > 0 && subtotal >= config.freeShippingFrom;
   return { ok: true, cost: free ? 0 : zone.price, label: `Envío a domicilio · ${zone.name}`, zone, free, days: zone.days };
 }

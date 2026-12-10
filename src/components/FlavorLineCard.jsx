@@ -4,6 +4,7 @@ import ProductNutritionBadges from "./ProductNutritionBadges";
 import ProductPresentationPrice from "./ProductPresentationPrice";
 import ProductPromoBadge from "./ProductPromoBadge";
 import ProductNewBadge from "./ProductNewBadge";
+import GiftTag from "./GiftTag";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
 import { normalizeProductName } from "../utils/productName";
 import { getFirstAvailableVariant } from "../utils/flavorLineCart";
@@ -84,6 +85,7 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
         <img src={line.image} alt={displayName} className="product-image" loading="lazy" decoding="async" />
         <ProductPromoBadge promoLabel={presentationPricing?.promoLabel ?? currentPresentation?.extraBadge ?? null} />
         <ProductNewBadge isNew={line.isNew} />
+        <GiftTag text={line.giftTag} />
       </div>
       <div className="product-content">
         <h3>{displayName}</h3>

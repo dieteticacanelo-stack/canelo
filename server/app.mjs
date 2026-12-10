@@ -104,6 +104,7 @@ import {
   getShippingConfig,
   handleMercadoPagoNotification,
   isMercadoPagoEnabled,
+  isMercadoPagoOnline,
   saveNotifyConfig,
   saveShippingConfig,
 } from "./checkout.mjs";
@@ -300,7 +301,8 @@ function publicBaseUrl(req) {
 
 app.get("/api/checkout/config", async (_req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json({ shipping: await getShippingConfig(), mpEnabled: isMercadoPagoEnabled() });
+  const shipping = await getShippingConfig();
+  res.json({ shipping, mpEnabled: isMercadoPagoOnline(shipping) });
 });
 
 app.post("/api/checkout/mercadopago", async (req, res) => {

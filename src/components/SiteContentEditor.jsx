@@ -13,7 +13,9 @@ function uniqueSlug(base, pages) {
   return slug;
 }
 
-export default function SiteContentEditor({ site, onSaved }) {
+const TAG_SUGERENCIAS = ["Ideal para regalar", "Para la mesa navideña", "Regalo saludable", "Edición fiestas", "Sin TACC para las fiestas"];
+
+export default function SiteContentEditor({ site, onSaved, products = [] }) {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState(site);
   const [editingPage, setEditingPage] = useState(null);
@@ -25,6 +27,14 @@ export default function SiteContentEditor({ site, onSaved }) {
   useEffect(() => {
     if (isOpen) setDraft(site);
   }, [isOpen, site]);
+
+  const productOptions = useMemo(
+    () => [...products].sort((a, b) => a.name.localeCompare(b.name, "es")).map((p) => ({ id: p.id, name: p.name })),
+    [products]
+  );
+  const decor = draft.decor ?? { navidad: false, tags: [] };
+  const setDecor = (patch) => setDraft((d) => ({ ...d, decor: { ...(d.decor ?? { navidad: false, tags: [] }), ...patch } }));
+  const setTag = (i, patch) => setDecor({ tags: decor.tags.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(site), [draft, site]);
 
@@ -241,6 +251,43 @@ export default function SiteContentEditor({ site, onSaved }) {
             );
           })}
         </ul>
+
+        <fieldset className="site-editor-legal site-editor-decor">
+          <legend>Decoración de fiestas 🎄</legend>
+          <label className="stock-toggle">
+            <input type="checkbox" checked={decor.navidad} onChange={(e) => setDecor({ navidad: e.target.checked })} />
+            <span>Mostrar la decoración navideña (guirnalda de luces y etiquetas)</span>
+          </label>
+          <small>Los textos de la franja de arriba se cambian en “Anuncios”. Al apagar la decoración, las etiquetas se esconden pero quedan guardadas.</small>
+          <p className="field-label">Etiquetas en productos</p>
+          <datalist id="decor-tag-sugerencias">
+            {TAG_SUGERENCIAS.map((t) => <option key={t} value={t} />)}
+          </datalist>
+          {decor.tags.length === 0 && <small>Todavía no hay etiquetas. Agregá una y elegí el producto.</small>}
+          {decor.tags.map((tag, i) => (
+            <div key={i} className="site-editor-decor-row">
+              <select value={tag.productId} onChange={(e) => setTag(i, { productId: e.target.value })} aria-label="Producto">
+                <option value="">Elegí un producto…</option>
+                {productOptions.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+              <input
+                type="text"
+                list="decor-tag-sugerencias"
+                maxLength={40}
+                value={tag.text}
+                placeholder="Ideal para regalar"
+                onChange={(e) => setTag(i, { text: e.target.value })}
+                aria-label="Texto de la etiqueta"
+              />
+              <button type="button" className="button ghost" onClick={() => setDecor({ tags: decor.tags.filter((_, j) => j !== i) })} aria-label="Quitar etiqueta">✕</button>
+            </div>
+          ))}
+          <button type="button" className="button" onClick={() => setDecor({ tags: [...decor.tags, { productId: "", text: "Ideal para regalar" }] })}>
+            + Agregar etiqueta
+          </button>
+        </fieldset>
 
         <fieldset className="site-editor-legal">
           <legend>Datos del vendedor (pie de la página, obligatorio para vender online)</legend>

@@ -47,12 +47,14 @@ export function buildWhatsAppMessage({ customer = {}, customerName, customerPhon
     "",
     `Subtotal: ${formatPrice(totals.total)}`,
   ];
-  if (c.method === "delivery") {
+  if (c.method === "delivery" && c.shippingCoordinate) {
+    lines.push("Envío: a coordinar por WhatsApp");
+  } else if (c.method === "delivery") {
     lines.push(`Envío: ${shippingCost ? formatPrice(shippingCost) : "Gratis"}${c.shippingLabel ? ` (${c.shippingLabel.replace("Envío a domicilio · ", "")})` : ""}`);
   } else if (c.method === "pickup") {
     lines.push("Retiro en el local");
   }
-  lines.push(`Total: ${formatPrice(total)}`, "", "Pago: efectivo o transferencia", "", "Mis datos:");
+  lines.push(`${c.method === "delivery" && c.shippingCoordinate ? "Total (sin envío)" : "Total"}: ${formatPrice(total)}`, "", "Pago: efectivo o transferencia", "", "Mis datos:");
   lines.push(`Nombre: ${c.name || "Sin nombre"}`);
   if (c.phone || customerPhone) lines.push(`Teléfono: ${c.phone || customerPhone}`);
   if (c.method === "delivery") {

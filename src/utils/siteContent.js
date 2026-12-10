@@ -141,7 +141,24 @@ export function sanitizeSite(raw) {
     dataFiscalUrl: url(rawLegal.dataFiscalUrl),
     dataFiscalImg: url(rawLegal.dataFiscalImg),
   };
-  return { legal, menu, pages };
+  const rawDecor = base.decor && typeof base.decor === "object" ? base.decor : {};
+  const seen = new Set();
+  const decor = {
+    navidad: rawDecor.navidad === true,
+    tags: (Array.isArray(rawDecor.tags) ? rawDecor.tags : [])
+      .map((t) => ({ productId: str(t?.productId, 120).trim(), text: str(t?.text, 40).trim() }))
+      .filter((t) => t.productId && !seen.has(t.productId) && seen.add(t.productId))
+      .slice(0, 200),
+  };
+  return { legal, menu, pages, decor };
+}
+
+// Etiquetas de fiestas por producto (solo si la decoración está prendida)
+export function giftTagsById(site) {
+  const map = new Map();
+  if (!site?.decor?.navidad) return map;
+  for (const t of site.decor.tags ?? []) if (t.text) map.set(t.productId, t.text);
+  return map;
 }
 
 // Rutas: #/  #/ofertas  #/categoria/<nombre>  #/<pagina>

@@ -58,7 +58,12 @@ export async function saveSite(site) {
     err.status = 400;
     throw err;
   }
-  const json = JSON.stringify({ menu: site.menu, pages: site.pages, ...(site.legal && typeof site.legal === "object" ? { legal: site.legal } : {}) });
+  const json = JSON.stringify({
+    menu: site.menu,
+    pages: site.pages,
+    ...(site.legal && typeof site.legal === "object" ? { legal: site.legal } : {}),
+    ...(site.decor && typeof site.decor === "object" ? { decor: site.decor } : {}),
+  });
   if (json.length > MAX_SITE_BYTES) {
     const err = new Error("El contenido es demasiado largo.");
     err.status = 400;

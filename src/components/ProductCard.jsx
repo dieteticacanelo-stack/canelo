@@ -4,6 +4,7 @@ import ProductNutritionBadges from "./ProductNutritionBadges";
 import ProductPresentationPrice from "./ProductPresentationPrice";
 import ProductPromoBadge from "./ProductPromoBadge";
 import ProductNewBadge from "./ProductNewBadge";
+import GiftTag from "./GiftTag";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
 import ProductTitleBlock from "./ProductTitleBlock";
 import { normalizeProductName } from "../utils/productName";
@@ -53,6 +54,7 @@ export default function ProductCard({ product, onAddToCart, preview = false }) {
         />
         <ProductPromoBadge promoLabel={presentationPricing?.promoLabel ?? currentPresentation?.extraBadge ?? null} />
         <ProductNewBadge isNew={product.isNew} />
+        <GiftTag text={product.giftTag} />
       </div>
       <div className="product-content">
         <ProductTitleBlock

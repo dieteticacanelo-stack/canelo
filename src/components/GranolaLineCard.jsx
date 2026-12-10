@@ -3,6 +3,7 @@ import QuantitySelector from "./QuantitySelector";
 import ProductPresentationPrice from "./ProductPresentationPrice";
 import ProductPromoBadge from "./ProductPromoBadge";
 import ProductNewBadge from "./ProductNewBadge";
+import GiftTag from "./GiftTag";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
 import { normalizeProductName } from "../utils/productName";
 import { flavorLineShowsPresentationsOnCard } from "../utils/mixFrutosSecosShelf";
@@ -41,6 +42,7 @@ export default function GranolaLineCard({
         <img src={line.image} alt={displayName} className="product-image" loading="lazy" decoding="async" />
         <ProductPromoBadge promoLabel={presentationPricing?.promoLabel ?? currentPresentation?.extraBadge ?? null} />
         <ProductNewBadge isNew={line.isNew} />
+        <GiftTag text={line.giftTag} />
       </div>
       <div className="product-content">
         <h3>{displayName}</h3>

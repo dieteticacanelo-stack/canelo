@@ -18,7 +18,7 @@ import SiteContentEditor from "./components/SiteContentEditor";
 import ShippingEditor from "./components/ShippingEditor";
 import AlertsPanel from "./components/AlertsPanel";
 import { useHashRoute } from "./hooks/useHashRoute";
-import { DEFAULT_SITE, productHasOffer, sanitizeSite } from "./utils/siteContent";
+import { DEFAULT_SITE, giftTagsById, productHasOffer, sanitizeSite } from "./utils/siteContent";
 import CartAddToast from "./components/CartAddToast";
 import CartDrawer from "./components/CartDrawer";
 import ExitConfirmDialog from "./components/ExitConfirmDialog";
@@ -234,6 +234,7 @@ export default function App() {
   const [syncLinks, setSyncLinks] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [site, setSite] = useState(() => sanitizeSite(DEFAULT_SITE));
+  const giftTags = useMemo(() => giftTagsById(site), [site]);
   const route = useHashRoute();
   // Catálogo que ve el cliente: aplica stock / NP / ofertas del sistema del local.
   const catalogProducts = useMemo(() => applySyncState(products, syncLinks), [products, syncLinks]);
@@ -1729,7 +1730,7 @@ export default function App() {
     !hasCatalogSearchSuggestions;
 
   return (
-    <div className="app-container">
+    <div className={`app-container${site.decor?.navidad ? " decor-navidad" : ""}`}>
       <AnnouncementBar announcements={announcements} />
       <header className="site-header">
         <h1 className="site-brand">
@@ -1877,7 +1878,7 @@ export default function App() {
               <section key={category} className="category-section">
                 <h2>{category}</h2>
                 <div className="product-grid">
-                  {categoryProducts.map((product) =>
+                  {categoryProducts.map((rawProduct) => giftTags.has(rawProduct.id) ? { ...rawProduct, giftTag: giftTags.get(rawProduct.id) } : rawProduct).map((product) =>
                     product.productType === PRODUCT_TYPE_FLAVOR_LINE ? (
                       <GranolaLineCard
                         key={product.id}
@@ -1929,7 +1930,7 @@ export default function App() {
         {isAdmin && activeView === "gestion" && <ShippingEditor />}
 
         {isAdmin && activeView === "gestion" && (
-          <SiteContentEditor site={site} onSaved={setSite} />
+          <SiteContentEditor site={site} onSaved={setSite} products={products} />
         )}
 
         {isAdmin && activeView === "gestion" && (

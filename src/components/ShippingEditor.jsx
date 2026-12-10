@@ -67,10 +67,21 @@ export default function ShippingEditor() {
         <p className="field-label">{error || "Cargando…"}</p>
       ) : (
         <div className="shipping-editor">
-          <p className={`shipping-mp ${mpEnabled ? "on" : ""}`}>
-            {mpEnabled
-              ? "✔ Mercado Pago conectado: los clientes pueden pagar online."
-              : "Mercado Pago no está conectado: falta cargar MP_ACCESS_TOKEN en Vercel. Por ahora solo se puede pedir por WhatsApp."}
+          <label className="stock-toggle shipping-mp-toggle">
+            <input
+              type="checkbox"
+              checked={Boolean(config.mpOnline)}
+              disabled={!mpEnabled && !config.mpOnline}
+              onChange={(e) => setConfig({ ...config, mpOnline: e.target.checked })}
+            />
+            <span>Cobrar online con Mercado Pago</span>
+          </label>
+          <p className={`shipping-mp ${mpEnabled && config.mpOnline ? "on" : ""}`}>
+            {!mpEnabled
+              ? "Mercado Pago no está conectado (falta MP_ACCESS_TOKEN en Vercel). Los clientes piden por WhatsApp."
+              : config.mpOnline
+                ? "✔ Los clientes pueden pagar online con Mercado Pago, además de pedir por WhatsApp."
+                : "Apagado: los clientes solo piden por WhatsApp (efectivo o transferencia)."}
           </p>
 
           <label className="field-label">

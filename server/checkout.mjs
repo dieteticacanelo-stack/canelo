@@ -25,6 +25,11 @@ export function isMercadoPagoEnabled() {
   return getMpToken().length > 20;
 }
 
+// Se puede cobrar online: hay token Y el dueño lo prendió en Gestión → Envíos y pagos
+export function isMercadoPagoOnline(shippingConfig) {
+  return isMercadoPagoEnabled() && shippingConfig?.mpOnline === true;
+}
+
 // --- Ajustes guardados (envíos y avisos) ---------------------------------
 
 async function readSetting(key) {
@@ -138,8 +143,8 @@ export function sanitizeCustomer(raw) {
   if (c.name.length < 3) throw new CheckoutError("invalid_customer", "Falta tu nombre y apellido.");
   if (c.phone.replace(/\D/g, "").length < 8) throw new CheckoutError("invalid_customer", "Falta un teléfono válido.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) throw new CheckoutError("invalid_customer", "Falta un email válido.");
-  if (c.method === "delivery" && (!c.street || !c.city || !c.postalCode || c.dni.length < 7)) {
-    throw new CheckoutError("invalid_customer", "Faltan datos del envío (dirección, localidad, código postal o DNI).");
+  if (c.method === "delivery" && (!c.street || !c.city || !c.postalCode)) {
+    throw new CheckoutError("invalid_customer", "Faltan datos del envío (dirección, localidad o código postal).");
   }
   return c;
 }
@@ -155,6 +160,7 @@ export async function createMercadoPagoCheckout({ customer: rawCustomer, items: 
   if (!isMercadoPagoEnabled()) throw new CheckoutError("mp_disabled", "El pago online todavía no está activado.", 503);
   const customer = sanitizeCustomer(rawCustomer);
   const [catalog, shippingConfig] = await Promise.all([loadCatalogForMercadoPago(), getShippingConfig()]);
+  if (!isMercadoPagoOnline(shippingConfig)) throw new CheckoutError("mp_disabled", "El pago online todavía no está activado.", 503);
   const items = priceCartItems(catalog, rawItems);
   const subtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
   const quote = quoteShipping(shippingConfig, {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SITE, giftTagsById, sanitizeSite } from "./siteContent";
 
 describe("datos legales y botón de arrepentimiento", () => {
   it("la ruta del botón de arrepentimiento", async () => {
@@ -11,5 +12,14 @@ describe("datos legales y botón de arrepentimiento", () => {
     expect(s.legal.cuit).toBe("20-12345678-9");
     expect(s.legal.dataFiscalUrl).toBe("");
     expect(s.legal.dataFiscalImg).toBe("https://x/y.jpg");
+  });
+});
+
+describe("decoración de fiestas", () => {
+  it("guarda las etiquetas y solo las muestra con la decoración prendida", () => {
+    const site = sanitizeSite({ ...DEFAULT_SITE, decor: { navidad: true, tags: [{ productId: "mix", text: "Ideal para regalar" }, { productId: "mix", text: "dup" }, { productId: "", text: "x" }] } });
+    expect(site.decor.tags).toEqual([{ productId: "mix", text: "Ideal para regalar" }]);
+    expect(giftTagsById(site).get("mix")).toBe("Ideal para regalar");
+    expect(giftTagsById({ ...site, decor: { ...site.decor, navidad: false } }).size).toBe(0);
   });
 });
