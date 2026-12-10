@@ -3,6 +3,13 @@
 Documento vivo para que cualquier chat nuevo pueda seguir el trabajo sin perder contexto.
 Última actualización: 9/12/2026.
 
+## Regla fija: cuidar el consumo de la base (Neon)
+
+- 10/12/2026: la base se suspendió por pasar los 5 GB de transferencia del plan gratis (la lista de productos traía todas las fotos, ~4,4 MB por consulta). Se pasó Neon a **Launch** (pago por uso, ~USD 7–9/mes estimado), con autoscaling 0,25–1 CU y "scale to zero" a los 5 min; aviso de gasto en Billing.
+- Arreglos: `listProducts()` liviano (la base calcula las referencias /api/img y no manda fotos; `withImages: true` solo para el importador); foto de sabor se lee sola; revisiones automáticas de alertas como máximo cada 5 min; el sistema en internet deja de consultar fuera de horario si nadie usa la PC 15 min; la señal de vida del archivo tampoco despierta la base de noche.
+- Antes de agregar algo que consulte la base seguido: pensar transferencia (qué columnas trae) y horas encendida (qué tan seguido despierta la base). Nunca traer `image` en listados.
+- Febrero 2027: mirar el consumo real de enero en Neon (Billing → Usage) y decidir si volver al plan gratis (< ~70 CU-h/mes) o seguir en Launch.
+
 ## El negocio
 
 - **Canelo Tienda Saludable**, Alta Gracia (Córdoba). Productos saludables, incluidos sin TACC, por unidad y fraccionados (compra por kilo y vende por partes). Repone con varios mayoristas (FLOP manda PDF semanal) que piden un mínimo por pedido.
