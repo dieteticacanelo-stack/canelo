@@ -371,6 +371,7 @@
   .of-form input[type=text], .of-form input[type=date], .of-form select{ padding:7px 9px; border:1.5px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
   .of-form #ofBuscar{ width:100%; box-sizing:border-box; }
   .of-fila{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0; font-size:14px; }
+  .of-medios label{ white-space:nowrap; font-size:13px; cursor:pointer; }
   .of-chip{ border:2px solid #D9942B; background:#fff; color:#9A5B00; border-radius:20px; padding:5px 12px; font-weight:700; cursor:pointer; font-size:13px; }
   .of-chip:hover, .of-chip.act{ background:#D9942B; color:#fff; }
   .of-prod{ display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; margin-top:12px; font-size:15px; }
@@ -1737,6 +1738,15 @@
             <b>Duración</b>
             <button type="button" class="of-chip" data-d="1">Solo hoy</button><button type="button" class="of-chip" data-d="3">3 días</button><button type="button" class="of-chip" data-d="7">7 días</button><button type="button" class="of-chip" data-d="15">15 días</button><button type="button" class="of-chip" data-d="30">30 días</button><button type="button" class="of-chip" data-d="0">Sin límite</button>
             <span>o hasta el</span><input type="date" id="ofHasta"><span id="ofHastaTxt" style="font-size:12px;color:var(--ink-soft);"></span>
+          </div>
+          <div class="of-fila of-medios">
+            <b>Vale pagando con</b>
+            <label><input type="checkbox" class="of-med" value="efectivo" checked> 💵 Efectivo</label>
+            <label><input type="checkbox" class="of-med" value="transferencia" checked> 🏦 Transferencia</label>
+            <label><input type="checkbox" class="of-med" value="qr" checked> 📱 QR</label>
+            <label><input type="checkbox" class="of-med" value="debito" checked> 💳 Débito</label>
+            <label><input type="checkbox" class="of-med" value="credito" checked> 💳 Crédito</label>
+            <span id="ofMediosTxt" style="font-size:12px;color:var(--ink-soft);"></span>
           </div>
           <table class="of-cmp"><thead><tr><th></th><th>Sin oferta</th><th>Con oferta</th></tr></thead><tbody>
             <tr><td id="ofLblPrecio">Precio de venta</td><td id="ofPrecioSin"></td><td class="con" id="ofPrecioCon"></td></tr>
@@ -3129,9 +3139,22 @@ function ofertaTxtCorto(o){
   const v = parsePrice(o.valor);
   return (o.modo === 'monto' ? fmt(v) + ' c/u' : formatEsAR(Math.min(v, 100)) + '%') + (o.hasta ? ' · hasta ' + o.hasta.split('-').reverse().slice(0, 2).join('/') : '');
 }
-function calcOferta(it, ingresoLinea, cantidadUnidades){
+// Medios de pago con los que vale la oferta (vacio = todos). "posnet" cuenta como debito o credito.
+function ofertaAplicaMedio(o, medio){
+  const ms = o && Array.isArray(o.medios) ? o.medios : [];
+  if (!ms.length || !medio) return true;
+  return ms.indexOf(medio) >= 0 || (medio === 'posnet' && (ms.indexOf('debito') >= 0 || ms.indexOf('credito') >= 0));
+}
+function ofertaMediosTxt(o){
+  const ms = o && Array.isArray(o.medios) ? o.medios : [];
+  if (!ms.length || ms.length >= 5) return 'con cualquier medio de pago';
+  return 'pagando con ' + ms.map(m => m === 'qr' ? 'QR' : medioNombre(m).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' o $1');
+}
+function medioVentaActual(){ try { return medioValido(estadoSlotAct().medio); } catch(e){ return ''; } }
+function calcOferta(it, ingresoLinea, cantidadUnidades, medio){
   if (!ofertaVigente(it)) return { monto: 0, txt: '' };
   const o = it && it.oferta;
+  if (!ofertaAplicaMedio(o, medio)) return { monto: 0, txt: '' };
   const valor = o ? parsePrice(o.valor) : NaN;
   if (isNaN(valor) || valor <= 0 || ingresoLinea <= 0) return { monto: 0, txt: '' };
   let monto = o.modo === 'monto' ? Math.round(valor * cantidadUnidades) : Math.round(ingresoLinea * Math.min(valor, 100) / 100);
@@ -3624,7 +3647,7 @@ function addVenta(){
   }
 
   const ingresoBruto = (isNaN(minoristaUnit) ? 0 : minoristaUnit) * cantidadEnUnidadStock;
-  const ofertaVenta = calcOferta(producto, ingresoBruto, cantidadEnUnidadStock);
+  const ofertaVenta = calcOferta(producto, ingresoBruto, cantidadEnUnidadStock, medioVentaActual());
   snapshot();
   if (packUnidad){
     packUnidad.stockQty = packStockNuevo;   // el stock de la caja en si no se toca
@@ -3640,7 +3663,7 @@ function addVenta(){
     ex.cantidad = (ex.cantidad || 0) + cantidadEnUnidadStock;
     ex.gananciaLinea = diffUnit * ex.cantidad;
     ex.ingresoLinea = (isNaN(minoristaUnit) ? 0 : minoristaUnit) * ex.cantidad;
-    const of2 = calcOferta(producto, ex.ingresoLinea, ex.cantidad);
+    const of2 = calcOferta(producto, ex.ingresoLinea, ex.cantidad, medioVentaActual());
     ex.descuentoOferta = of2.monto; ex.ofertaTxt = of2.txt;
     if (ex.descuentoProdValor !== undefined && ex.descuentoProdValor !== '') aplicarDescuentoProducto(ex, ex.descuentoProdValor, ex.descuentoProdModo);
     ofertaVenta.monto = of2.monto; ofertaVenta.txt = of2.txt;
@@ -5596,7 +5619,7 @@ function ticketAgregarLinea(numero, texto, cantTxt){
   const cant = esPeso ? q / 1000 : q;
   const minUnit = parsePrice(producto.minorista);
   const ingreso = (isNaN(minUnit) ? 0 : minUnit) * cant;
-  const of = calcOferta(producto, ingreso, cant);
+  const of = calcOferta(producto, ingreso, cant, lineas[0] && lineas[0].medioPago ? lineas[0].medioPago : '');
   const nueva = {
     id: uid(), nombre: producto.nombre, tipoVenta: producto.tipoVenta || 'unidad',
     cantidadIngresada: q, cantidad: cant, diffUnit: diffUnit, gananciaLinea: diffUnit * cant,
@@ -7808,9 +7831,22 @@ function ofSeleccionar(it){
   document.getElementById('ofValor').value = o ? o.valor : '';
   document.getElementById('ofModo').value = o && o.modo === 'monto' ? 'monto' : 'pct';
   document.getElementById('ofHasta').value = o && o.hasta ? o.hasta : '';
+  const ms = o && Array.isArray(o.medios) ? o.medios : [];
+  document.querySelectorAll('.of-med').forEach(c => { c.checked = !ms.length || ms.indexOf(c.value) >= 0; });
+  ofPintarMedios();
   document.getElementById('ofBuscar').value = '';
   ofPintarHasta(); ofPintarComparacion();
   document.getElementById('ofValor').focus();
+}
+function ofMediosElegidos(){
+  const ms = [...document.querySelectorAll('.of-med')].filter(c => c.checked).map(c => c.value);
+  return ms.length >= 5 ? [] : ms;
+}
+function ofPintarMedios(){
+  const ms = [...document.querySelectorAll('.of-med')].filter(c => c.checked).map(c => c.value);
+  const t = document.getElementById('ofMediosTxt'); if (!t) return;
+  t.textContent = ms.length ? '➜ ' + ofertaMediosTxt({ medios: ms.length >= 5 ? [] : ms }) : '⚠ Elegí al menos un medio de pago';
+  t.style.color = ms.length ? '' : '#C0392B';
 }
 function ofCerrarSel(){ ofSel = null; document.getElementById('ofSel').style.display = 'none'; }
 function ofConfirmar(){
@@ -7822,8 +7858,11 @@ function ofConfirmar(){
   const r = ofCalc(ofSel, valor, modo);
   if (!r){ av.textContent = 'Este producto no tiene precios cargados.'; return; }
   if (hasta && hasta < todayISO()){ av.textContent = 'La fecha de fin ya pasó.'; return; }
+  if (![...document.querySelectorAll('.of-med')].some(c => c.checked)){ av.textContent = 'Elegí al menos un medio de pago.'; return; }
   snapshot();
+  const medios = ofMediosElegidos();
   ofSel.oferta = { valor: document.getElementById('ofValor').value.trim(), modo: modo, hasta: hasta || '' };
+  if (medios.length) ofSel.oferta.medios = medios;
   scheduleSave(); render(); ofCerrarSel(); renderOfertas();
 }
 function renderOfertasBase(){
@@ -7842,7 +7881,8 @@ function renderOfertasBase(){
     const tr = document.createElement('tr'); if (!ok) tr.style.opacity = '.55';
     const td = (txt, al) => { const c = document.createElement('td'); c.textContent = txt; if (al) c.style.textAlign = al; tr.appendChild(c); return c; };
     td(it.nombre).style.fontWeight = '700';
-    td(o.modo === 'monto' ? fmt(parsePrice(o.valor)) + (it.tipoVenta === 'peso' ? ' por kg' : ' c/u') : formatEsAR(parsePrice(o.valor)) + '%');
+    const tdOf = td(o.modo === 'monto' ? fmt(parsePrice(o.valor)) + (it.tipoVenta === 'peso' ? ' por kg' : ' c/u') : formatEsAR(parsePrice(o.valor)) + '%');
+    if (Array.isArray(o.medios) && o.medios.length){ const sm = document.createElement('div'); sm.style.cssText = 'font-size:11px;color:var(--ink-soft);font-weight:400;'; sm.textContent = ofertaMediosTxt(o); tdOf.appendChild(sm); }
     td(ok ? (o.hasta ? 'hasta ' + ofFechaTxt(o.hasta) : 'sin límite') : '⌛ vencida el ' + ofFechaTxt(o.hasta));
     td(r ? fmt(r.precioCon) : '—', 'right');
     const g = td(r ? fmt(r.gSin) + ' → ' + fmt(r.gCon) : '—', 'right'); if (r && r.gCon < 0) g.style.color = '#C0392B';
@@ -7883,6 +7923,7 @@ mixAutocomplete(document.getElementById('ofBuscar'), document.getElementById('of
 document.getElementById('ofHasta').addEventListener('change', ofPintarHasta);
 document.querySelectorAll('.of-chip').forEach(b => b.addEventListener('click', () => { const d = +b.dataset.d; document.getElementById('ofHasta').value = d ? ofSumarDias(todayISO(), d - 1) : ''; ofPintarHasta(); }));
 document.getElementById('ofConfirmar').addEventListener('click', ofConfirmar);
+document.querySelectorAll('.of-med').forEach(c => c.addEventListener('change', ofPintarMedios));
 document.getElementById('ofCancelar').addEventListener('click', ofCerrarSel);
 document.getElementById('ofValor').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); ofConfirmar(); } });
 
@@ -7922,8 +7963,9 @@ function reglasRecalcular(){
     let cuotasAuto = null;
     pend.forEach(v => {
       const it = findProductoByNombre(v.nombre);
-      if (!it || !reglasVigentes(it, fechaSeleccionada).length) return;
-      const base = calcOferta(it, v.ingresoLinea || 0, v.cantidad || 0);
+      const conMedios = it && it.oferta && Array.isArray(it.oferta.medios) && it.oferta.medios.length;
+      if (!it || (!reglasVigentes(it, fechaSeleccionada).length && !conMedios)) return;
+      const base = calcOferta(it, v.ingresoLinea || 0, v.cantidad || 0, medio);
       const g = grupos[it.id] = grupos[it.id] || { usadas: 0, importe: 0 };
       const importeGrupo = pend.filter(x => x.nombre === v.nombre).reduce((s, x) => s + (x.ingresoLinea || 0), 0);
       const unidades = it.tipoVenta === 'peso' ? 1 : Math.max(1, Math.round(v.cantidad || 1));
