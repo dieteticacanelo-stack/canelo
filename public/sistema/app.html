@@ -11388,6 +11388,30 @@ async function nubeUsuarios(){
   }catch(err){ alert('No se pudo: ' + (err && err.message ? err.message : err)); }
 }
 
+// Ticketera (QZ Tray) firmada con el certificado de Canelo: así se puede marcar "Remember this decision" + Allow
+try{
+  qzConectar = async function(){
+    await qzCargarLib();
+    let certificado = null;
+    qz.security.setCertificatePromise(function(resolve, reject){
+      if (certificado) return resolve(certificado);
+      fetch('/api/pos/qz-cert', { headers: { 'Authorization': 'Bearer ' + nubeToken() }, cache: 'no-store' })
+        .then(r => r.ok ? r.text() : Promise.reject(new Error('Error ' + r.status)))
+        .then(t => { certificado = t; resolve(t); })
+        .catch(reject);
+    });
+    qz.security.setSignatureAlgorithm('SHA512');
+    qz.security.setSignaturePromise(function(toSign){
+      return function(resolve, reject){
+        fetch('/api/pos/qz-sign', { method: 'POST', headers: { 'Authorization': 'Bearer ' + nubeToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ toSign }) })
+          .then(r => r.ok ? r.text() : Promise.reject(new Error('Error ' + r.status)))
+          .then(resolve).catch(reject);
+      };
+    });
+    if (!qz.websocket.isActive()) await qz.websocket.connect({ retries: 1, delay: 1 });
+  };
+}catch(e){ console.warn('[nube] qz', e); }
+
 (function(){
   const b = document.getElementById('nubeBadge');
   if (b) b.addEventListener('click', nubeMenu);

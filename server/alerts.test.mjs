@@ -46,7 +46,9 @@ describe("alertas", () => {
   });
 
   it("el sistema no manda datos hace horas", () => {
-    const issues = run([item({ id: "a" })], { lastSyncAt: new Date(Date.now() - 10 * 3600000) });
+    // miércoles 9/12/2026 11:00 en Argentina (local abierto)
+    const now = new Date("2026-12-09T14:00:00Z");
+    const issues = run([item({ id: "a" })], { lastSyncAt: new Date(now.getTime() - 10 * 3600000), now });
     assert.ok(issues.some((i) => i.kind === "sync_stale"));
   });
 

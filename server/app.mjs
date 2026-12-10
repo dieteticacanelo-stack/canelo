@@ -51,6 +51,7 @@ import {
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
 import { applyPriceUpdates, checkPriceUpdates } from "./priceSync.mjs";
+import { getQzCertificate, signQzRequest } from "./qzSign.mjs";
 import {
   deletePosUser,
   getChanges,
@@ -605,6 +606,23 @@ app.post("/api/pos/import", requirePos, requirePosOwner, async (req, res) => {
     res.json({ ok: true, ...(await importBackup(req.body?.backup, req.pos.user)) });
   } catch (err) {
     sendPosError(res, err, "No se pudo cargar el respaldo.");
+  }
+});
+
+// QZ Tray (ticketera): certificado y firma, para poder recordar el permiso en cada PC
+app.get("/api/pos/qz-cert", requirePos, async (_req, res) => {
+  try {
+    res.type("text/plain").send(await getQzCertificate());
+  } catch (err) {
+    sendPosError(res, err, "No se pudo leer el certificado de la ticketera.");
+  }
+});
+
+app.post("/api/pos/qz-sign", requirePos, async (req, res) => {
+  try {
+    res.type("text/plain").send(await signQzRequest(req.body?.toSign));
+  } catch (err) {
+    sendPosError(res, err, "No se pudo firmar el pedido a la ticketera.");
   }
 });
 
