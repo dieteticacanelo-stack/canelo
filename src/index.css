@@ -2942,3 +2942,14 @@ html {
   .site-footer-bottom-inner { padding-bottom: 8.5rem; }
 }
 @media (min-width: 761px) { .site-footer-bottom-inner { padding-right: 13rem; } }
+
+/* Carrito: cómo vas a pagar (con descuento por medio de pago) */
+.checkout-promo-hint { margin: 0 0 0.6rem; padding: 0.6rem 0.75rem; border-radius: 10px; background: #fff7e6; color: #6b4300; font-size: 0.85rem; line-height: 1.45; }
+.checkout-pay-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.4rem; }
+.checkout-pay-label { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.checkout-pay-option { display: flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.65rem; border: 1.5px solid #dce5dc; border-radius: 10px; background: #ffffff; cursor: pointer; font-size: 0.9rem; }
+.checkout-pay-option.selected { border-color: #166534; background: #f0fdf4; }
+.checkout-pay-option .checkout-tag { margin-left: auto; flex: none; }
+.checkout-pay-option input { flex: none; margin: 0; }
+.checkout-block.has-error .checkout-pay-options { outline: 2px solid #dc2626; outline-offset: 3px; border-radius: 10px; }
+.summary-row.discount strong { color: #166534; }

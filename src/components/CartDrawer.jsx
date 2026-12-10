@@ -151,6 +151,7 @@ export default function CartDrawer({
             <CheckoutForm
               subtotal={totals.total}
               shippingConfig={checkoutConfig.shipping}
+              promos={checkoutConfig.promos ?? []}
               mpEnabled={checkoutConfig.mpEnabled}
               onPayMercadoPago={handleMercadoPago}
               onWhatsApp={handleWhatsAppCheckout}

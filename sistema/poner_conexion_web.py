@@ -67,6 +67,13 @@ function webSyncPayload(){
     reglas: Array.isArray(it.reglas) ? it.reglas : []
   }));
 }
+// Promociones por medio de pago (Ventas → Promociones): la web las muestra en el carrito
+function webSyncPromos(){
+  try{
+    return (Array.isArray(promos) ? promos : []).map(pr => ({ id: String(pr.id || ''), nombre: pr.nombre || '', pct: pr.pct, desde: pr.desde || '', hasta: pr.hasta || '',
+      medios: typeof promoMedios === 'function' ? promoMedios(pr) : (Array.isArray(pr.medios) ? pr.medios : []), aplica: pr.aplica || '' }));
+  }catch(e){ return []; }
+}
 function webSyncHash(txt){ let h = 0; for (let i = 0; i < txt.length; i++){ h = (h * 31 + txt.charCodeAt(i)) | 0; } return String(h) + ':' + txt.length; }
 function webSyncHora(d){ return new Date(d || Date.now()).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); }
 function webSyncProgramar(demora){
@@ -81,13 +88,14 @@ async function webSyncEnviar(forzar){
   if (!c.key){ webSyncMsg('⚠ Falta la clave de conexión.'); webSyncBadge('error', '🌐 Web: falta la clave'); return; }
   if (webSyncEnCurso){ webSyncPendiente = true; return; }
   const lista = webSyncPayload();
-  const hash = webSyncHash(JSON.stringify({ items: lista }));
+  const promosWeb = webSyncPromos();
+  const hash = webSyncHash(JSON.stringify({ items: lista, promos: promosWeb }));
   if (!forzar && hash === c.lastHash){ webSyncBadge('ok', '🌐 Web al día ✓ ' + webSyncHora(c.lastOk)); return; }
   webSyncEnCurso = true; webSyncMsg('Enviando a la web...'); webSyncBadge('enviando', '🌐 Web: actualizando…');
   try{
     // texto plano + clave en el cuerpo: así el navegador no hace la consulta previa (CORS) que a veces se bloquea
     const r = await fetch(c.url.replace(/\\/+$/, '') + '/api/sync/items', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ key: c.key, posToken: localStorage.getItem('canelo_pos_token') || undefined, items: lista, version: webSyncVersion(), hash }) });
+      body: JSON.stringify({ key: c.key, posToken: localStorage.getItem('canelo_pos_token') || undefined, items: lista, promos: promosWeb, version: webSyncVersion(), hash }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((d && d.error && d.error.message) || ('Error ' + r.status));
     const n = webSyncCfg(); n.lastHash = hash; n.lastOk = new Date().toISOString(); webSyncGuardarCfg(n);

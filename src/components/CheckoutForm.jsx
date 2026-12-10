@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PROVINCIAS, quoteShipping } from "../../shared/shipping.mjs";
 import { formatPrice } from "../utils/whatsapp";
+import { MEDIOS_PAGO, descuentoPromo, mediosTexto, promoParaMedio } from "../../shared/paymentPromos.mjs";
 
 const EMPTY = {
   method: "pickup",
@@ -14,6 +15,7 @@ const EMPTY = {
   street: "",
   apartment: "",
   notes: "",
+  payment: "",
 };
 
 const STORAGE_KEY = "canelo.checkout-data";
@@ -21,14 +23,15 @@ const STORAGE_KEY = "canelo.checkout-data";
 function loadSaved() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
-    return { ...EMPTY, ...saved, notes: "" };
+    return { ...EMPTY, ...saved, notes: "", payment: "" };
   } catch {
     return EMPTY;
   }
 }
 
-export function validateCheckout(data, { needsEmail }) {
+export function validateCheckout(data, { needsEmail, needsPayment = false }) {
   const errors = {};
+  if (needsPayment && !data.payment) errors.payment = "Elegí cómo vas a pagar.";
   if (data.name.trim().length < 3) errors.name = "Poné tu nombre y apellido.";
   if (data.phone.replace(/\D/g, "").length < 8) errors.phone = "Poné un teléfono con código de área.";
   if (needsEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) errors.email = "Poné un email válido.";
@@ -41,7 +44,7 @@ export function validateCheckout(data, { needsEmail }) {
   return errors;
 }
 
-export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPayMercadoPago, onWhatsApp, busy, error }) {
+export default function CheckoutForm({ subtotal, shippingConfig, promos = [], mpEnabled, onPayMercadoPago, onWhatsApp, busy, error }) {
   const [data, setData] = useState(loadSaved);
   const [errors, setErrors] = useState({});
   const set = (patch) => setData((d) => ({ ...d, ...patch }));
@@ -75,12 +78,16 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
   );
 
   const shippingCost = quote?.ok ? quote.cost : 0;
-  const total = subtotal + shippingCost;
+  // Descuento por medio de pago (promos del sistema del local, ej. 5% en efectivo o transferencia)
+  const promo = data.payment ? promoParaMedio(promos, data.payment) : null;
+  const paymentDiscount = descuentoPromo(subtotal, promo);
+  const bestPromo = promos.reduce((b, p) => (!b || p.pct > b.pct ? p : b), null);
+  const total = subtotal - paymentDiscount + shippingCost;
   const freeFrom = quote?.zone?.freeFrom ?? 0;
   const missingForFree = data.method === "delivery" && quote?.zone && !quote.free && freeFrom > subtotal ? freeFrom - subtotal : 0;
 
   const submit = (kind) => {
-    const errs = validateCheckout(data, { needsEmail: kind === "mp" });
+    const errs = validateCheckout(data, { needsEmail: kind === "mp", needsPayment: kind === "whatsapp" });
     if (kind === "mp" && data.method === "delivery" && quote && !quote.ok) errs.postalCode = "El envío a esta dirección se coordina por WhatsApp: usá el botón de WhatsApp.";
     setErrors(errs);
     if (Object.keys(errs).length) {
@@ -92,8 +99,11 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
     const payload = {
       ...data,
       shippingCost,
-      total,
+      total: kind === "mp" ? subtotal + shippingCost : total,
       shippingCoordinate,
+      paymentLabel: kind === "mp" ? "Mercado Pago" : MEDIOS_PAGO.find((m) => m.id === data.payment)?.label ?? "",
+      paymentDiscount: kind === "mp" ? 0 : paymentDiscount,
+      paymentPromo: kind !== "mp" && promo ? `${promo.pct}% pagando con ${mediosTexto(promo.medios)}` : "",
       shippingLabel: shippingCoordinate ? "a coordinar por WhatsApp" : quote?.label ?? "",
       shippingDays: quote?.days ?? "",
     };
@@ -107,7 +117,10 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
       <input
         id={`checkout-${key}`}
         value={data[key]}
-        onChange={(e) => set({ [key]: e.target.value })}
+        onChange={(e) => {
+          set({ [key]: e.target.value });
+          if (errors[key]) setErrors((er) => ({ ...er, [key]: undefined }));
+        }}
         {...props}
       />
       {errors[key] && <small className="checkout-error">{errors[key]}</small>}
@@ -177,6 +190,33 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
         </fieldset>
       )}
 
+      <fieldset className={`checkout-block ${errors.payment ? "has-error" : ""}`} id="checkout-payment" tabIndex={-1}>
+        <legend>¿Cómo vas a pagar?</legend>
+        {bestPromo && (
+          <p className="checkout-promo-hint">
+            🎉 Pagando con <strong>{mediosTexto(bestPromo.medios)}</strong> tenés <strong>{bestPromo.pct}% de descuento</strong>: el
+            total te queda en <strong>{formatPrice(subtotal - descuentoPromo(subtotal, bestPromo) + shippingCost)}</strong>
+            {data.method === "delivery" && !quote?.ok ? " (sin el envío)" : ""}.
+          </p>
+        )}
+        <div className="checkout-pay-options">
+          {MEDIOS_PAGO.map((m) => {
+            const p = promoParaMedio(promos, m.id);
+            return (
+              <label key={m.id} className={`checkout-pay-option ${data.payment === m.id ? "selected" : ""}`}>
+                <input type="radio" name="payment" checked={data.payment === m.id} onChange={() => { set({ payment: m.id }); setErrors((e) => ({ ...e, payment: undefined })); }} />
+                <span className="checkout-pay-label">
+                  <span aria-hidden="true">{m.icon}</span> {m.label}
+                </span>
+                {p && <span className="checkout-tag">-{p.pct}%</span>}
+              </label>
+            );
+          })}
+        </div>
+        <small className="checkout-pay-note">Pagás al retirar o al recibir el pedido (la transferencia te la pasamos por WhatsApp).</small>
+        {errors.payment && <small className="checkout-error">{errors.payment}</small>}
+      </fieldset>
+
       <fieldset className="checkout-block">
         <legend>Tus datos</legend>
         {field("name", "Nombre y apellido", { autoComplete: "name" })}
@@ -196,6 +236,12 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
           <span>Subtotal</span>
           <strong>{formatPrice(subtotal)}</strong>
         </div>
+        {paymentDiscount > 0 && (
+          <div className="summary-row discount">
+            <span>Descuento {promo.pct}% ({MEDIOS_PAGO.find((m) => m.id === data.payment)?.label.toLowerCase()})</span>
+            <strong>-{formatPrice(paymentDiscount)}</strong>
+          </div>
+        )}
         <div className="summary-row">
           <span>{data.method === "pickup" ? "Retiro en el local" : "Envío"}</span>
           <strong>
@@ -226,7 +272,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
           </>
         )}
         <button type="button" className="button whatsapp" disabled={busy} onClick={() => submit("whatsapp")}>
-          Pedir por WhatsApp (efectivo o transferencia)
+          Pedir por WhatsApp
         </button>
       </div>
     </div>

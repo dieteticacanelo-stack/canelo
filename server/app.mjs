@@ -1,5 +1,6 @@
 import "dotenv/config";
 import cors from "cors";
+import { getActivePaymentPromos, savePaymentPromos } from "./paymentPromos.mjs";
 import express from "express";
 import {
   CatalogError,
@@ -302,7 +303,7 @@ function publicBaseUrl(req) {
 app.get("/api/checkout/config", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   const shipping = await getShippingConfig();
-  res.json({ shipping, mpEnabled: isMercadoPagoOnline(shipping) });
+  res.json({ shipping, mpEnabled: isMercadoPagoOnline(shipping), promos: await getActivePaymentPromos() });
 });
 
 app.post("/api/checkout/mercadopago", async (req, res) => {
@@ -418,6 +419,8 @@ app.post("/api/sync/items", async (req, res) => {
   }
   try {
     const result = await upsertSystemItems(body?.items);
+    // promociones por medio de pago (ej. 5% en efectivo): solo las versiones nuevas del sistema las mandan
+    if (Array.isArray(body?.promos)) await savePaymentPromos(body.promos).catch((err) => console.error("[sync promos]", err));
     await recordSyncHeartbeat({ version: body?.version, hash: body?.hash ?? "sin-huella" }).catch(() => {});
     await auditQuietly("sync");
     res.json({ ok: true, ...result });
