@@ -76,11 +76,8 @@ export default function CheckoutForm({ subtotal, shippingConfig, mpEnabled, onPa
 
   const shippingCost = quote?.ok ? quote.cost : 0;
   const total = subtotal + shippingCost;
-  const freeFrom = shippingConfig?.freeShippingFrom ?? 0;
-  const missingForFree =
-    data.method === "delivery" && quote?.ok && !quote.free && quote.zone?.freeEligible && freeFrom > subtotal
-      ? freeFrom - subtotal
-      : 0;
+  const freeFrom = quote?.zone?.freeFrom ?? 0;
+  const missingForFree = data.method === "delivery" && quote?.zone && !quote.free && freeFrom > subtotal ? freeFrom - subtotal : 0;
 
   const submit = (kind) => {
     const errs = validateCheckout(data, { needsEmail: kind === "mp" });

@@ -8,15 +8,16 @@ export const PROVINCIAS = [
   "Tierra del Fuego", "Tucumán",
 ];
 
-// ✏️ Precios de ejemplo: se cambian desde Gestión → Envíos.
+// ✏️ Valores iniciales: se cambian desde Gestión → Envíos y pagos.
+// Cada zona tiene su "gratis desde" (0 = nunca gratis) y puede tener el precio "a coordinar por WhatsApp".
 export const DEFAULT_SHIPPING = {
-  freeShippingFrom: 70000,
+  freeShippingFrom: 0,
   mpOnline: false,
   pickup: { enabled: true, address: "España 353, Alta Gracia, Córdoba", note: "Te avisamos por WhatsApp cuando esté listo." },
   zones: [
-    { id: "alta-gracia", name: "Alta Gracia", postalCodes: "5186", provinces: [], price: 3500, days: "24 a 48 hs", freeEligible: true, enabled: true },
-    { id: "cordoba", name: "Provincia de Córdoba", postalCodes: "", provinces: ["Córdoba"], price: 6500, days: "2 a 4 días hábiles", freeEligible: true, enabled: false },
-    { id: "resto-pais", name: "Resto del país", postalCodes: "", provinces: ["*"], price: 9500, days: "3 a 7 días hábiles", freeEligible: false, enabled: false },
+    { id: "alta-gracia", name: "Alta Gracia", postalCodes: "5186", provinces: [], price: 3500, days: "24 a 48 hs", freeFrom: 50000, coordinate: false, enabled: true },
+    { id: "cordoba", name: "Provincia de Córdoba", postalCodes: "", provinces: ["Córdoba"], price: 0, days: "", freeFrom: 90000, coordinate: true, enabled: true },
+    { id: "resto-pais", name: "Resto del país", postalCodes: "", provinces: ["*"], price: 0, days: "", freeFrom: 0, coordinate: true, enabled: true },
   ],
 };
 
@@ -71,7 +72,9 @@ export function sanitizeShipping(raw) {
         provinces: Array.isArray(z?.provinces) ? z.provinces.map(String).slice(0, 30) : [],
         price: num(z?.price, 0),
         days: String(z?.days ?? "").slice(0, 60),
-        freeEligible: z?.freeEligible !== false,
+        // antes había un solo "gratis desde" para todas las zonas: si la zona no tiene el suyo, se hereda
+        freeFrom: z?.freeFrom !== undefined ? num(z.freeFrom, 0) : z?.freeEligible !== false ? num(base.freeShippingFrom, 0) : 0,
+        coordinate: z?.coordinate === true,
         enabled: z?.enabled !== false,
       })),
   };
@@ -101,6 +104,7 @@ export function quoteShipping(config, { method, postalCode, province, subtotal }
   const zone = findZone(config, { postalCode, province });
   // Sin zona: el envío se arregla por WhatsApp (el pedido por WhatsApp igual se puede mandar)
   if (!zone) return { ok: false, reason: "no_zone", coordinate: true };
-  const free = zone.freeEligible && config.freeShippingFrom > 0 && subtotal >= config.freeShippingFrom;
+  const free = zone.freeFrom > 0 && subtotal >= zone.freeFrom;
+  if (!free && zone.coordinate) return { ok: false, reason: "coordinate", coordinate: true, zone };
   return { ok: true, cost: free ? 0 : zone.price, label: `Envío a domicilio · ${zone.name}`, zone, free, days: zone.days };
 }

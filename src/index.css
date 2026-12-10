@@ -2956,3 +2956,4 @@ html {
 .site-editor-decor-row select { flex: 2 1 220px; min-width: 0; }
 .site-editor-decor-row input { flex: 1 1 160px; min-width: 0; }
 .shipping-mp-toggle { margin-bottom: 0.3rem; }
+.shipping-free-from input { width: 7.5rem; }

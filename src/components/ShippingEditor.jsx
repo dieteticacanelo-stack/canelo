@@ -84,17 +84,6 @@ export default function ShippingEditor() {
                 : "Apagado: los clientes solo piden por WhatsApp (efectivo o transferencia)."}
           </p>
 
-          <label className="field-label">
-            Envío gratis a partir de ($) — 0 = nunca
-            <input
-              type="number"
-              min="0"
-              step="1000"
-              value={config.freeShippingFrom}
-              onChange={(e) => setConfig({ ...config, freeShippingFrom: Number(e.target.value) || 0 })}
-            />
-          </label>
-
           <div className="shipping-pickup">
             <label className="field-label shipping-check">
               <input
@@ -115,7 +104,7 @@ export default function ShippingEditor() {
           <strong>Zonas de envío</strong>
           <p className="site-editor-help">
             El carrito busca la zona en este orden: primero por <b>código postal</b>, después por <b>provincia</b>, y si no
-            encuentra, usa la que tiene “Todo el país”. Códigos postales: separalos con coma, y para rangos usá guion (ej:
+            encuentra, usa la que tiene “Todo el país”. “Gratis desde” en 0 = esa zona nunca tiene envío gratis. Códigos postales: separalos con coma, y para rangos usá guion (ej:
             <code>5000-5017, 5186</code>).
           </p>
           <ul className="shipping-zones">
@@ -125,7 +114,15 @@ export default function ShippingEditor() {
                   <input type="text" value={zone.name} onChange={(e) => setZone(i, { name: e.target.value })} aria-label="Nombre de la zona" />
                   <label className="shipping-price">
                     $
-                    <input type="number" min="0" step="100" value={zone.price} onChange={(e) => setZone(i, { price: Number(e.target.value) || 0 })} aria-label="Precio" />
+                    <input
+                      type="number"
+                      min="0"
+                      step="100"
+                      value={zone.price}
+                      disabled={zone.coordinate}
+                      onChange={(e) => setZone(i, { price: Number(e.target.value) || 0 })}
+                      aria-label="Precio"
+                    />
                   </label>
                   <input type="text" value={zone.days} placeholder="Demora (ej: 2 a 4 días)" onChange={(e) => setZone(i, { days: e.target.value })} aria-label="Demora" />
                 </div>
@@ -151,15 +148,28 @@ export default function ShippingEditor() {
                 </div>
                 <div className="shipping-zone-row">
                   <label className="shipping-check">
-                    <input type="checkbox" checked={zone.freeEligible} onChange={(e) => setZone(i, { freeEligible: e.target.checked })} />
-                    Aplica envío gratis
+                    <input type="checkbox" checked={zone.coordinate} onChange={(e) => setZone(i, { coordinate: e.target.checked })} />
+                    Precio a coordinar por WhatsApp
+                  </label>
+                  <label className="shipping-price shipping-free-from">
+                    Gratis desde $
+                    <input
+                      type="number"
+                      min="0"
+                      step="1000"
+                      value={zone.freeFrom}
+                      onChange={(e) => setZone(i, { freeFrom: Number(e.target.value) || 0 })}
+                      aria-label="Envío gratis desde (0 = nunca)"
+                    />
                   </label>
                   <label className="shipping-check">
                     <input type="checkbox" checked={zone.enabled} onChange={(e) => setZone(i, { enabled: e.target.checked })} />
                     Activa
                   </label>
                   <span className="shipping-zone-summary">
-                    {zone.enabled ? `${formatPrice(zone.price)}${zone.freeEligible && config.freeShippingFrom ? ` · gratis desde ${formatPrice(config.freeShippingFrom)}` : ""}` : "No se ofrece"}
+                    {zone.enabled
+                      ? `${zone.coordinate ? "A coordinar" : formatPrice(zone.price)}${zone.freeFrom ? ` · gratis desde ${formatPrice(zone.freeFrom)}` : " · nunca gratis"}`
+                      : "No se ofrece (se coordina por WhatsApp)"}
                   </span>
                   <div className="site-editor-row-actions">
                     <button type="button" className="button ghost" onClick={() => moveZone(i, -1)} disabled={i === 0} aria-label="Subir">↑</button>
@@ -183,7 +193,7 @@ export default function ShippingEditor() {
             onClick={() =>
               setConfig((c) => ({
                 ...c,
-                zones: [...c.zones, { id: `zona-${Date.now()}`, name: "Nueva zona", postalCodes: "", provinces: [], price: 0, days: "", freeEligible: true, enabled: true }],
+                zones: [...c.zones, { id: `zona-${Date.now()}`, name: "Nueva zona", postalCodes: "", provinces: [], price: 0, days: "", freeFrom: 0, coordinate: false, enabled: true }],
               }))
             }
           >
