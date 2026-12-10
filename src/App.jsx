@@ -1747,12 +1747,12 @@ export default function App() {
       <header className="site-header">
         <h1 className="site-brand">
           <picture>
-            <source srcSet="/images/logo-webp.webp" type="image/webp" />
+            <source srcSet="/images/logo-canelo-2026.webp" type="image/webp" />
             <img
               className="site-brand-logo"
-              src="/images/logo-jpeg.jpeg"
-              alt="Dietética Canelo"
-              width={304}
+              src="/images/logo-canelo-2026.png"
+              alt="Canelo Tienda Saludable"
+              width={268}
               height={80}
             />
           </picture>
@@ -1924,6 +1924,8 @@ export default function App() {
 
             <SiteFooter
               seller={site.legal}
+              pages={site.pages}
+              categories={allCategories}
               showAdminLink={!isAdmin}
               onAdminAccessClick={handleAdminAccessClick}
             />

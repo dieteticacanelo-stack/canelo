@@ -40,7 +40,7 @@ describe("SiteFooter", () => {
     );
 
     expect(html).toContain("Av. Corrientes 1234, CABA");
-    expect(html).toContain("site-footer-address");
+    expect(html).toContain("Contacto");
   });
 
   it("ofrece consulta por WhatsApp con mensaje prellenado", () => {
@@ -58,18 +58,13 @@ describe("SiteFooter", () => {
     expect(html).toContain(encodeWhatsAppText("Hola, consulta desde el footer"));
   });
 
-  it("lista enlaces de redes cuando tienen URL", () => {
+  it("muestra el Instagram del local y el botón de arrepentimiento", () => {
     const html = renderToStaticMarkup(
-      <SiteFooter
-        contact={{}}
-        whatsappInquiryMessage=""
-        socialLinks={[{ label: "Instagram", url: "https://instagram.com/canelo" }]}
-        legal={{ businessName: "Dietética Canelo", year: 2026 }}
-      />
+      <SiteFooter contact={{}} whatsappInquiryMessage="" legal={{ businessName: "Dietética Canelo", year: 2026 }} />
     );
 
-    expect(html).toContain("Instagram");
-    expect(html).toContain('href="https://instagram.com/canelo"');
+    expect(html).toContain("instagram.com/canelo.tiendasaludable");
+    expect(html).toContain('href="#/arrepentimiento"');
   });
 
   it("omite campos de contacto vacíos", () => {
