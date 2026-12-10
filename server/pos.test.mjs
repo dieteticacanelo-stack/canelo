@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { backupToRecords, merge3, mergeRecord } from "./pos.mjs";
+import { backupToRecords, merge3, mergeRecord, recordsToBackup } from "./pos.mjs";
 
 describe("mezcla entre dos PC", () => {
   it("stock: si las dos venden el mismo producto, se suman los descuentos", () => {
@@ -73,3 +73,23 @@ describe("respaldo a registros", () => {
     assert.throws(() => backupToRecords({ hola: 1 }), /respaldo/);
   });
 });
+
+describe("copias de seguridad", () => {
+  it("registros → respaldo → registros da lo mismo", () => {
+    const backup = {
+      items: [{ id: "i1", nombre: "A" }],
+      ventas: [{ id: "v1", ticketNumero: 3 }],
+      arqueos: { "2026-12-05": { cantVentas: 5 } },
+      cajaDia: {},
+      tienda: { nombre: "Canelo" },
+      ticketCounter: 129,
+      pedidos: { sheets: [] },
+    };
+    const again = recordsToBackup(backupToRecords(backup));
+    assert.deepEqual(again.items, backup.items);
+    assert.deepEqual(again.arqueos, backup.arqueos);
+    assert.equal(again.ticketCounter, 129);
+    assert.deepEqual(again.tienda, backup.tienda);
+  });
+});
+

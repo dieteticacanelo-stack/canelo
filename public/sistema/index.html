@@ -117,13 +117,26 @@ async function bajarDatos() {
   }
   localStorage.setItem('canelo_pos_base', JSON.stringify(base));
   localStorage.setItem('canelo_pos_rev', String(snap.rev));
+  if (snap.epoch) localStorage.setItem('canelo_pos_epoch', snap.epoch);
+  localStorage.removeItem('canelo_pos_tickets');
   barra(100);
   msg('Listo. Abriendo el sistema…', 'ok');
   location.replace('/sistema/app.html');
 }
 
+const REEMPLAZAR = new URLSearchParams(location.search).has('reemplazar');
+
 async function despuesDeIngresar() {
   const estado = await api('/api/pos/status');
+  if (REEMPLAZAR && estado.role === 'dueno') {
+    $('formIngreso').classList.add('oculto');
+    $('pasoRespaldo').classList.remove('oculto');
+    $('sub').textContent = 'Reemplazar los datos de la nube';
+    $('pasoRespaldo').querySelector('p').innerHTML = '<b>⚠ Esto reemplaza TODOS los datos de la nube</b> (productos, ventas, caja, mixes, pedidos) por los del respaldo que elijas. Antes se guarda una copia de lo actual, y las otras PC se recargan solas.';
+    $('btnSubir').textContent = 'Reemplazar con este respaldo';
+    msg('');
+    return;
+  }
   if (estado.hasData) return bajarDatos();
   if (estado.role === 'dueno') {
     $('formIngreso').classList.add('oculto');
@@ -160,6 +173,7 @@ $('btnSubir').addEventListener('click', async () => {
     barra(10);
     const backup = JSON.parse(await file.text());
     if (!backup || !Array.isArray(backup.items)) throw new Error('Ese archivo no es un respaldo del sistema.');
+    if (REEMPLAZAR && !confirm('Vas a reemplazar los datos de la nube por este respaldo (' + backup.items.length + ' productos, ' + (backup.ventas || []).length + ' ventas). ¿Seguro?')) { $('btnSubir').disabled = false; return msg(''); }
     msg('Subiendo ' + backup.items.length + ' productos y ' + (backup.ventas || []).length + ' ventas…');
     barra(25);
     await api('/api/pos/import', { method: 'POST', body: JSON.stringify({ backup }) });
@@ -174,6 +188,11 @@ $('btnSubir').addEventListener('click', async () => {
 (function () {
   const params = new URLSearchParams(location.search);
   const token = localStorage.getItem('canelo_pos_token');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sistema/sw.js', { scope: '/sistema/' }).catch(() => {});
+  if (token && params.has('reemplazar')) {
+    despuesDeIngresar().catch((err) => msg(err.message, 'error'));
+    return;
+  }
   if (token && localStorage.getItem('canelo_pos_rev') && !params.has('volver')) {
     location.replace('/sistema/app.html');
     return;

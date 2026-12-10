@@ -280,12 +280,19 @@ async function currentRev(sql) {
   return Number(row.rev);
 }
 
+// "Época": cambia cuando el dueño reemplaza todos los datos con un respaldo.
+// Si una PC ve otra época, vuelve a bajar todo.
+async function getEpoch(sql) {
+  const [row] = await sql`SELECT value FROM app_settings WHERE key = 'pos_epoch' LIMIT 1`;
+  return row?.value ? String(row.value) : "inicial";
+}
+
 export async function getSnapshot() {
   const sql = getSql();
   await ensurePosTables(sql);
   const rows = await sql`SELECT collection, rid, data, rev FROM pos_records WHERE NOT deleted`;
   const rev = rows.reduce((max, r) => Math.max(max, Number(r.rev)), await currentRev(sql));
-  return { rev, records: rows.map((r) => ({ c: r.collection, id: r.rid, data: r.data })) };
+  return { rev, epoch: await getEpoch(sql), records: rows.map((r) => ({ c: r.collection, id: r.rid, data: r.data })) };
 }
 
 export async function getChanges(since) {
@@ -299,6 +306,7 @@ export async function getChanges(since) {
   const rev = rows.length ? Number(rows[rows.length - 1].rev) : Math.max(from, await currentRev(sql));
   return {
     rev,
+    epoch: await getEpoch(sql),
     more: rows.length === 3000,
     records: rows.map((r) => ({ c: r.collection, id: r.rid, data: r.data, deleted: r.deleted, by: r.updated_by })),
   };
@@ -361,6 +369,8 @@ export async function importBackup(backup, user) {
   const records = backupToRecords(backup);
   const sql = getSql();
   await ensurePosTables(sql);
+  // antes de reemplazar, se guarda una copia de lo que había (por las dudas)
+  await createPosBackup("antes de reemplazar con un respaldo").catch(() => null);
   await sql`DELETE FROM pos_records`;
   const chunk = 300;
   for (let i = 0; i < records.length; i += chunk) {
@@ -371,7 +381,103 @@ export async function importBackup(backup, user) {
       FROM jsonb_to_recordset(${part}::jsonb) AS x(c text, id text, data jsonb)
     `;
   }
+  // nueva época: las otras PC vuelven a bajar todo; los tickets siguen desde el respaldo
+  await sql`
+    INSERT INTO app_settings (key, value, updated_at) VALUES ('pos_epoch', ${JSON.stringify(crypto.randomBytes(6).toString("hex"))}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+  `;
+  await sql`DELETE FROM app_settings WHERE key = 'pos_ticket_next'`;
   return { count: records.length, rev: await currentRev(sql) };
+}
+
+// ---------------------------------------------------------------------------
+// Números de ticket: la nube reserva un tramo para cada PC (no se repiten nunca entre PC)
+
+export async function reserveTickets(size = 20) {
+  const n = Math.min(100, Math.max(1, Math.floor(Number(size) || 20)));
+  const sql = getSql();
+  await ensurePosTables(sql);
+  const [{ max }] = await sql`
+    SELECT GREATEST(
+      COALESCE((SELECT MAX((data->>'ticketNumero')::bigint) FROM pos_records
+                WHERE collection = 'ventas' AND NOT deleted AND data->>'ticketNumero' ~ '^[0-9]+$'), 0),
+      COALESCE((SELECT (data#>>'{}')::bigint FROM pos_records
+                WHERE collection = 'ticketCounter' AND rid = '_' AND NOT deleted AND (data#>>'{}') ~ '^[0-9]+$'), 0)
+    ) AS max
+  `;
+  await sql`
+    INSERT INTO app_settings (key, value, updated_at) VALUES ('pos_ticket_next', ${JSON.stringify(Number(max) + 1)}::jsonb, now())
+    ON CONFLICT (key) DO NOTHING
+  `;
+  // la fila queda bloqueada durante el UPDATE: dos PC nunca reciben el mismo tramo
+  const [row] = await sql`
+    UPDATE app_settings SET value = to_jsonb((value#>>'{}')::bigint + ${n}), updated_at = now()
+    WHERE key = 'pos_ticket_next'
+    RETURNING (value#>>'{}')::bigint AS next
+  `;
+  const end = Number(row.next) - 1;
+  return { from: end - n + 1, to: end };
+}
+
+// ---------------------------------------------------------------------------
+// Copias de seguridad: el formato es el mismo que "Guardar archivo" del sistema
+
+export function recordsToBackup(records) {
+  const out = {};
+  for (const [collection, kind] of Object.entries(POS_COLLECTIONS)) {
+    const mine = records.filter((r) => r.c === collection);
+    if (kind === "list") out[collection] = mine.map((r) => r.data);
+    else if (kind === "dict") out[collection] = Object.fromEntries(mine.map((r) => [r.id, r.data]));
+    else if (mine.length) out[collection] = mine[0].data;
+  }
+  if (typeof out.ticketCounter !== "number") out.ticketCounter = Number(out.ticketCounter) || 0;
+  return out;
+}
+
+async function ensureBackupTable(sql) {
+  await sql`
+    CREATE TABLE IF NOT EXISTS pos_backups (
+      id BIGSERIAL PRIMARY KEY,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      reason TEXT,
+      data JSONB NOT NULL
+    )
+  `;
+}
+
+export async function currentBackup() {
+  const { records } = await getSnapshot();
+  return recordsToBackup(records);
+}
+
+export async function createPosBackup(reason = "diaria") {
+  const sql = getSql();
+  await ensurePosTables(sql);
+  await ensureBackupTable(sql);
+  if (!(await hasData())) return null;
+  const backup = await currentBackup();
+  const [row] = await sql`INSERT INTO pos_backups (reason, data) VALUES (${reason}, ${JSON.stringify(backup)}::jsonb) RETURNING id, created_at`;
+  // se guardan las últimas 30
+  await sql`DELETE FROM pos_backups WHERE id NOT IN (SELECT id FROM pos_backups ORDER BY id DESC LIMIT 30)`;
+  return row;
+}
+
+export async function listPosBackups() {
+  const sql = getSql();
+  await ensureBackupTable(sql);
+  return sql`
+    SELECT id, created_at, reason, pg_column_size(data) AS bytes,
+           jsonb_array_length(COALESCE(data->'ventas', '[]'::jsonb)) AS ventas
+    FROM pos_backups ORDER BY id DESC
+  `;
+}
+
+export async function getPosBackup(id) {
+  const sql = getSql();
+  await ensureBackupTable(sql);
+  const [row] = await sql`SELECT created_at, data FROM pos_backups WHERE id = ${Number(id)}`;
+  if (!row) throw new PosError("not_found", "Esa copia ya no existe.", 404);
+  return row;
 }
 
 export async function hasData() {

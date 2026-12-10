@@ -145,6 +145,15 @@ async function nubeEnviar(){
 async function nubeTraer(){
   const desde = localStorage.getItem('canelo_pos_rev') || '0';
   const d = await nubeFetch('/api/pos/changes?since=' + encodeURIComponent(desde));
+  // ¿el dueño reemplazó todos los datos con un respaldo? → se vuelve a bajar todo
+  const epocaLocal = localStorage.getItem('canelo_pos_epoch');
+  if (d.epoch && epocaLocal && d.epoch !== epocaLocal){
+    ['canelo_pos_rev', 'canelo_pos_base', 'canelo_pos_tickets'].forEach(k => localStorage.removeItem(k));
+    alert('Se cargaron datos nuevos en la nube. El sistema se va a recargar con esos datos.');
+    location.replace('/sistema/?volver=1');
+    throw new Error('recargando datos nuevos');
+  }
+  if (d.epoch && !epocaLocal) localStorage.setItem('canelo_pos_epoch', d.epoch);
   const base = nubeLeerBase(), tocadas = {};
   (d.records || []).forEach(r => {
     if (!NUBE_COLS[r.c]) return;
@@ -202,6 +211,8 @@ async function nubeCiclo(){
       if (Object.keys(tocadas).length) nubeRefrescarPantalla(tocadas);
     }
     nubeUltimoOk = Date.now(); nubeError = '';
+    // todo quedó guardado en la nube: no hace falta el aviso "¿Salir del sitio?" de guardar el archivo
+    try{ if (!window.__nubeGuardadoPendiente) hasUnsavedFileChanges = false; }catch(e){}
   }catch(err){
     nubeError = (err && err.message) ? err.message : String(err);
   }finally{
@@ -227,22 +238,77 @@ function nubeBadge(estado){
   b.textContent = '☁️ Nube al día ✓' + (quien ? ' · ' + quien : '');
 }
 
+// ----- Números de ticket: la nube le reserva a esta PC un tramo (no se repiten entre PC) -----
+function nubeTramo(){ try{ return JSON.parse(localStorage.getItem('canelo_pos_tickets') || 'null'); }catch(e){ return null; } }
+async function nubeReponerTickets(){
+  const t = nubeTramo();
+  if (t && t.to - t.next >= 5) return;
+  try{
+    const d = await nubeFetch('/api/pos/tickets', { method: 'POST', body: JSON.stringify({ size: 20 }) });
+    const viejo = nubeTramo();
+    // si quedaban números del tramo anterior se usan primero
+    const nuevo = (viejo && viejo.next <= viejo.to) ? { next: viejo.next, to: viejo.to, luego: { from: d.from, to: d.to } } : { next: d.from, to: d.to };
+    localStorage.setItem('canelo_pos_tickets', JSON.stringify(nuevo));
+  }catch(e){ /* sin internet: se usa el contador local y se repone después */ }
+}
+function nubeSiguienteTicket(){
+  let t = nubeTramo();
+  if (t && t.next > t.to && t.luego){ t = { next: t.luego.from, to: t.luego.to }; }
+  let numero;
+  if (t && t.next <= t.to){
+    numero = t.next; t.next += 1;
+    localStorage.setItem('canelo_pos_tickets', JSON.stringify(t));
+  } else {
+    numero = (Number(ticketCounter) || 0) + 1; // sin tramo (sin internet desde el principio)
+  }
+  setTimeout(nubeReponerTickets, 500);
+  return numero;
+}
+
+async function nubeDescargar(ruta, nombre){
+  const r = await fetch(ruta, { headers: { 'Authorization': 'Bearer ' + nubeToken() }, cache: 'no-store' });
+  if (!r.ok) throw new Error('Error ' + r.status);
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function nubeCopias(){
+  try{
+    const d = await nubeFetch('/api/pos/backups');
+    const lista = d.backups || [];
+    if (!lista.length) return alert('Todavía no hay copias guardadas. Se hace una por día a las 8:30.');
+    const txt = lista.map((b, i) => (i + 1) + ') ' + new Date(b.created_at).toLocaleString('es-AR') + ' · ' + b.reason + ' · ' + b.ventas + ' ventas').join('\n');
+    const r = prompt('Copias de seguridad guardadas en la nube (las últimas 30):\n\n' + txt + '\n\nEscribí el número de la que querés descargar:');
+    if (!r) return;
+    const elegida = lista[parseInt(r, 10) - 1];
+    if (!elegida) return alert('Ese número no está en la lista.');
+    await nubeDescargar('/api/pos/backups/' + elegida.id, 'lista_precios_datos_copia_' + String(elegida.created_at).slice(0, 10) + '.json');
+  }catch(err){ alert('No se pudo: ' + (err && err.message ? err.message : err)); }
+}
+
 function nubeMenu(){
   const rol = localStorage.getItem('canelo_pos_role');
-  const opciones = ['1) Actualizar ahora'];
-  if (rol === 'dueno') opciones.push('2) Usuarios (clave de tu primo)');
-  opciones.push((rol === 'dueno' ? '3' : '2') + ') Salir de este usuario');
-  const r = prompt('Nube — ' + (localStorage.getItem('canelo_pos_user') || '') + '\n\n' + opciones.join('\n') + '\n\nEscribí el número:');
-  if (r === null) return;
-  const n = r.trim();
-  if (n === '1') return nubeProgramar(0);
-  if (n === '2' && rol === 'dueno') return nubeUsuarios();
-  if ((n === '3' && rol === 'dueno') || (n === '2' && rol !== 'dueno')){
+  const acciones = [['Actualizar ahora', () => nubeProgramar(0)]];
+  if (rol === 'dueno'){
+    acciones.push(['Descargar un respaldo ahora (archivo .json)', () => nubeDescargar('/api/pos/backup', 'lista_precios_datos_nube_' + new Date().toISOString().slice(0, 10) + '.json').catch(err => alert('No se pudo: ' + err.message))]);
+    acciones.push(['Copias de seguridad automáticas', nubeCopias]);
+    acciones.push(['Usuarios (clave de tu primo)', nubeUsuarios]);
+    acciones.push(['Reemplazar los datos de la nube con un respaldo', () => {
+      if (confirm('Esto REEMPLAZA todos los datos de la nube (productos, ventas, caja…) por los de un respaldo. Antes se guarda una copia de lo actual. Las otras PC se recargan solas. ¿Seguir?')) location.replace('/sistema/?reemplazar=1');
+    }]);
+  }
+  acciones.push(['Salir de este usuario', () => {
     if (confirm('¿Salir de este usuario en esta PC? Los datos quedan guardados en la nube.')){
       ['canelo_pos_token','canelo_pos_user','canelo_pos_role'].forEach(k => localStorage.removeItem(k));
       location.replace('/sistema/');
     }
-  }
+  }]);
+  const r = prompt('Nube — ' + (localStorage.getItem('canelo_pos_user') || '') + '\n\n' + acciones.map((a, i) => (i + 1) + ') ' + a[0]).join('\n') + '\n\nEscribí el número:');
+  if (r === null) return;
+  const elegida = acciones[parseInt(r.trim(), 10) - 1];
+  if (elegida) elegida[1]();
 }
 
 async function nubeUsuarios(){
@@ -314,12 +380,15 @@ try{
   window.addEventListener('online', () => nubeProgramar(200));
   // la sub-app de Pedidos guarda por su cuenta: se detecta en el ciclo
   nubeProgramar(1500);
+  setTimeout(nubeReponerTickets, 3000);
+  // guardar el sistema en esta PC para poder abrirlo aunque se corte internet
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sistema/sw.js', { scope: '/sistema/' }).catch(() => {});
 })();
 </script>
 <!-- ===== FIN CANELO NUBE ===== -->
 """
 
-SAVE_HOOK = "  window.__nubeGuardadoPendiente = false; try{ nubeProgramar(); }catch(e){} // NO BORRAR: guarda en la nube\n"
+SAVE_HOOK = "  window.__nubeGuardadoPendiente = false; try{ hasUnsavedFileChanges = false; nubeProgramar(); }catch(e){} // NO BORRAR: guarda en la nube (lo guardado acá se sube solo)\n"
 SCHEDULE_HOOK = "  window.__nubeGuardadoPendiente = true; // NO BORRAR: nube\n"
 
 
@@ -353,6 +422,11 @@ def patch(src):
         raise SystemExit("No encontré function scheduleSave().")
     k = s.find("{", j) + 1
     s = s[:k] + "\n" + SCHEDULE_HOOK + s[k:]
+    # 2b) número de ticket: del tramo reservado por la nube
+    viejo = "  ticketCounter += 1;\n  const numero = ticketCounter;"
+    if s.count(viejo) != 1:
+        raise SystemExit("No encontré dónde se numera el ticket (generarTicket).")
+    s = s.replace(viejo, "  const numero = nubeSiguienteTicket(); // NO BORRAR: nube\n  ticketCounter = Math.max(Number(ticketCounter) || 0, numero);")
     # 3) sincronización antes del ÚLTIMO </body> (el del sistema principal)
     b = s.rfind("</body>")
     s = s[:b] + BODY_SCRIPT + s[b:]

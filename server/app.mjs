@@ -53,8 +53,13 @@ import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settin
 import { applyPriceUpdates, checkPriceUpdates } from "./priceSync.mjs";
 import { getQzCertificate, signQzRequest } from "./qzSign.mjs";
 import {
+  createPosBackup,
+  currentBackup,
   deletePosUser,
   getChanges,
+  getPosBackup,
+  listPosBackups,
+  reserveTickets,
   getSnapshot,
   hasData,
   importBackup,
@@ -626,6 +631,45 @@ app.post("/api/pos/qz-sign", requirePos, async (req, res) => {
   }
 });
 
+// Tramo de números de ticket para esta PC
+app.post("/api/pos/tickets", requirePos, async (req, res) => {
+  try {
+    res.json(await reserveTickets(req.body?.size));
+  } catch (err) {
+    sendPosError(res, err, "No se pudieron reservar números de ticket.");
+  }
+});
+
+// Copias de seguridad (formato "Guardar archivo" del sistema)
+app.get("/api/pos/backup", requirePos, requirePosOwner, async (_req, res) => {
+  try {
+    const fecha = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Disposition", `attachment; filename="lista_precios_datos_nube_${fecha}.json"`);
+    res.json(await currentBackup());
+  } catch (err) {
+    sendPosError(res, err, "No se pudo armar el respaldo.");
+  }
+});
+
+app.get("/api/pos/backups", requirePos, requirePosOwner, async (_req, res) => {
+  try {
+    res.json({ backups: await listPosBackups() });
+  } catch (err) {
+    sendPosError(res, err, "No se pudieron leer las copias.");
+  }
+});
+
+app.get("/api/pos/backups/:id", requirePos, requirePosOwner, async (req, res) => {
+  try {
+    const row = await getPosBackup(req.params.id);
+    const fecha = new Date(row.created_at).toISOString().slice(0, 10);
+    res.setHeader("Content-Disposition", `attachment; filename="lista_precios_datos_copia_${fecha}.json"`);
+    res.json(row.data);
+  } catch (err) {
+    sendPosError(res, err, "No se pudo leer la copia.");
+  }
+});
+
 app.get("/api/pos/users", requirePos, requirePosOwner, async (_req, res) => {
   try {
     res.json({ users: await listPosUsers() });
@@ -722,8 +766,12 @@ app.get("/api/cron/audit", async (req, res) => {
     return;
   }
   try {
-    // ?summary=1 → además manda el resumen diario (lo usa el cron de Vercel a las 8:30)
-    res.json(await runAudit({ summary: req.query.summary === "1" }));
+    // ?summary=1 → además manda el resumen diario y guarda la copia del sistema (cron de Vercel, 8:30)
+    const daily = req.query.summary === "1";
+    // la copia del sistema se guarda aunque la revisión de alertas falle
+    const backup = daily ? await createPosBackup("diaria").catch((err) => ({ error: err.message })) : null;
+    const result = await runAudit({ summary: daily });
+    res.json({ ...result, ...(backup ? { backup } : {}) });
   } catch (err) {
     console.error("[api/cron/audit]", err);
     res.status(500).json({ error: "audit_failed" });

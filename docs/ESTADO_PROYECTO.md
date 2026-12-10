@@ -65,6 +65,15 @@ Documento vivo para que cualquier chat nuevo pueda seguir el trabajo sin perder 
 - Probado con dos navegadores (respaldo real): ventas simultáneas del mismo producto, gastos de caja a la vez y cambio de precio remoto.
 - Primera carga: el dueño sube su último respaldo JSON en `/sistema` (solo una vez).
 
+## Sistema en internet — etapa 2 (10/12)
+
+- Tickets: la nube reserva tramos de 20 números por PC (`/api/pos/tickets`, fila `pos_ticket_next` en app_settings). No se repiten entre PC; sin internet usa el contador local.
+- Reemplazar datos con un respaldo (dueño): globito ☁️ → "Reemplazar…" → `/sistema/?reemplazar=1`. Guarda antes una copia, cambia la "época" (`pos_epoch`) y las otras PC vuelven a bajar todo.
+- Sin internet: service worker `/sistema/sw.js` guarda el sistema; abre igual y sube lo pendiente al volver. Marcador recomendado: `/sistema/` (con barra).
+- Copias: diaria a las 8:30 (cron) en `pos_backups`, últimas 30; también antes de reemplazar. Descarga desde ☁️ → "Descargar un respaldo ahora" o "Copias de seguridad automáticas".
+- Ticketera: pedidos a QZ Tray firmados (`/api/pos/qz-cert`, `/api/pos/qz-sign`, certificado en app_settings `qz_signing`). En cada PC: descargar "Certificado para QZ Tray" e instalarlo en QZ Tray → Advanced → Site Manager → +, y reiniciar QZ. Configurar "Imprimir directo con QZ Tray" en Datos del local (se guarda por PC).
+- Conexión con la web en el sistema de internet: APAGADA hasta el día del cambio (Tienda → Conexión con la página web → tildar Conectado).
+
 ## Próximo gran paso: el sistema en internet (antes del 31/12)
 
 Objetivo: abrir el sistema desde una dirección con usuario y contraseña, desde cualquier PC, con los datos compartidos en vivo (las dos PC escriben a la vez sin pisarse) y sin descargar más archivos.
