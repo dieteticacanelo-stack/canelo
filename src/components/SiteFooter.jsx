@@ -18,8 +18,11 @@ function hasContactContent(contact) {
   );
 }
 
+const DEFENSA_CONSUMIDOR_URL = "https://www.argentina.gob.ar/iniciar-un-reclamo-ante-defensa-de-las-y-los-consumidores";
+
 export default function SiteFooter({
   legal = siteFooterLegal,
+  seller = null, // datos del vendedor (site.legal)
   contact = siteFooterContact,
   socialLinks = siteFooterSocialLinks,
   whatsappInquiryMessage = siteFooterWhatsappInquiryMessage,
@@ -91,9 +94,31 @@ export default function SiteFooter({
         </section>
       </div>
 
-      <p className="site-footer-legal">
-        © {legal.year} {legal.businessName}
-      </p>
+      <nav className="site-footer-legal-links" aria-label="Información legal">
+        <a className="site-footer-arrepentimiento" href="#/arrepentimiento">
+          Botón de arrepentimiento
+        </a>
+        <a href="#/terminos-y-condiciones">Términos y condiciones</a>
+        <a href="#/politica-de-privacidad">Política de privacidad</a>
+        <a href="#/politica-de-devolucion">Cambios y devoluciones</a>
+        <a href={DEFENSA_CONSUMIDOR_URL} target="_blank" rel="noopener noreferrer">
+          Defensa de las y los consumidores. Para reclamos ingrese aquí
+        </a>
+      </nav>
+
+      <div className="site-footer-seller">
+        {seller?.dataFiscalUrl && seller?.dataFiscalImg && (
+          <a href={seller.dataFiscalUrl} target="_blank" rel="noopener noreferrer" className="site-footer-datafiscal">
+            <img src={seller.dataFiscalImg} alt="Data Fiscal" width="60" height="82" loading="lazy" />
+          </a>
+        )}
+        <p className="site-footer-legal">
+          © {legal.year} {legal.businessName}
+          {seller?.razonSocial ? ` · ${seller.razonSocial}` : ""}
+          {seller?.cuit ? ` · CUIT ${seller.cuit}` : ""}
+          {seller?.domicilio ? ` · ${seller.domicilio}` : ""}
+        </p>
+      </div>
     </footer>
   );
 }

@@ -52,6 +52,7 @@ import {
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
 import { applyPriceUpdates, checkPriceUpdates } from "./priceSync.mjs";
 import { getQzCertificate, signQzRequest } from "./qzSign.mjs";
+import { ArrepentimientoError, marcarAtendido, registrarArrepentimiento } from "./arrepentimiento.mjs";
 import {
   createPosBackup,
   currentBackup,
@@ -626,6 +627,66 @@ app.post("/api/pos/import", requirePos, requirePosOwner, async (req, res) => {
     res.json({ ok: true, ...(await importBackup(req.body?.backup, req.pos.user)) });
   } catch (err) {
     sendPosError(res, err, "No se pudo cargar el respaldo.");
+  }
+});
+
+// Botón de arrepentimiento: público, sin registro. Límite simple por IP para evitar abusos.
+const arrepentimientoIntentos = new Map();
+app.post("/api/arrepentimiento", async (req, res) => {
+  try {
+    const ip = String(req.headers["x-forwarded-for"] ?? req.socket?.remoteAddress ?? "").split(",")[0].trim();
+    const ahora = Date.now();
+    const recientes = (arrepentimientoIntentos.get(ip) ?? []).filter((t) => ahora - t < 3600000);
+    if (recientes.length >= 5) {
+      res.status(429).json({ error: { code: "too_many", message: "Ya recibimos varias solicitudes desde acá. Escribinos por WhatsApp." } });
+      return;
+    }
+    arrepentimientoIntentos.set(ip, [...recientes, ahora]);
+    const solicitud = await registrarArrepentimiento(req.body);
+    // aviso inmediato al celular del dueño (si tiene ntfy configurado)
+    try {
+      const notify = await getNotifyConfig();
+      if (notify?.topic) {
+        await fetch("https://ntfy.sh/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topic: notify.topic,
+            title: `↩️ Botón de arrepentimiento (${solicitud.id})`,
+            message: `${solicitud.nombre} · ${solicitud.contacto}${solicitud.pedido ? ` · Pedido ${solicitud.pedido}` : ""}. Respondele dentro de las 24 hs.`,
+            priority: 5,
+            tags: ["leftwards_arrow_with_hook"],
+            click: "https://www.canelotiendasaludable.com.ar/#/admin",
+          }),
+        });
+      }
+    } catch (err) {
+      console.warn("[arrepentimiento] no se pudo avisar al celular", err?.message);
+    }
+    await auditQuietly("arrepentimiento");
+    res.status(201).json({ ok: true, id: solicitud.id });
+  } catch (err) {
+    if (err instanceof ArrepentimientoError) {
+      res.status(err.status).json({ error: { code: err.code, message: err.message } });
+      return;
+    }
+    console.error("[api/arrepentimiento]", err);
+    sendApiError(res, err, "db_error", "No se pudo registrar la solicitud. Escribinos por WhatsApp.");
+  }
+});
+
+app.post("/api/admin/arrepentimientos/:id/atendido", requireAdminAuth, async (req, res) => {
+  try {
+    await marcarAtendido(req.params.id);
+    await runAudit();
+    const [alerts, sync] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null)]);
+    res.json({ alerts, sync });
+  } catch (err) {
+    if (err instanceof ArrepentimientoError) {
+      res.status(err.status).json({ error: { code: err.code, message: err.message } });
+      return;
+    }
+    sendApiError(res, err, "db_error", "No se pudo marcar como atendida.");
   }
 });
 

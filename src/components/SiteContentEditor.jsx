@@ -44,7 +44,7 @@ export default function SiteContentEditor({ site, onSaved }) {
     setDraft((d) => {
       const pages = { ...d.pages };
       if (item.type === "page") delete pages[item.page];
-      return { menu: d.menu.filter((_, i) => i !== index), pages };
+      return { ...d, menu: d.menu.filter((_, i) => i !== index), pages };
     });
     if (editingPage === item.page) setEditingPage(null);
   };
@@ -54,6 +54,7 @@ export default function SiteContentEditor({ site, onSaved }) {
     if (!name?.trim()) return;
     const slug = uniqueSlug(name, draft.pages);
     setDraft((d) => ({
+      ...d,
       menu: [...d.menu, { id: slug, label: name.trim(), type: "page", page: slug, visible: false }],
       pages: { ...d.pages, [slug]: { title: name.trim(), content: "" } },
     }));
@@ -240,6 +241,31 @@ export default function SiteContentEditor({ site, onSaved }) {
             );
           })}
         </ul>
+
+        <fieldset className="site-editor-legal">
+          <legend>Datos del vendedor (pie de la página, obligatorio para vender online)</legend>
+          {[
+            ["razonSocial", "Nombre o razón social (como en ARCA)", "Ej: Juan Cruz Pérez"],
+            ["cuit", "CUIT", "Ej: 20-12345678-9"],
+            ["domicilio", "Domicilio", "España 353, Alta Gracia, Córdoba"],
+            ["dataFiscalUrl", "Link del Data Fiscal (ARCA)", "https://servicios1.afip.gov.ar/clavefiscal/qr/response.aspx?qr=…"],
+            ["dataFiscalImg", "Imagen del QR de Data Fiscal (link)", "https://www.afip.gob.ar/images/f960/DATAWEB.jpg"],
+          ].map(([key, label, placeholder]) => (
+            <label key={key} className="site-editor-field">
+              <span>{label}</span>
+              <input
+                type="text"
+                value={draft.legal?.[key] ?? ""}
+                placeholder={placeholder}
+                onChange={(e) => setDraft((d) => ({ ...d, legal: { ...(d.legal ?? {}), [key]: e.target.value } }))}
+              />
+            </label>
+          ))}
+          <small>
+            El Data Fiscal se saca en ARCA (ex AFIP) con tu clave fiscal: servicio “Data Fiscal” (formulario 960). Te da el
+            código para pegar en la web: copiá acá el link y la imagen que aparecen en ese código.
+          </small>
+        </fieldset>
 
         <div className="site-editor-actions">
           <button type="button" className="button" onClick={addPage}>+ Agregar página</button>

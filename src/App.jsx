@@ -12,6 +12,7 @@ import AnnouncementBar from "./components/AnnouncementBar";
 import AnnouncementsEditor from "./components/AnnouncementsEditor";
 import SiteNav from "./components/SiteNav";
 import ContentPage from "./components/ContentPage";
+import ArrepentimientoPage from "./components/ArrepentimientoPage";
 import OrderStatusPage from "./components/OrderStatusPage";
 import SiteContentEditor from "./components/SiteContentEditor";
 import ShippingEditor from "./components/ShippingEditor";
@@ -1775,6 +1776,7 @@ export default function App() {
       )}
 
       <main>
+        {activeView === "catalogo" && route.kind === "arrepentimiento" && <ArrepentimientoPage />}
         {activeView === "catalogo" && route.kind === "page" && (
           <ContentPage page={site.pages[route.slug]} />
         )}
@@ -1792,7 +1794,7 @@ export default function App() {
           </section>
         )}
 
-        {activeView === "catalogo" && route.kind !== "page" && route.kind !== "order" && (
+        {activeView === "catalogo" && route.kind !== "page" && route.kind !== "order" && route.kind !== "arrepentimiento" && (
           <>
             {catalogLoadStatus === "offline" && products.length > 0 && (
               <div className="catalog-offline-banner" role="status">
@@ -1906,6 +1908,7 @@ export default function App() {
         </div>
 
             <SiteFooter
+              seller={site.legal}
               showAdminLink={!isAdmin}
               onAdminAccessClick={handleAdminAccessClick}
             />

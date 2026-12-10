@@ -1,13 +1,13 @@
 export const siteFooterLegal = {
-  businessName: "Dietética Canelo",
+  businessName: "Canelo Tienda Saludable",
   year: 2026,
 };
 
 export const siteFooterContact = {
-  address: "",
-  hours: "",
+  address: "España 353, Alta Gracia, Córdoba",
+  hours: "Lunes a viernes de 9 a 13 y de 17 a 21 · Sábados de 9 a 13",
   email: "",
-  shippingNote: "Hacemos envíos.",
+  shippingNote: "",
 };
 
 export const siteFooterSocialLinks = [];

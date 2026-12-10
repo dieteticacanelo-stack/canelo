@@ -3,6 +3,7 @@ import { listProducts } from "./catalog.mjs";
 import { ensureAutoLinkColumn, ensureRemovedColumn, getEnforceNp, listPublicSyncState, planAutoLinks } from "./sync.mjs";
 import { getNotifyConfig } from "./checkout.mjs";
 import { presentationForVariant } from "../src/utils/variantPrice.js";
+import { listarPendientes } from "./arrepentimiento.mjs";
 import { HEAVY_IMAGE_ALERT_BYTES, listProductImageWeights, withImageRefs } from "./imageRefs.mjs";
 import { applySyncState, variantsForPresentation } from "../src/utils/applySyncState.js";
 
@@ -123,7 +124,7 @@ export function isPurchasableOnWeb(catalogProduct, presentationLabel, variantId)
   });
 }
 
-export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, syncVersion = null, orders = [], now = new Date() }) {
+export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, syncVersion = null, orders = [], arrepentimientos = [], now = new Date() }) {
   const issues = [];
   const add = (severity, kind, key, title, detail = "", target = null) =>
     issues.push({ id: `${kind}:${key}`, severity, kind, title, detail, target });
@@ -276,6 +277,14 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
       `Ocupa ${Math.round(listBytes / 1024)} KB (lo normal es menos de ${Math.round(CATALOG_LIST_ALERT_BYTES / 1024)} KB). Avisame para revisarlo.`);
   }
 
+  // 6b) botón de arrepentimiento: solicitudes sin atender (hay que responder dentro de las 24 hs)
+  for (const a of arrepentimientos) {
+    const cuando = new Date(a.created_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
+    add("red", "arrepentimiento", a.id, `Botón de arrepentimiento: ${a.nombre} (${a.id})`,
+      `Contacto: ${a.contacto}${a.pedido ? ` · Pedido: ${a.pedido}` : ""}${a.fecha_compra ? ` · Compra: ${a.fecha_compra}` : ""}${a.detalle ? ` · “${a.detalle}”` : ""}. Pedido el ${cuando}: respondele dentro de las 24 hs.`,
+      { arrepentimientoId: a.id });
+  }
+
   // 7) el sistema del local no está conectado (en horario del local)
   const stale = checkSyncStale({ lastSyncAt, syncVersion, now });
   if (stale) add("red", "sync_stale", "sync", stale.title, stale.detail);
@@ -346,8 +355,14 @@ async function loadAuditData() {
   } catch {
     orders = [];
   }
+  let arrepentimientos = [];
+  try {
+    arrepentimientos = await listarPendientes();
+  } catch {
+    arrepentimientos = [];
+  }
   const syncValue = syncRows[0]?.value && typeof syncRows[0].value === "object" ? syncRows[0].value : {};
-  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, syncVersion: syncValue.version ?? null, orders };
+  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, syncVersion: syncValue.version ?? null, orders, arrepentimientos };
 }
 
 async function sendNtfy(topic, { title, message, priority = 4, tags = ["warning"] }) {

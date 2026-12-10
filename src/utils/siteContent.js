@@ -11,7 +11,17 @@ export const MENU_TYPES = {
   link: "Link a otra web",
 };
 
+// Datos del vendedor para el pie (obligatorios en la venta online)
+export const DEFAULT_LEGAL = {
+  razonSocial: "",
+  cuit: "",
+  domicilio: "España 353, Alta Gracia, Córdoba",
+  dataFiscalUrl: "",
+  dataFiscalImg: "",
+};
+
 export const DEFAULT_SITE = {
+  legal: DEFAULT_LEGAL,
   menu: [
     { id: "inicio", label: "Inicio", type: "home", visible: true },
     { id: "tienda", label: "Tienda", type: "shop", visible: true },
@@ -21,6 +31,8 @@ export const DEFAULT_SITE = {
     { id: "politica-de-devolucion", label: "Política de devolución", type: "page", page: "politica-de-devolucion", visible: false },
     { id: "politicas-de-envio", label: "Políticas de envío", type: "page", page: "politicas-de-envio", visible: false },
     { id: "preguntas-frecuentes", label: "Preguntas frecuentes", type: "page", page: "preguntas-frecuentes", visible: false },
+    { id: "terminos-y-condiciones", label: "Términos y condiciones", type: "page", page: "terminos-y-condiciones", visible: false },
+    { id: "politica-de-privacidad", label: "Política de privacidad", type: "page", page: "politica-de-privacidad", visible: false },
   ],
   pages: {
     contacto: {
@@ -40,14 +52,24 @@ export const DEFAULT_SITE = {
         "Somos Canelo, una tienda saludable en Alta Gracia, Córdoba.\n\nOfrecemos frutos secos, semillas, cereales, productos sin TACC, keto y veganos, para deportistas y para todos los que buscan comer mejor.",
     },
     "politica-de-devolucion": {
-      title: "Política de devolución",
+      title: "Cambios, devoluciones y arrepentimiento",
       content:
-        "✏️ Texto de ejemplo: completalo con tu política antes de mostrar esta página.\n\n## Cambios\n- Plazo para pedir un cambio: …\n- Estado del producto: …\n\n## Productos con fallas\nSi recibiste un producto en mal estado, escribinos por WhatsApp dentro de las … horas con una foto y lo resolvemos.",
+        "## Botón de arrepentimiento\nSi compraste por la web, tenés **10 días corridos** desde que recibiste el pedido (o desde la compra, lo último que ocurra) para arrepentirte, sin dar explicaciones. Podés pedirlo desde el **Botón de arrepentimiento** que está al pie de todas las páginas, sin registrarte: te damos un código de constancia y te contactamos dentro de las 24 horas.\n\n- Tenés que poner el producto a nuestra disposición, sin usar y en su envase original.\n- Los gastos de devolución corren por nuestra cuenta.\n- Te devolvemos el dinero por el mismo medio de pago.\n- No aplica a productos perecederos (por ejemplo frutas, panificados o productos fraccionados y abiertos) ni a productos que ya fueron usados o consumidos.\n\n## Productos con fallas o en mal estado\nSi recibiste un producto vencido, roto o en mal estado, escribinos por WhatsApp con una foto y lo cambiamos o te devolvemos el dinero.\n\n## Reclamos\nSi no quedaste conforme con nuestra respuesta, podés iniciar un reclamo ante Defensa de las y los Consumidores desde el link que está al pie de la página.",
     },
     "politicas-de-envio": {
-      title: "Políticas de envío",
+      title: "Envíos y retiro",
       content:
-        "✏️ Texto de ejemplo: completalo antes de mostrar esta página.\n\n## Zonas y costos\n- Alta Gracia: …\n- Resto de Córdoba: …\n- Envío gratis a partir de $70.000\n\n## Tiempos de entrega\n…\n\n## Retiro en el local\nPodés retirar tu pedido en España 353, Alta Gracia.",
+        "## Retiro en el local\nPodés retirar tu pedido sin cargo en España 353, Alta Gracia. Te avisamos por WhatsApp cuando esté listo.\n\n## Envíos\nLas zonas, costos y tiempos de entrega se calculan al finalizar la compra, según tu código postal.\n\n## Envío gratis\nEl envío gratis aplica en las zonas indicadas al finalizar la compra, a partir del monto que figura en la barra de anuncios.\n\n## Al recibir\nRevisá el pedido al recibirlo. Si algo llegó mal, escribinos por WhatsApp dentro de las 48 horas con una foto.",
+    },
+    "terminos-y-condiciones": {
+      title: "Términos y condiciones",
+      content:
+        "✏️ Texto base: revisalo antes de lanzar (no reemplaza el consejo de un abogado o contador).\n\n## Quiénes somos\nEsta tienda online pertenece a Canelo Tienda Saludable, con local en España 353, Alta Gracia, Córdoba. Nuestros datos fiscales (nombre o razón social, CUIT y domicilio) figuran al pie de la página, junto al formulario Data Fiscal.\n\n## Productos, precios y stock\n- Los precios están en pesos argentinos e incluyen IVA.\n- Las fotos son ilustrativas; el envase puede variar según el lote.\n- El stock se actualiza desde nuestro local. Si un producto se agotó justo después de tu compra, te avisamos y te ofrecemos un cambio o la devolución del dinero.\n- Las ofertas valen mientras se muestren en la web y hasta agotar stock, con los medios de pago indicados en cada una.\n\n## Cómo comprar\nPodés comprar enviándonos el pedido por WhatsApp (efectivo o transferencia) o pagando online con Mercado Pago cuando esté disponible. El pedido queda confirmado cuando lo aceptamos por WhatsApp o cuando Mercado Pago aprueba el pago.\n\n## Envíos\nLos costos y tiempos de entrega se muestran antes de pagar. Ver la página de Envíos y retiro.\n\n## Derecho de arrepentimiento\nTenés 10 días corridos desde que recibís el producto para arrepentirte de la compra (Ley 24.240, art. 34). Ver la página de Cambios, devoluciones y arrepentimiento.\n\n## Datos personales\nUsamos tus datos solo para gestionar tu pedido. Ver la Política de privacidad.\n\n## Contacto\nPor cualquier consulta o reclamo escribinos por WhatsApp o acercate al local.",
+    },
+    "politica-de-privacidad": {
+      title: "Política de privacidad",
+      content:
+        "✏️ Texto base: revisalo antes de lanzar.\n\n## Qué datos pedimos\nNombre, teléfono, email y, si elegís envío, tu dirección. Los usamos solo para preparar, cobrar y entregar tu pedido y para comunicarnos con vos sobre esa compra.\n\n## Con quién los compartimos\nSolo con quienes intervienen en tu compra: Mercado Pago (si pagás online) y, si corresponde, la persona o empresa que hace el envío. No vendemos ni cedemos tus datos.\n\n## Pagos\nLos datos de tu tarjeta los carga y procesa Mercado Pago; nosotros nunca los vemos ni los guardamos.\n\n## Tus derechos\nPodés pedirnos en cualquier momento que te mostremos, corrijamos o borremos tus datos, escribiéndonos por WhatsApp o en el local.\n\nEl titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley Nº 25.326. La AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.",
     },
     "preguntas-frecuentes": {
       title: "Preguntas frecuentes",
@@ -110,7 +132,16 @@ export function sanitizeSite(raw) {
         : {}),
     };
   }
-  return { menu, pages };
+  const rawLegal = base.legal && typeof base.legal === "object" ? base.legal : DEFAULT_LEGAL;
+  const url = (v) => (/^https:\/\//i.test(String(v ?? "").trim()) ? str(v, 500).trim() : "");
+  const legal = {
+    razonSocial: str(rawLegal.razonSocial, 120).trim(),
+    cuit: str(rawLegal.cuit, 20).replace(/[^\d-]/g, ""),
+    domicilio: str(rawLegal.domicilio, 200).trim(),
+    dataFiscalUrl: url(rawLegal.dataFiscalUrl),
+    dataFiscalImg: url(rawLegal.dataFiscalImg),
+  };
+  return { legal, menu, pages };
 }
 
 // Rutas: #/  #/ofertas  #/categoria/<nombre>  #/<pagina>
@@ -120,6 +151,7 @@ export function parseRoute(hash) {
   if (path === "ofertas") return { kind: "offers" };
   if (path.startsWith("categoria/")) return { kind: "category", category: path.slice("categoria/".length) };
   if (path.startsWith("pedido/")) return { kind: "order", orderId: path.slice("pedido/".length).split("?")[0] };
+  if (path === "arrepentimiento") return { kind: "arrepentimiento" };
   return { kind: "page", slug: slugify(path) };
 }
 

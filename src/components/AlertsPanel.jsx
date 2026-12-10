@@ -119,6 +119,21 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
     }
   };
 
+  const marcarAtendido = async (alert) => {
+    setFixing(alert.id);
+    setError("");
+    try {
+      const p = await call(`/api/admin/arrepentimientos/${encodeURIComponent(alert.target.arrepentimientoId)}/atendido`, "POST");
+      apply(p.alerts ?? []);
+      setSync(p.sync ?? null);
+      setInfo("Listo, solicitud marcada como atendida.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setFixing("");
+    }
+  };
+
   const active = alerts.filter((a) => !a.resolvedAt);
   const resolved = alerts.filter((a) => a.resolvedAt);
 
@@ -155,6 +170,11 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
                     {a.target?.fixPrice && (
                       <button type="button" className="button primary" disabled={fixing === a.id} onClick={() => fixPrice(a)}>
                         {fixing === a.id ? "Guardando…" : `Poner ${money(a.target.fixPrice.price)} en la web`}
+                      </button>
+                    )}
+                    {a.target?.arrepentimientoId && (
+                      <button type="button" className="button primary" disabled={fixing === a.id} onClick={() => marcarAtendido(a)}>
+                        {fixing === a.id ? "Guardando…" : "Ya la atendí"}
                       </button>
                     )}
                     {a.target?.confirmItemId && (
