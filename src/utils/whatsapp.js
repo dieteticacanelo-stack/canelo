@@ -55,6 +55,7 @@ export function buildWhatsAppMessage({ customer = {}, customerName, customerPhon
     lines.push("Retiro en el local");
   }
   if (Number(c.paymentDiscount) > 0) lines.push(`Descuento ${c.paymentPromo || "por medio de pago"}: -${formatPrice(Number(c.paymentDiscount))}`);
+  if (Number(c.paymentSurcharge) > 0) lines.push(`Recargo ${c.paymentSurchargePct}% (${String(c.paymentLabel || "").toLowerCase()}): +${formatPrice(Number(c.paymentSurcharge))}`);
   lines.push(`${c.method === "delivery" && c.shippingCoordinate ? "Total (sin envío)" : "Total"}: ${formatPrice(total)}`, "", `Pago: ${c.paymentLabel || "efectivo o transferencia"}`, "", "Mis datos:");
   lines.push(`Nombre: ${c.name || "Sin nombre"}`);
   if (c.phone || customerPhone) lines.push(`Teléfono: ${c.phone || customerPhone}`);

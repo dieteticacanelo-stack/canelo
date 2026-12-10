@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PROVINCIAS, quoteShipping } from "../../shared/shipping.mjs";
 import { formatPrice } from "../utils/whatsapp";
-import { MEDIOS_PAGO, descuentoPromo, mediosTexto, promoParaMedio } from "../../shared/paymentPromos.mjs";
+import { MEDIOS_PAGO, descuentoPromo, mediosTexto, promoParaMedio, recargoMonto } from "../../shared/paymentPromos.mjs";
 
 const EMPTY = {
   method: "pickup",
@@ -44,7 +44,7 @@ export function validateCheckout(data, { needsEmail, needsPayment = false }) {
   return errors;
 }
 
-export default function CheckoutForm({ subtotal, shippingConfig, promos = [], mpEnabled, onPayMercadoPago, onWhatsApp, busy, error }) {
+export default function CheckoutForm({ subtotal, shippingConfig, promos = [], recargos = {}, mpEnabled, onPayMercadoPago, onWhatsApp, busy, error }) {
   const [data, setData] = useState(loadSaved);
   const [errors, setErrors] = useState({});
   const set = (patch) => setData((d) => ({ ...d, ...patch }));
@@ -82,7 +82,10 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], mp
   const promo = data.payment ? promoParaMedio(promos, data.payment) : null;
   const paymentDiscount = descuentoPromo(subtotal, promo);
   const bestPromo = promos.reduce((b, p) => (!b || p.pct > b.pct ? p : b), null);
-  const total = subtotal - paymentDiscount + shippingCost;
+  // Recargo por medio de pago (ej. crédito +10%): se suma después del descuento, sin contar el envío
+  const recargoPct = data.payment ? recargos[data.payment] ?? 0 : 0;
+  const paymentSurcharge = recargoMonto(subtotal - paymentDiscount, recargoPct);
+  const total = subtotal - paymentDiscount + paymentSurcharge + shippingCost;
   const freeFrom = quote?.zone?.freeFrom ?? 0;
   const missingForFree = data.method === "delivery" && quote?.zone && !quote.free && freeFrom > subtotal ? freeFrom - subtotal : 0;
 
@@ -103,6 +106,8 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], mp
       shippingCoordinate,
       paymentLabel: kind === "mp" ? "Mercado Pago" : MEDIOS_PAGO.find((m) => m.id === data.payment)?.label ?? "",
       paymentDiscount: kind === "mp" ? 0 : paymentDiscount,
+      paymentSurcharge: kind === "mp" ? 0 : paymentSurcharge,
+      paymentSurchargePct: kind === "mp" ? 0 : recargoPct,
       paymentPromo: kind !== "mp" && promo ? `${promo.pct}% pagando con ${mediosTexto(promo.medios)}` : "",
       shippingLabel: shippingCoordinate ? "a coordinar por WhatsApp" : quote?.label ?? "",
       shippingDays: quote?.days ?? "",
@@ -209,6 +214,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], mp
                   <span aria-hidden="true">{m.icon}</span> {m.label}
                 </span>
                 {p && <span className="checkout-tag">-{p.pct}%</span>}
+                {recargos[m.id] > 0 && <span className="checkout-tag surcharge">+{recargos[m.id]}%</span>}
               </label>
             );
           })}
@@ -240,6 +246,12 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], mp
           <div className="summary-row discount">
             <span>Descuento {promo.pct}% ({MEDIOS_PAGO.find((m) => m.id === data.payment)?.label.toLowerCase()})</span>
             <strong>-{formatPrice(paymentDiscount)}</strong>
+          </div>
+        )}
+        {paymentSurcharge > 0 && (
+          <div className="summary-row surcharge">
+            <span>Recargo {recargoPct}% ({MEDIOS_PAGO.find((m) => m.id === data.payment)?.label.toLowerCase()})</span>
+            <strong>+{formatPrice(paymentSurcharge)}</strong>
           </div>
         )}
         <div className="summary-row">

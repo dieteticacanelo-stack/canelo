@@ -21,3 +21,9 @@ test("descuento según el medio de pago", () => {
   assert.equal(descuentoPromo(20000, promoParaMedio(v, "transferencia")), 1000);
   assert.equal(mediosTexto(["efectivo", "transferencia"]), "efectivo o transferencia");
 });
+
+import { recargoMonto, sanitizeRecargos } from "./paymentPromos.mjs";
+test("recargos por medio de pago", () => {
+  assert.deepEqual(sanitizeRecargos({ debito: "5", credito: "10", transferencia: "", qr: "0" }), { debito: 5, credito: 10 });
+  assert.equal(recargoMonto(10000, 10), 1000);
+});

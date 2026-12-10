@@ -60,3 +60,17 @@ export function mediosTexto(medios) {
 export function descuentoPromo(subtotal, promo) {
   return promo ? Math.round((subtotal * promo.pct) / 100) : 0;
 }
+
+// Recargo % por medio de pago (Ventas → Promociones y recargos). Se suma después del descuento.
+export function sanitizeRecargos(raw) {
+  const out = {};
+  for (const id of ["debito", "credito", "transferencia", "qr"]) {
+    const n = Number(String(raw?.[id] ?? "").replace(",", "."));
+    if (Number.isFinite(n) && n > 0) out[id] = Math.min(Math.round(n * 100) / 100, 100);
+  }
+  return out;
+}
+
+export function recargoMonto(base, pct) {
+  return pct > 0 ? Math.round((base * pct) / 100) : 0;
+}

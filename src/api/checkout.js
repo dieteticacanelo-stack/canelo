@@ -1,5 +1,5 @@
 import { DEFAULT_SHIPPING, sanitizeShipping } from "../../shared/shipping.mjs";
-import { vigentes } from "../../shared/paymentPromos.mjs";
+import { sanitizeRecargos, vigentes } from "../../shared/paymentPromos.mjs";
 
 export async function fetchCheckoutConfig() {
   try {
@@ -10,6 +10,7 @@ export async function fetchCheckoutConfig() {
       shipping: sanitizeShipping(payload.shipping ?? DEFAULT_SHIPPING),
       mpEnabled: Boolean(payload.mpEnabled),
       promos: vigentes(payload.promos ?? []),
+      recargos: sanitizeRecargos(payload.recargos ?? {}),
     };
   } catch {
     return null;
