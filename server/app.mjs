@@ -824,8 +824,14 @@ app.put("/api/admin/sync/items/:id", requireAdminAuth, async (req, res) => {
 async function sendProductImage(req, res, variantId) {
   try {
     const sql = getSql();
-    const rows = await sql`SELECT image, variants FROM products WHERE id = ${req.params.id} LIMIT 1`;
-    const image = pickStoredImage(rows[0], variantId);
+    // solo la foto pedida (no todas las del producto)
+    const rows = variantId
+      ? await sql`
+          SELECT (SELECT v->>'image' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(variants) = 'array' THEN variants ELSE '[]'::jsonb END) v
+                  WHERE v->>'id' = ${variantId} LIMIT 1) AS variant_image
+          FROM products WHERE id = ${req.params.id} LIMIT 1`
+      : await sql`SELECT image FROM products WHERE id = ${req.params.id} LIMIT 1`;
+    const image = variantId ? rows[0]?.variant_image ?? null : pickStoredImage(rows[0], null);
     if (!image) {
       res.status(404).end();
       return;
@@ -984,7 +990,7 @@ async function readLiveCatalogSnapshot() {
     return { liveProducts: [], liveCategories: [] };
   }
 
-  const [liveProducts, categories] = await Promise.all([listProducts(), listCategories()]);
+  const [liveProducts, categories] = await Promise.all([listProducts({ withImages: true }), listCategories()]);
   return {
     liveProducts,
     liveCategories: categories.map((category) => category.name),

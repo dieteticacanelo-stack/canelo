@@ -8,7 +8,8 @@ import crypto from "crypto";
 export const IMG_PREFIX = "/api/img/";
 
 function hashOf(value) {
-  return crypto.createHash("sha1").update(value).digest("hex").slice(0, 12);
+  // igual que left(md5(image), 12) en la base (ver listProducts)
+  return crypto.createHash("md5").update(value).digest("hex").slice(0, 12);
 }
 
 export function isDataUri(value) {
@@ -123,10 +124,12 @@ export function dataUriBytes(value) {
 export function listProductImageWeights(product) {
   const out = [];
   if (!product) return out;
-  const main = dataUriBytes(product.image);
+  // con la lista liviana (sin fotos) viene el largo del texto de la foto: ~4/3 del peso real
+  const fromLength = (n) => Math.round((Number(n) || 0) * 0.75);
+  const main = dataUriBytes(product.image) || fromLength(product.imageBytes);
   if (main) out.push({ label: null, bytes: main });
   for (const variant of Array.isArray(product.variants) ? product.variants : []) {
-    const bytes = dataUriBytes(variant?.image);
+    const bytes = dataUriBytes(variant?.image) || fromLength(variant?.imageBytes);
     if (bytes) out.push({ label: variant?.label || variant?.id || "sabor", bytes });
   }
   return out;

@@ -201,24 +201,46 @@ export async function listCategories() {
   }));
 }
 
-export async function listProducts({ category } = {}) {
+// Lista de productos SIN traer las fotos desde la base: la base calcula la referencia de cada foto
+// (/api/img/...) y manda solo eso. Así cada consulta pesa ~80 KB en vez de ~4 MB
+// (la transferencia de la base es limitada). Con { withImages: true } trae las fotos completas.
+export async function listProducts({ category, withImages = false } = {}) {
   const sql = getSql();
-  const normalizedCategory = category?.trim();
-
-  const rows = normalizedCategory
-    ? await sql`
-        SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, out_of_stock, presentations, shelf_note
-        FROM products
-        WHERE lower(category) = lower(${normalizedCategory})
-        ORDER BY name ASC
-      `
-    : await sql`
-        SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, out_of_stock, presentations, shelf_note
-        FROM products
-        ORDER BY category ASC, name ASC
-      `;
-
-  return rows.map(mapProductRow);
+  const normalizedCategory = category?.trim() || null;
+  if (withImages) {
+    const rows = normalizedCategory
+      ? await sql`
+          SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, out_of_stock, presentations, shelf_note
+          FROM products WHERE lower(category) = lower(${normalizedCategory}) ORDER BY name ASC`
+      : await sql`
+          SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, out_of_stock, presentations, shelf_note
+          FROM products ORDER BY category ASC, name ASC`;
+    return rows.map(mapProductRow);
+  }
+  const rows = await sql`
+    SELECT p.id, p.name, p.category, p.product_type, p.is_vegan, p.is_keto, p.is_gluten_free, p.out_of_stock,
+           p.presentations, p.shelf_note,
+           CASE WHEN p.image LIKE 'data:%' THEN '/api/img/' || p.id || '?h=' || left(md5(p.image), 12) ELSE p.image END AS image,
+           octet_length(CASE WHEN p.image LIKE 'data:%' THEN p.image END) AS image_bytes,
+           CASE WHEN jsonb_typeof(p.variants) = 'array' THEN (
+             SELECT COALESCE(jsonb_agg(
+               CASE WHEN v->>'image' LIKE 'data:%'
+                 THEN jsonb_set(v, '{image}', to_jsonb('/api/img/' || p.id || '/v/' || (v->>'id') || '?h=' || left(md5(v->>'image'), 12)))
+                      || jsonb_build_object('imageBytes', octet_length(v->>'image'))
+                 ELSE v END
+               ORDER BY t.ord), '[]'::jsonb)
+             FROM jsonb_array_elements(p.variants) WITH ORDINALITY AS t(v, ord)
+           ) ELSE p.variants END AS variants
+    FROM products p
+    WHERE ${normalizedCategory}::text IS NULL OR lower(p.category) = lower(${normalizedCategory})
+    ORDER BY p.category ASC, p.name ASC
+  `;
+  return rows.map((row) => {
+    const product = mapProductRow(row);
+    // peso de las fotos (para la alerta de fotos pesadas), sin traerlas
+    if (row.image_bytes) product.imageBytes = Number(row.image_bytes);
+    return product;
+  });
 }
 
 export async function getProductById(id) {
