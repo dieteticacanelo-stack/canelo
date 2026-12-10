@@ -187,3 +187,14 @@ describe("sabor + tamaño (gel Nutremax)", () => {
     expect(caja.find((v) => v.id === "naranja").outOfStock).toBe(true);
   });
 });
+
+describe("descuento manual en productos vinculados", () => {
+  it("ignora el descuento cargado a mano si el producto está vinculado al sistema", () => {
+    const products = [{ id: "yerba", name: "Yerba", presentations: [{ label: "500gr", price: 6000, discountPercent: 10 }], variants: [] }];
+    const links = [{ productId: "yerba", presentationLabel: "500gr", variantId: null, visible: true, outOfStock: false, stockLeft: 3, ofertas: [] }];
+    const [p] = applySyncState(products, links);
+    expect(p.presentations[0].discountPercent).toBeUndefined();
+    const [conOferta] = applySyncState(products, [{ ...links[0], ofertas: [{ tipo: "desc", escalones: [15], medios: [] }] }]);
+    expect(conOferta.presentations[0].discountPercent).toBe(15);
+  });
+});

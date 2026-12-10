@@ -152,6 +152,14 @@ function aggregate(states) {
   };
 }
 
+// Los productos vinculados al sistema del local toman las ofertas SOLO del sistema:
+// un descuento cargado a mano en la página (Gestión → Aplicar descuento) no se usa.
+function withoutManualDiscount(presentation) {
+  // eslint-disable-next-line no-unused-vars
+  const { discountPercent, discountAmount, ...rest } = presentation;
+  return rest;
+}
+
 export function applySyncState(products, links) {
   if (!Array.isArray(products)) return [];
   if (!Array.isArray(links) || links.length === 0) return products;
@@ -196,13 +204,13 @@ export function applySyncState(products, links) {
         const source = inherited.length ? inherited : productLinks;
         const agg = aggregate(source);
         if (!agg.visible) continue;
-        presentations.push({ ...presentation, outOfStock: agg.outOfStock, inheritedSync: true });
+        presentations.push({ ...withoutManualDiscount(presentation), outOfStock: agg.outOfStock, inheritedSync: true });
         continue;
       }
       const agg = aggregate(states);
       if (!agg.visible) continue;
       presentations.push({
-        ...presentation,
+        ...withoutManualDiscount(presentation),
         outOfStock: agg.outOfStock,
         ...(agg.lowStock ? { lowStock: agg.lowStock } : {}),
         ...offersToPresentationFields(agg.ofertas, presentation.price),

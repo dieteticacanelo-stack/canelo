@@ -1199,6 +1199,13 @@ export default function App() {
       setPromoSuccessMessage("");
       return;
     }
+    if (syncLinks.some((l) => l?.productId === promoProduct.id)) {
+      setPromoAdminError(
+        "Este producto se maneja desde el sistema del local: cargá la oferta en Ventas → Oferta de productos y se actualiza sola en la web."
+      );
+      setPromoSuccessMessage("");
+      return;
+    }
 
     const validation = validatePromoDiscountInput(promoDiscountValue);
     if (!validation.ok) {
