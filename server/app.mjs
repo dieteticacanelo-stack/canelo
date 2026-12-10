@@ -73,8 +73,23 @@ import {
 import { getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
+// Las revisiones automáticas (cada vez que el sistema manda datos) van como máximo cada 5 minutos,
+// para no gastar base de datos. Las que vienen de un cambio tuyo en Gestión se hacen siempre al momento.
+const AUDIT_THROTTLED_REASONS = new Set(["sync", "ping", "price-apply"]);
+const AUDIT_MIN_GAP_MS = 5 * 60 * 1000;
+
 async function auditQuietly(reason) {
   try {
+    if (AUDIT_THROTTLED_REASONS.has(reason)) {
+      const sql = getSql();
+      const [row] = await sql`
+        INSERT INTO app_settings (key, value, updated_at) VALUES ('last_auto_audit', 'true'::jsonb, now())
+        ON CONFLICT (key) DO UPDATE SET updated_at = now()
+        WHERE app_settings.updated_at < now() - make_interval(secs => ${AUDIT_MIN_GAP_MS / 1000})
+        RETURNING key
+      `;
+      if (!row) return; // ya se revisó hace poco
+    }
     await runAudit();
   } catch (err) {
     console.warn(`[alerts] no se pudo revisar (${reason})`, err?.message ?? err);

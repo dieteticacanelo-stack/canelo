@@ -57,6 +57,14 @@ const NUBE_COLS = {
   pedidos:      ['pedidos-hojas', 'single']
 };
 const NUBE_INTERVALO = 10000;
+const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
+// Horario del local (hora de Argentina): lun a vie 9–13 y 17–21, sábado 9–13
+function nubeEnHorario(fecha){
+  const d = new Date((fecha || new Date()).getTime() - 3 * 3600000);
+  const dia = d.getUTCDay(), min = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const tramos = dia >= 1 && dia <= 5 ? [[540, 780], [1020, 1260]] : dia === 6 ? [[540, 780]] : [];
+  return tramos.some(([a, b]) => min >= a && min < b);
+}
 let nubeOcupada = false, nubeTimer = null, nubeUltimoOk = 0, nubeError = '', nubePendienteAplicar = false;
 
 function nubeToken(){ return localStorage.getItem('canelo_pos_token') || ''; }
@@ -375,8 +383,26 @@ try{
   const b = document.getElementById('nubeBadge');
   if (b) b.addEventListener('click', nubeMenu);
   nubeBadge();
-  setInterval(() => { if (document.visibilityState === 'visible') nubeCiclo(); }, NUBE_INTERVALO);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nubeProgramar(200); });
+  // Para que la base de datos se apague cuando nadie trabaja (cuesta por hora encendida):
+  // - en horario del local: cada 10 s si alguien está usando la PC, cada 60 s si está quieta
+  // - fuera de horario: si nadie toca la PC por 15 minutos, deja de consultar hasta que alguien la use
+  let nubeUltimaActividad = Date.now(), nubeUltimoCicloAuto = 0;
+  const marcarActividad = () => {
+    const dormida = Date.now() - nubeUltimaActividad > NUBE_REPOSO;
+    nubeUltimaActividad = Date.now();
+    if (dormida) nubeProgramar(200); // se despierta y se pone al día
+  };
+  ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, marcarActividad, { passive: true, capture: true }));
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    const quieta = Date.now() - nubeUltimaActividad > NUBE_REPOSO;
+    if (quieta && !nubeEnHorario()) return; // fuera de horario y sin uso: la base puede dormir
+    const cada = quieta ? 60000 : NUBE_INTERVALO;
+    if (Date.now() - nubeUltimoCicloAuto < cada - 500) return;
+    nubeUltimoCicloAuto = Date.now();
+    nubeCiclo();
+  }, NUBE_INTERVALO);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ nubeUltimaActividad = Date.now(); nubeProgramar(200); } });
   window.addEventListener('online', () => nubeProgramar(200));
   // la sub-app de Pedidos guarda por su cuenta: se detecta en el ciclo
   nubeProgramar(1500);

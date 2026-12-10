@@ -105,8 +105,18 @@ async function webSyncEnviar(forzar){
   }
 }
 // Señal de vida: la web sabe que el sistema está abierto y conectado. Si la web perdió datos, pide que se reenvíe todo.
+// La señal de vida no despierta la base de noche si nadie usa la PC (la base cobra por hora encendida)
+let webSyncUltimaActividad = Date.now();
+['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { webSyncUltimaActividad = Date.now(); }, { passive: true, capture: true }));
+function webSyncEnHorario(){
+  const d = new Date(Date.now() - 3 * 3600000);
+  const dia = d.getUTCDay(), min = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const tramos = dia >= 1 && dia <= 5 ? [[540, 780], [1020, 1260]] : dia === 6 ? [[540, 780]] : [];
+  return tramos.some(([a, b]) => min >= a && min < b);
+}
 async function webSyncPing(){
   const c = webSyncCfg(); if (!c.on || !c.key || webSyncEnCurso) return;
+  if (!webSyncEnHorario() && Date.now() - webSyncUltimaActividad > 15 * 60 * 1000) return;
   try{
     const r = await fetch(c.url.replace(/\\/+$/, '') + '/api/sync/ping', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ key: c.key, posToken: localStorage.getItem('canelo_pos_token') || undefined, version: webSyncVersion(), hash: c.lastHash }) });
