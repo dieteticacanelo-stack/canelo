@@ -2957,3 +2957,30 @@ html {
 .site-editor-decor-row input { flex: 1 1 160px; min-width: 0; }
 .shipping-mp-toggle { margin-bottom: 0.3rem; }
 .shipping-free-from input { width: 7.5rem; }
+
+/* ---------- Gestión por pestañas ---------- */
+.gestion-tabs-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.75rem; border-bottom: 2px solid #dce5dc; margin: 0 0 1rem; }
+.gestion-tabs { display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }
+.gestion-tabs::-webkit-scrollbar { display: none; }
+.gestion-tab { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.65rem 1rem; border: 2px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; background: none; color: #4b5563; font-weight: 700; font-size: 0.95rem; cursor: pointer; margin-bottom: -2px; }
+.gestion-tab:hover { color: #166534; }
+.gestion-tab.active { background: #ffffff; color: #166534; border-color: #dce5dc; border-bottom: 2px solid #ffffff; }
+.gestion-tabs-bar > .button { margin-bottom: 0.4rem; flex: none; }
+@media (max-width: 640px) {
+  .gestion-tabs-bar { flex-direction: column-reverse; align-items: stretch; }
+  .gestion-tabs-bar > .button { align-self: flex-end; }
+  .gestion-tab { padding: 0.55rem 0.7rem; font-size: 0.88rem; }
+}
+.alerts-title { display: inline-flex; align-items: center; gap: 0.45rem; }
+.alerts-bang { display: inline-flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 999px; background: #c62828; color: #ffffff; font-weight: 900; font-size: 0.85rem; line-height: 1; }
+.holiday-editor { background: #ffffff; border: 1px solid #dce5dc; border-radius: 13px; padding: 1.1rem; display: grid; gap: 0.9rem; }
+.holiday-editor h3 { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.status-pill { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.05em; border-radius: 999px; padding: 0.15rem 0.55rem; }
+.status-pill.on { background: #dcfce7; color: #166534; }
+.status-pill.off { background: #ffedd5; color: #9a3412; }
+.holiday-switch { display: flex; align-items: center; gap: 0.6rem; padding: 0.85rem 1rem; border: 1px solid #e6a1a1; border-radius: 11px; background: #fff5f5; font-weight: 700; cursor: pointer; }
+.holiday-switch.is-on { border-color: #86c79b; background: #f0fdf4; }
+.holiday-switch input { width: 1.2rem; height: 1.2rem; }
+.holiday-editor-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.holiday-ok { color: #166534; font-weight: 600; }
+.link-button { background: none; border: 0; padding: 0; color: #166534; font: inherit; text-decoration: underline; cursor: pointer; }

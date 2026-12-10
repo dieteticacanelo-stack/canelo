@@ -5,6 +5,7 @@ import AdminPanel from "./components/AdminPanel";
 import { getPromoStateForProduct } from "./components/AdminPromoTools";
 import ProductCard from "./components/ProductCard";
 import HolidayBanner from "./components/HolidayBanner";
+import HolidayEditor from "./components/HolidayEditor";
 import GranolaLineCard from "./components/GranolaLineCard";
 import FlavorLineCard from "./components/FlavorLineCard";
 import FlavorPickerPanel from "./components/FlavorPickerPanel";
@@ -96,6 +97,15 @@ const PRODUCTS_STORAGE_KEY = "canelo.products";
 const PRODUCTS_VERSION_STORAGE_KEY = "canelo.products-version";
 const PRODUCTS_DATA_VERSION = 16;
 const ADMIN_SESSION_STORAGE_KEY = "canelo.admin-session";
+
+// Pestañas de Gestión (opción A)
+const GESTION_TABS = [
+  { id: "hoy", icon: "🔔", label: "Hoy" },
+  { id: "productos", icon: "📦", label: "Productos" },
+  { id: "tienda", icon: "🛒", label: "Tienda web" },
+  { id: "fiestas", icon: "🎄", label: "Fiestas" },
+  { id: "sistema", icon: "🖥️", label: "Sistema del local" },
+];
 const ENABLE_REMOTE_ADMIN_WRITES = import.meta.env.VITE_ENABLE_REMOTE_ADMIN_WRITES !== "false";
 
 const DEFAULT_CATEGORIES = [
@@ -256,6 +266,7 @@ export default function App() {
     loadStoredData(ADMIN_SESSION_STORAGE_KEY, false)
   );
   const [activeView, setActiveView] = useState("catalogo");
+  const [gestionTab, setGestionTab] = useState("hoy");
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [expandedAdminCategories, setExpandedAdminCategories] = useState(() => new Set());
   const [isCategoryToolsOpen, setIsCategoryToolsOpen] = useState(false);
@@ -1920,27 +1931,63 @@ export default function App() {
         )}
 
         {isAdmin && activeView === "gestion" && (
-          <AlertsPanel
-            onCountChange={setAlertCount}
-            refreshKey={alertsRefreshKey}
-            onOpenSystemItems={(request) => setSyncFocus({ ...request, nonce: Date.now() })}
-            onOpenProduct={handleOpenProductFromAlert}
-            onOpenOrders={handleOpenOrdersFromAlert}
-            onCatalogChanged={() => refreshCatalogFromApi()}
+          <div className="gestion-tabs-bar">
+            <div className="gestion-tabs" role="tablist" aria-label="Secciones de Gestión">
+              {GESTION_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={gestionTab === t.id}
+                  className={`gestion-tab ${gestionTab === t.id ? "active" : ""}`}
+                  onClick={() => setGestionTab(t.id)}
+                >
+                  <span aria-hidden="true">{t.icon}</span> {t.label}
+                  {t.id === "hoy" && alertCount > 0 && <span className="header-tab-badge">{alertCount}</span>}
+                </button>
+              ))}
+            </div>
+            <button className="button" type="button" onClick={handleAdminLogout}>
+              Cerrar sesión
+            </button>
+          </div>
+        )}
+
+        {isAdmin && activeView === "gestion" && (
+          <div hidden={gestionTab !== "hoy"}>
+            <AlertsPanel
+              onCountChange={setAlertCount}
+              refreshKey={alertsRefreshKey}
+              onOpenSystemItems={(request) => {
+                setSyncFocus({ ...request, nonce: Date.now() });
+                setGestionTab("sistema");
+              }}
+              onOpenProduct={handleOpenProductFromAlert}
+              onOpenOrders={handleOpenOrdersFromAlert}
+              onCatalogChanged={() => refreshCatalogFromApi()}
+            />
+          </div>
+        )}
+
+        {isAdmin && activeView === "gestion" && gestionTab === "tienda" && (
+          <>
+            <ShippingEditor />
+            <AnnouncementsEditor announcements={announcements} onSaved={setAnnouncements} />
+            <SiteContentEditor site={site} onSaved={setSite} />
+          </>
+        )}
+
+        {isAdmin && activeView === "gestion" && gestionTab === "fiestas" && (
+          <HolidayEditor
+            site={site}
+            onSaved={setSite}
+            products={products}
+            categories={allCategories}
+            onGoToAnnouncements={() => setGestionTab("tienda")}
           />
         )}
 
-        {isAdmin && activeView === "gestion" && <ShippingEditor />}
-
-        {isAdmin && activeView === "gestion" && (
-          <SiteContentEditor site={site} onSaved={setSite} products={products} categories={allCategories} />
-        )}
-
-        {isAdmin && activeView === "gestion" && (
-          <AnnouncementsEditor announcements={announcements} onSaved={setAnnouncements} />
-        )}
-
-        {isAdmin && activeView === "gestion" && (
+        {isAdmin && activeView === "gestion" && gestionTab === "sistema" && (
           <SystemSyncPanel
             focus={syncFocus}
             products={products}
@@ -1951,10 +1998,14 @@ export default function App() {
           />
         )}
 
-        {isAdmin && activeView === "gestion" && (
+        {isAdmin && activeView === "gestion" && (gestionTab === "hoy" || gestionTab === "productos") && (
           <AdminPanel
+            part={gestionTab === "hoy" ? "hoy" : "productos"}
             products={products}
-            onOpenSystemItems={(request) => setSyncFocus({ ...request, nonce: Date.now() })}
+            onOpenSystemItems={(request) => {
+              setSyncFocus({ ...request, nonce: Date.now() });
+              setGestionTab("sistema");
+            }}
             allCategories={allCategories}
             storeFilterCategories={storeFilterCategories}
             shelfCategories={shelfCategories}

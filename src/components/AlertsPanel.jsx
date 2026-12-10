@@ -16,7 +16,8 @@ const ICON = { red: "🔴", orange: "🟠" };
 const money = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 
 export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSystemItems, onOpenProduct, onOpenOrders, onCatalogChanged }) {
-  const [isOpen, setIsOpen] = useState(true);
+  // Cerrada al abrir Gestión: el signo rojo avisa si hay algo para revisar
+  const [isOpen, setIsOpen] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -139,7 +140,15 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
 
   return (
     <CollapsibleSection
-      title={active.length ? `Alertas · ${active.length}` : "Alertas · todo en orden"}
+      title={
+        active.length ? (
+          <span className="alerts-title">
+            <span className="alerts-bang" aria-label="Hay alertas">!</span> Alertas · {active.length}
+          </span>
+        ) : (
+          "Alertas · todo en orden"
+        )
+      }
       isOpen={isOpen}
       onToggle={() => setIsOpen((v) => !v)}
       className={`alerts-section ${active.some((a) => a.severity === "red") ? "has-red" : active.length ? "has-orange" : ""}`}

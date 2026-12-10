@@ -204,6 +204,7 @@ function CategoryAdminRow({
 }
 
 export default function AdminPanel({
+  part = "todo",
   onOpenSystemItems,
   products,
   allCategories,
@@ -337,12 +338,6 @@ export default function AdminPanel({
 
   return (
     <section className="admin-section">
-      <div className="admin-header">
-        <h2>Gestión</h2>
-        <button className="button" type="button" onClick={onLogout}>
-          Cerrar sesión
-        </button>
-      </div>
       {isReadOnly && (
         <p className="admin-error">
           La API de catálogo no está disponible. La gestión está en modo solo lectura.
@@ -350,6 +345,7 @@ export default function AdminPanel({
       )}
       {isMutating && <p className="field-label">Guardando cambios...</p>}
 
+      {part !== "productos" && (
       <CollapsibleSection
         className="orders-section"
         title="Pedidos recientes"
@@ -410,7 +406,10 @@ export default function AdminPanel({
           </ul>
         )}
       </CollapsibleSection>
+      )}
 
+      {part !== "hoy" && (
+      <>
       <CatalogImportPanel
         isActionDisabled={isActionDisabled}
         isCatalogApiAvailable={isCatalogApiAvailable}
@@ -739,6 +738,8 @@ export default function AdminPanel({
           })}
         </div>
       </section>
+      </>
+      )}
 
       {editingProductDraft && editingProductId && (
         <ProductEditModal
