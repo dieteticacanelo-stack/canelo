@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminPanel from "./components/AdminPanel";
 import { getPromoStateForProduct } from "./components/AdminPromoTools";
 import ProductCard from "./components/ProductCard";
+import HolidayBanner from "./components/HolidayBanner";
 import GranolaLineCard from "./components/GranolaLineCard";
 import FlavorLineCard from "./components/FlavorLineCard";
 import FlavorPickerPanel from "./components/FlavorPickerPanel";
@@ -1815,6 +1816,8 @@ export default function App() {
               </div>
             )}
 
+            {site.decor?.navidad && route.kind === "home" && <HolidayBanner banner={site.decor.banner} />}
+
             <section className="category-admin-section">
           <CatalogCategorySearch
             searchValue={categorySearch}
@@ -1930,7 +1933,7 @@ export default function App() {
         {isAdmin && activeView === "gestion" && <ShippingEditor />}
 
         {isAdmin && activeView === "gestion" && (
-          <SiteContentEditor site={site} onSaved={setSite} products={products} />
+          <SiteContentEditor site={site} onSaved={setSite} products={products} categories={allCategories} />
         )}
 
         {isAdmin && activeView === "gestion" && (

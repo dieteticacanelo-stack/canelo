@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import CollapsibleSection from "./CollapsibleSection";
 import ContentPage from "./ContentPage";
 import { saveSiteRequest } from "../api/adminCatalog";
-import { MENU_TYPES, sanitizeSite, slugify } from "../utils/siteContent";
+import { DEFAULT_BANNER, MENU_TYPES, sanitizeSite, slugify } from "../utils/siteContent";
 
 const FIXED_TYPES = new Set(["home", "shop", "offers"]);
 
@@ -15,7 +15,7 @@ function uniqueSlug(base, pages) {
 
 const TAG_SUGERENCIAS = ["Ideal para regalar", "Para la mesa navideña", "Regalo saludable", "Edición fiestas", "Sin TACC para las fiestas"];
 
-export default function SiteContentEditor({ site, onSaved, products = [] }) {
+export default function SiteContentEditor({ site, onSaved, products = [], categories = [] }) {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState(site);
   const [editingPage, setEditingPage] = useState(null);
@@ -32,8 +32,13 @@ export default function SiteContentEditor({ site, onSaved, products = [] }) {
     () => [...products].sort((a, b) => a.name.localeCompare(b.name, "es")).map((p) => ({ id: p.id, name: p.name })),
     [products]
   );
-  const decor = draft.decor ?? { navidad: false, tags: [] };
-  const setDecor = (patch) => setDraft((d) => ({ ...d, decor: { ...(d.decor ?? { navidad: false, tags: [] }), ...patch } }));
+  const decor = { navidad: false, tags: [], banner: DEFAULT_BANNER, ...(draft.decor ?? {}) };
+  const setDecor = (patch) => setDraft((d) => ({ ...d, decor: { navidad: false, tags: [], banner: DEFAULT_BANNER, ...(d.decor ?? {}), ...patch } }));
+  const setBanner = (patch) => setDecor({ banner: { ...decor.banner, ...patch } });
+  const linkOptions = [
+    { value: "#/ofertas", label: "Ofertas" },
+    ...categories.map((c) => ({ value: `#/categoria/${c}`, label: `Categoría: ${c}` })),
+  ];
   const setTag = (i, patch) => setDecor({ tags: decor.tags.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(site), [draft, site]);
@@ -256,9 +261,42 @@ export default function SiteContentEditor({ site, onSaved, products = [] }) {
           <legend>Decoración de fiestas 🎄</legend>
           <label className="stock-toggle">
             <input type="checkbox" checked={decor.navidad} onChange={(e) => setDecor({ navidad: e.target.checked })} />
-            <span>Mostrar la decoración navideña (guirnalda de luces y etiquetas)</span>
+            <span>Mostrar la decoración navideña (franja roja, nieve, banner y etiquetas)</span>
           </label>
-          <small>Los textos de la franja de arriba se cambian en “Anuncios”. Al apagar la decoración, las etiquetas se esconden pero quedan guardadas.</small>
+          <small>Los textos de la franja de arriba se cambian en “Anuncios”. Al apagar la decoración se esconde todo, pero queda guardado para el año que viene.</small>
+
+          <p className="field-label">Banner rojo (arriba del catálogo, en el inicio)</p>
+          <label className="stock-toggle">
+            <input type="checkbox" checked={decor.banner.show} onChange={(e) => setBanner({ show: e.target.checked })} />
+            <span>Mostrar el banner</span>
+          </label>
+          {[
+            ["kicker", "Texto chico de arriba", 40],
+            ["title", "Título", 80],
+            ["text", "Texto", 240],
+            ["button", "Texto del botón (vacío = sin botón)", 40],
+          ].map(([key, label, max]) => (
+            <label key={key} className="site-editor-field">
+              <span>{label}</span>
+              {key === "text" ? (
+                <textarea rows={2} maxLength={max} value={decor.banner[key]} onChange={(e) => setBanner({ [key]: e.target.value })} />
+              ) : (
+                <input type="text" maxLength={max} value={decor.banner[key]} onChange={(e) => setBanner({ [key]: e.target.value })} />
+              )}
+            </label>
+          ))}
+          <label className="site-editor-field">
+            <span>El botón lleva a…</span>
+            <select value={decor.banner.link} onChange={(e) => setBanner({ link: e.target.value })}>
+              <option value="">Ningún lado (sin botón)</option>
+              {!linkOptions.some((o) => o.value === decor.banner.link) && decor.banner.link && (
+                <option value={decor.banner.link}>{decor.banner.link}</option>
+              )}
+              {linkOptions.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          </label>
           <p className="field-label">Etiquetas en productos</p>
           <datalist id="decor-tag-sugerencias">
             {TAG_SUGERENCIAS.map((t) => <option key={t} value={t} />)}

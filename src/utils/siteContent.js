@@ -20,6 +20,16 @@ export const DEFAULT_LEGAL = {
   dataFiscalImg: "",
 };
 
+// Banner de fiestas (se edita en Gestión → Menú y páginas → Decoración de fiestas)
+export const DEFAULT_BANNER = {
+  show: true,
+  kicker: "Navidad en Canelo",
+  title: "Regalá salud esta Navidad",
+  text: "Frutos secos, mixes, chocolates y opciones sin TACC: ideas ricas para regalar o para tu mesa de fiestas.",
+  button: "Ver ideas para regalar",
+  link: "#/ofertas",
+};
+
 export const DEFAULT_SITE = {
   legal: DEFAULT_LEGAL,
   menu: [
@@ -143,8 +153,18 @@ export function sanitizeSite(raw) {
   };
   const rawDecor = base.decor && typeof base.decor === "object" ? base.decor : {};
   const seen = new Set();
+  const rb = rawDecor.banner && typeof rawDecor.banner === "object" ? rawDecor.banner : DEFAULT_BANNER;
+  const link = str(rb.link, 300).trim();
   const decor = {
     navidad: rawDecor.navidad === true,
+    banner: {
+      show: rb.show !== false,
+      kicker: str(rb.kicker, 40),
+      title: str(rb.title, 80),
+      text: str(rb.text, 240),
+      button: str(rb.button, 40),
+      link: link.startsWith("#/") || /^https:\/\//i.test(link) ? link : "",
+    },
     tags: (Array.isArray(rawDecor.tags) ? rawDecor.tags : [])
       .map((t) => ({ productId: str(t?.productId, 120).trim(), text: str(t?.text, 40).trim() }))
       .filter((t) => t.productId && !seen.has(t.productId) && seen.add(t.productId))

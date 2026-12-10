@@ -23,3 +23,12 @@ describe("decoración de fiestas", () => {
     expect(giftTagsById({ ...site, decor: { ...site.decor, navidad: false } }).size).toBe(0);
   });
 });
+
+describe("banner de fiestas", () => {
+  it("trae textos por defecto y no acepta links raros", () => {
+    const site = sanitizeSite({ ...DEFAULT_SITE, decor: { navidad: true, banner: { title: "Hola", link: "javascript:alert(1)" } } });
+    expect(site.decor.banner.title).toBe("Hola");
+    expect(site.decor.banner.link).toBe("");
+    expect(sanitizeSite(DEFAULT_SITE).decor.banner.title).toBe("Regalá salud esta Navidad");
+  });
+});
