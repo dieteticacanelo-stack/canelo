@@ -268,8 +268,32 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(() =>
     loadStoredData(ADMIN_SESSION_STORAGE_KEY, false)
   );
-  const [activeView, setActiveView] = useState("catalogo");
-  const [gestionTab, setGestionTab] = useState("hoy");
+  // Al recargar la página, si estabas en Gestión volvés a Gestión (y a la misma pestaña)
+  const [activeView, setActiveView] = useState(() => {
+    try {
+      return loadStoredData(ADMIN_SESSION_STORAGE_KEY, false) && window.sessionStorage.getItem("canelo.vista") === "gestion"
+        ? "gestion"
+        : "catalogo";
+    } catch {
+      return "catalogo";
+    }
+  });
+  const [gestionTab, setGestionTab] = useState(() => {
+    try {
+      const saved = window.sessionStorage.getItem("canelo.gestion-tab");
+      return GESTION_TABS.some((t) => t.id === saved) ? saved : "hoy";
+    } catch {
+      return "hoy";
+    }
+  });
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem("canelo.vista", activeView);
+      window.sessionStorage.setItem("canelo.gestion-tab", gestionTab);
+    } catch {
+      // sin almacenamiento: no pasa nada, solo no se recuerda
+    }
+  }, [activeView, gestionTab]);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [expandedAdminCategories, setExpandedAdminCategories] = useState(() => new Set());
   const [isCategoryToolsOpen, setIsCategoryToolsOpen] = useState(false);
