@@ -2307,12 +2307,12 @@ html {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.85rem 0.2rem;
+  padding: 1.2rem 0.2rem;
   border: 0;
   background: transparent;
   color: #ffffff;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-decoration: none;
@@ -2803,13 +2803,11 @@ html {
 .holiday-banner {
   position: relative;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0 0 1rem;
-  padding: 1.6rem 2.1rem 2rem;
-  border-radius: 16px;
+  /* de lado a lado de la pantalla, pegado a la barra del menú */
+  width: 100vw;
+  margin: -1.25rem calc(50% - 50vw) 1.25rem;
+  padding: 1.8rem 1.2rem 2.2rem;
+  border-radius: 0;
   color: #ffffff;
   background: url("/images/nieve-banner.svg") 0 0 / 220px 220px, linear-gradient(120deg, #b71c1c, #c62828 60%, #a31515);
   box-shadow: 0 8px 24px rgba(183, 28, 28, 0.25);
@@ -2823,6 +2821,7 @@ html {
   height: 16px;
   background: radial-gradient(circle at 12px 16px, #ffffff 12px, transparent 12.5px) 0 0 / 26px 16px repeat-x;
 }
+.holiday-banner-inner { position: relative; z-index: 1; max-width: 1160px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .holiday-banner-text { position: relative; z-index: 1; min-width: 0; }
 .holiday-banner-kicker { margin: 0 0 0.45rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #f9e2a0; }
 .holiday-banner h2 { margin: 0 0 0.4rem; font-size: 2.1rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #ffffff; }
@@ -2832,6 +2831,7 @@ html {
 .holiday-banner-gift { width: 180px; flex: none; position: relative; z-index: 1; margin-bottom: 0.4rem; }
 @media (max-width: 640px) {
   .holiday-banner { padding: 1.2rem 1.1rem 1.7rem; }
+  .holiday-banner-inner { display: block; }
   .holiday-banner h2 { font-size: 1.5rem; padding-right: 4.6rem; }
   .holiday-banner-kicker { padding-right: 4.6rem; }
   .holiday-banner-body { font-size: 0.85rem; }

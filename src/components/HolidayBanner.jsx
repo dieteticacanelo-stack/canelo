@@ -4,6 +4,7 @@ export default function HolidayBanner({ banner }) {
   const external = /^https:\/\//i.test(banner.link ?? "");
   return (
     <section className="holiday-banner" aria-label="Fiestas">
+      <div className="holiday-banner-inner">
       <div className="holiday-banner-text">
         {banner.kicker && (
           <p className="holiday-banner-kicker">
@@ -19,6 +20,7 @@ export default function HolidayBanner({ banner }) {
         )}
       </div>
       <img className="holiday-banner-gift" src="/images/regalo.svg" alt="" aria-hidden="true" />
+      </div>
     </section>
   );
 }
