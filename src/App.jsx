@@ -157,6 +157,7 @@ function loadStoredData(storageKey, fallback) {
 
 export default function App() {
   const [isCartOpen, setCartOpen] = useState(false);
+  const [isNavOpen, setIsNavOpen] = useState(false);
   const [isCartBadgeBumping, setIsCartBadgeBumping] = useState(false);
   const prevTotalItemsRef = useRef(0);
   const {
@@ -1779,18 +1780,104 @@ export default function App() {
     <div className={`app-container${site.decor?.navidad ? " decor-navidad" : ""}`}>
       <AnnouncementBar announcements={announcements} />
       <header className="site-header">
-        <h1 className="site-brand">
-          <picture>
-            <source srcSet="/images/logo-canelo-2026.webp" type="image/webp" />
-            <img
-              className="site-brand-logo"
-              src="/images/logo-canelo-2026.png"
-              alt="Canelo Tienda Saludable"
-              width={268}
-              height={80}
-            />
-          </picture>
-        </h1>
+        <div className="site-header-row">
+          {activeView === "catalogo" && (
+            <button
+              type="button"
+              className="site-header-icon site-header-menu"
+              aria-label={isNavOpen ? "Cerrar menú" : "Abrir menú"}
+              aria-expanded={isNavOpen}
+              onClick={() => setIsNavOpen((v) => !v)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {isNavOpen ? (
+                  <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                ) : (
+                  <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                )}
+              </svg>
+            </button>
+          )}
+          {activeView === "catalogo" && (
+            <form
+              className="site-header-search"
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                document.querySelector(".category-admin-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="m20 20-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <input
+                type="search"
+                value={categorySearch}
+                placeholder="¿Qué estás buscando?"
+                aria-label="Buscar productos"
+                onChange={(e) => {
+                  setCategorySearch(e.target.value);
+                  if (route.kind !== "home" && route.kind !== "category") window.location.hash = "#/";
+                }}
+              />
+            </form>
+          )}
+          <h1 className="site-brand">
+            <a href="#/" aria-label="Canelo Tienda Saludable, inicio">
+              <picture>
+                <source srcSet="/images/logo-canelo-2026.webp" type="image/webp" />
+                <img
+                  className="site-brand-logo"
+                  src="/images/logo-canelo-2026.png"
+                  alt="Canelo Tienda Saludable"
+                  width={268}
+                  height={80}
+                />
+              </picture>
+            </a>
+          </h1>
+          {activeView === "catalogo" && (
+            <div className="site-header-right">
+              <span className="site-header-address">España 353, Alta Gracia</span>
+              <a
+                className="site-header-icon site-header-social"
+                href="https://www.instagram.com/canelo.tiendasaludable/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram de Canelo"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" />
+                </svg>
+              </a>
+              {whatsappPhone && (
+                <a
+                  className="site-header-icon site-header-social"
+                  href={`https://wa.me/${whatsappPhone}?text=${encodeURIComponent("Hola, tengo una consulta sobre la tienda Canelo.")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="WhatsApp de Canelo"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3Z" />
+                  </svg>
+                </a>
+              )}
+              <button
+                type="button"
+                className="site-header-icon site-header-cart"
+                onClick={() => setCartOpen(true)}
+                aria-label={`Abrir carrito, ${totals.totalItems} productos`}
+              >
+                <ShoppingCart aria-hidden="true" />
+                {totals.totalItems > 0 && <span className="site-header-cart-badge">{totals.totalItems}</span>}
+              </button>
+            </div>
+          )}
+        </div>
 
         {isAdmin && (
           <nav className="header-tabs" role="tablist" aria-label="Vistas de la tienda">
@@ -1819,7 +1906,7 @@ export default function App() {
       </header>
 
       {activeView === "catalogo" && (
-        <SiteNav menu={site.menu} categories={allCategories} route={route} />
+        <SiteNav menu={site.menu} categories={allCategories} route={route} mobileOpen={isNavOpen} onMobileOpenChange={setIsNavOpen} />
       )}
 
       <main>

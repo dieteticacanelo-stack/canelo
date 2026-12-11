@@ -2,8 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { routeHref } from "../utils/siteContent";
 
 // Barra negra de navegación: Inicio, Tienda (con categorías), Ofertas y páginas.
-export default function SiteNav({ menu, categories, route }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
+export default function SiteNav({ menu, categories, route, mobileOpen: openProp, onMobileOpenChange }) {
+  const [openState, setOpenState] = useState(false);
+  // el botón ☰ del encabezado puede abrir el menú en el celular
+  const mobileOpen = openProp ?? openState;
+  const setMobileOpen = (v) => {
+    const next = typeof v === "function" ? v(mobileOpen) : v;
+    if (onMobileOpenChange) onMobileOpenChange(next);
+    else setOpenState(next);
+  };
   const [shopOpen, setShopOpen] = useState(false);
   const navRef = useRef(null);
   const canHover = typeof window !== "undefined" && window.matchMedia?.("(hover: hover)").matches;
