@@ -1,5 +1,5 @@
 ﻿import { ShoppingCart } from "lucide-react";
-import CatalogCategorySearch from "./components/CatalogCategorySearch";
+import CategoryCards from "./components/CategoryCards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminPanel from "./components/AdminPanel";
 import { getPromoStateForProduct } from "./components/AdminPromoTools";
@@ -262,7 +262,6 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState("Todas");
   const [categorySearch, setCategorySearch] = useState("");
   const [selectedProductId, setSelectedProductId] = useState(null);
-  const [isCategorySuggestionsOpen, setIsCategorySuggestionsOpen] = useState(false);
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [adminUserInput, setAdminUserInput] = useState("");
   const [adminError, setAdminError] = useState("");
@@ -764,30 +763,6 @@ export default function App() {
   const collapseAllAdminCategories = useCallback(() => {
     setExpandedAdminCategories(new Set());
   }, []);
-
-  const catalogSearchSuggestions = useMemo(() => {
-    const normalizedSearch = categorySearch.trim().toLowerCase();
-
-    const categoryMatches = normalizedSearch
-      ? allCategories.filter((category) => category.toLowerCase().includes(normalizedSearch))
-      : allCategories;
-
-    const productMatches = normalizedSearch
-      ? catalogProducts
-          .filter(
-            (product) =>
-              product.name.toLowerCase().includes(normalizedSearch) ||
-              product.category.toLowerCase().includes(normalizedSearch)
-          )
-          .slice(0, 12)
-      : [];
-
-    return { categories: categoryMatches, products: productMatches };
-  }, [allCategories, categorySearch, catalogProducts]);
-
-  const hasCatalogSearchSuggestions =
-    catalogSearchSuggestions.categories.length > 0 ||
-    catalogSearchSuggestions.products.length > 0;
 
   const promoProduct = useMemo(
     () => products.find((product) => product.id === promoProductId) ?? null,
@@ -1667,21 +1642,16 @@ export default function App() {
     }
 
     setSelectedCategory(category);
-    setCategorySearch(category);
-  };
-
-  const handleProductSelect = (product) => {
-    setSelectedProductId(product.id);
-    setSelectedCategory("Todas");
-    setCategorySearch(product.name);
-    setIsCategorySuggestionsOpen(false);
+    setCategorySearch("");
+    requestAnimationFrame(() =>
+      document.querySelector(".category-section")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    );
   };
 
   const handleResetCatalogView = useCallback(() => {
     setSelectedCategory("Todas");
     setCategorySearch("");
     setSelectedProductId(null);
-    setIsCategorySuggestionsOpen(false);
   }, []);
 
   useEffect(() => {
@@ -1772,11 +1742,6 @@ export default function App() {
     visibleProducts.length,
   ]);
 
-  const showSearchNoMatches =
-    isCategorySuggestionsOpen &&
-    categorySearch.trim().length > 0 &&
-    !hasCatalogSearchSuggestions;
-
   return (
     <div className={`app-container${site.decor?.navidad ? " decor-navidad" : ""}`}>
       <AnnouncementBar announcements={announcements} />
@@ -1805,7 +1770,7 @@ export default function App() {
               role="search"
               onSubmit={(e) => {
                 e.preventDefault();
-                document.querySelector(".category-admin-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                document.querySelector(".category-section, .catalog-empty-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1819,6 +1784,8 @@ export default function App() {
                 aria-label="Buscar productos"
                 onChange={(e) => {
                   setCategorySearch(e.target.value);
+                  setSelectedProductId(null);
+                  if (e.target.value.trim()) setSelectedCategory("Todas");
                   if (route.kind !== "home" && route.kind !== "category") window.location.hash = "#/";
                 }}
               />
@@ -1951,42 +1918,16 @@ export default function App() {
 
             {site.decor?.navidad && route.kind === "home" && <HolidayBanner banner={site.decor.banner} />}
 
-            <section className="category-admin-section">
-          <CatalogCategorySearch
-            searchValue={categorySearch}
-            onSearchChange={(value) => {
-              setCategorySearch(value);
-              setSelectedProductId(null);
-            }}
-            isOpen={isCategorySuggestionsOpen}
-            onOpenChange={setIsCategorySuggestionsOpen}
-            suggestions={catalogSearchSuggestions}
-            hasSuggestions={hasCatalogSearchSuggestions}
-            showNoMatches={showSearchNoMatches}
-            onSelectCategory={handleCategorySelect}
-            onSelectProduct={handleProductSelect}
-          >
-            <div className="category-scroll" aria-label="Lista de categorías">
-              <button
-                type="button"
-                className={`category-chip ${selectedCategory === "Todas" ? "active" : ""}`}
-                onClick={() => handleCategorySelect("Todas")}
-              >
-                Todas
-              </button>
-              {visibleCategoryChips.map((category) => (
-                <button
-                  key={category}
-                  type="button"
-                  className={`category-chip ${selectedCategory === category ? "active" : ""}`}
-                  onClick={() => handleCategorySelect(category)}
-                >
-                  {category}
-                </button>
-              ))}
-            </div>
-          </CatalogCategorySearch>
-        </section>
+            {route.kind !== "offers" && (
+              <CategoryCards
+                categories={visibleCategoryChips}
+                products={catalogProducts}
+                selected={selectedCategory}
+                search={categorySearch}
+                onSelect={handleCategorySelect}
+                onClearSearch={() => setCategorySearch("")}
+              />
+            )}
 
 
         <div aria-live="polite" aria-atomic="true" className="catalog-status-region">
