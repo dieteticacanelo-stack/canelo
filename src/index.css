@@ -3078,3 +3078,11 @@ html {
     grid-template-columns: 1fr;
   }
 }
+
+/* Carrito: el panel entero baja con el dedo; la lista de productos no se achica (antes quedaba tapada por el formulario) */
+.cart-drawer > .cart-list,
+.cart-drawer > .checkout {
+  flex-shrink: 0;
+  overflow: visible;
+  max-height: none;
+}
