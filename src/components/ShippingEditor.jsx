@@ -15,7 +15,7 @@ async function request(method, body) {
   return payload;
 }
 
-export default function ShippingEditor() {
+export default function ShippingEditor({ onSaved } = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const [config, setConfig] = useState(null);
   const [notify, setNotify] = useState({ ntfyTopic: "" });
@@ -54,6 +54,7 @@ export default function ShippingEditor() {
       setConfig(sanitizeShipping(p.shipping));
       setNotify(p.notify);
       setMessage("Guardado: ya se aplica en el carrito.");
+      onSaved?.();
     } catch (err) {
       setError(err.message);
     } finally {

@@ -1,6 +1,9 @@
 ﻿import { ShoppingCart } from "lucide-react";
 import CategoryCards from "./components/CategoryCards";
 import StoreFiltersEditor from "./components/StoreFiltersEditor";
+import AnnouncementIssues from "./components/AnnouncementIssues";
+import { checkAnnouncements } from "./utils/announcementCheck";
+import { fetchCheckoutConfig } from "./api/checkout";
 import { findFilter, productInFilter } from "./utils/storeFilters";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminPanel from "./components/AdminPanel";
@@ -250,6 +253,16 @@ export default function App() {
   const [products, setProducts] = useState([]);
   const [syncLinks, setSyncLinks] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
+  // Gestión: revisar que la barra de novedades diga lo mismo que cobra la tienda
+  const [storeCheckConfig, setStoreCheckConfig] = useState(null);
+  const [announcementsEditorSignal, setAnnouncementsEditorSignal] = useState(0);
+  const [dismissedAnnouncementChecks, setDismissedAnnouncementChecks] = useState(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem("canelo.avisos-barra-ok") || "[]");
+    } catch {
+      return [];
+    }
+  });
   const [site, setSite] = useState(() => sanitizeSite(DEFAULT_SITE));
   const giftTags = useMemo(() => giftTagsById(site), [site]);
   const whatsappPhone = useMemo(() => storePhone(site), [site]);
@@ -297,6 +310,33 @@ export default function App() {
       // sin almacenamiento: no pasa nada, solo no se recuerda
     }
   }, [activeView, gestionTab]);
+
+  useEffect(() => {
+    if (!isAdmin || activeView !== "gestion") return;
+    let cancelled = false;
+    fetchCheckoutConfig().then((cfg) => {
+      if (!cancelled && cfg) setStoreCheckConfig(cfg);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, activeView, gestionTab, announcements]);
+
+  const announcementChecks = useMemo(
+    () => checkAnnouncements(announcements, storeCheckConfig, dismissedAnnouncementChecks),
+    [announcements, storeCheckConfig, dismissedAnnouncementChecks]
+  );
+  const announcementIssueCount = announcementChecks.filter((r) => !r.ok && !r.dismissed).length;
+  const dismissAnnouncementCheck = (text) =>
+    setDismissedAnnouncementChecks((prev) => {
+      const next = [...new Set([...prev, text])].slice(-30);
+      try {
+        window.localStorage.setItem("canelo.avisos-barra-ok", JSON.stringify(next));
+      } catch {
+        /* sin almacenamiento */
+      }
+      return next;
+    });
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [expandedAdminCategories, setExpandedAdminCategories] = useState(() => new Set());
   const [isCategoryToolsOpen, setIsCategoryToolsOpen] = useState(false);
@@ -2024,6 +2064,9 @@ export default function App() {
                 >
                   <span aria-hidden="true">{t.icon}</span> {t.label}
                   {t.id === "hoy" && alertCount > 0 && <span className="header-tab-badge">{alertCount}</span>}
+                  {t.id === "tienda" && announcementIssueCount > 0 && (
+                    <span className="gestion-tab-bang" title="La barra de novedades no coincide con la tienda">!</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -2051,8 +2094,20 @@ export default function App() {
 
         {isAdmin && activeView === "gestion" && gestionTab === "tienda" && (
           <>
-            <ShippingEditor />
-            <AnnouncementsEditor announcements={announcements} onSaved={setAnnouncements} />
+            <AnnouncementIssues
+              results={announcementChecks}
+              announcements={announcements}
+              onSaved={setAnnouncements}
+              onDismiss={dismissAnnouncementCheck}
+              onEdit={() => {
+                setAnnouncementsEditorSignal((n) => n + 1);
+                requestAnimationFrame(() =>
+                  document.querySelector(".announcements-editor-section")?.scrollIntoView({ behavior: "smooth", block: "start" })
+                );
+              }}
+            />
+            <ShippingEditor onSaved={() => fetchCheckoutConfig().then((cfg) => cfg && setStoreCheckConfig(cfg))} />
+            <AnnouncementsEditor announcements={announcements} onSaved={setAnnouncements} openSignal={announcementsEditorSignal} />
             <OrderMessageEditor site={site} onSaved={setSite} />
             <SiteContentEditor site={site} onSaved={setSite} />
           </>

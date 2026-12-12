@@ -5,8 +5,12 @@ import { saveAnnouncementsRequest } from "../api/adminCatalog";
 
 const ICONS = ["🚚", "💳", "🎁", "🏷️", "⚡", "🌱", "📦", "⭐", "🔥", "💵"];
 
-export default function AnnouncementsEditor({ announcements, onSaved }) {
+export default function AnnouncementsEditor({ announcements, onSaved, openSignal = 0 }) {
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (openSignal) setIsOpen(true);
+  }, [openSignal]);
   const [rows, setRows] = useState([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
