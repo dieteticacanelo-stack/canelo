@@ -27,7 +27,7 @@ export default function SiteContentEditor({ site, onSaved }) {
     if (isOpen) setDraft(site);
   }, [isOpen, site]);
 
-  const dirty = useMemo(() => JSON.stringify({ ...draft, decor: site.decor }) !== JSON.stringify(site), [draft, site]);
+  const dirty = useMemo(() => JSON.stringify({ ...draft, decor: site.decor, orderMessage: site.orderMessage }) !== JSON.stringify(site), [draft, site]);
 
   const setMenu = (fn) => setDraft((d) => ({ ...d, menu: fn(d.menu) }));
   const updateItem = (index, patch) => setMenu((menu) => menu.map((m, i) => (i === index ? { ...m, ...patch } : m)));
@@ -80,7 +80,7 @@ export default function SiteContentEditor({ site, onSaved }) {
     setMessage("");
     try {
       // la decoración de fiestas se edita en su propia pestaña: siempre mandamos la que está guardada
-      const saved = sanitizeSite(await saveSiteRequest(sanitizeSite({ ...draft, decor: site.decor })));
+      const saved = sanitizeSite(await saveSiteRequest(sanitizeSite({ ...draft, decor: site.decor, orderMessage: site.orderMessage })));
       onSaved?.(saved);
       setDraft(saved);
       setMessage("Guardado: ya se ve en la página.");

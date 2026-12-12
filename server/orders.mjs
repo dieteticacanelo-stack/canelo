@@ -58,6 +58,7 @@ function normalizeWhatsAppCustomer(raw) {
     dni: t(raw.dni, 15).replace(/\D/g, "") || null,
     notes: t(raw.notes, 500) || null,
     shippingCost: Math.max(0, Math.round(Number(raw.shippingCost) || 0)),
+    declaredTotal: Math.round(Number(raw.total) || 0),
     shipping: {
       method: raw.method === "delivery" ? "delivery" : "pickup",
       label: t(raw.shippingLabel, 120),
@@ -68,6 +69,44 @@ function normalizeWhatsAppCustomer(raw) {
       apartment: t(raw.apartment, 60),
     },
   };
+}
+
+// Número de pedido correlativo (#1001, #1002...). Se crea solo la primera vez.
+let orderNumberReady = null;
+function ensureOrderNumber(sql) {
+  if (!orderNumberReady) {
+    orderNumberReady = (async () => {
+      await sql`CREATE SEQUENCE IF NOT EXISTS orders_number_seq START WITH 1001`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_number BIGINT`;
+    })().catch((err) => {
+      orderNumberReady = null;
+      throw err;
+    });
+  }
+  return orderNumberReady;
+}
+
+async function assignOrderNumber(sql, orderId) {
+  try {
+    await ensureOrderNumber(sql);
+    const rows = await sql`
+      UPDATE orders SET order_number = nextval('orders_number_seq')
+      WHERE id = ${orderId} AND order_number IS NULL
+      RETURNING order_number
+    `;
+    const n = Number(rows[0]?.order_number);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch (err) {
+    console.warn("[orders] No se pudo asignar número de pedido:", err?.message);
+    return null;
+  }
+}
+
+// Total con descuento o recargo por medio de pago (el mismo que ve el cliente), dentro de un margen razonable.
+function orderTotal(total, extra) {
+  const fallback = total + extra.shippingCost;
+  const declared = extra.declaredTotal;
+  return declared > 0 && declared >= total * 0.5 && declared <= (total + extra.shippingCost) * 1.5 ? declared : fallback;
 }
 
 export async function createOrder({
@@ -89,7 +128,7 @@ export async function createOrder({
                             shipping, shipping_cost, notes, status, payment_method)
         VALUES (
           ${orderId}, ${normalizeText(customerName) || null}, ${normalizeText(customerPhone) || null},
-          ${extra.email}, ${extra.dni}, ${subtotal}, ${total + extra.shippingCost},
+          ${extra.email}, ${extra.dni}, ${subtotal}, ${orderTotal(total, extra)},
           ${JSON.stringify(extra.shipping)}::jsonb, ${extra.shippingCost}, ${extra.notes},
           'sent_whatsapp', 'whatsapp'
         )
@@ -136,8 +175,11 @@ export async function createOrder({
     `;
   }
 
+  const orderNumber = await assignOrderNumber(sql, orderId);
+
   return {
     id: orderId,
+    orderNumber,
     customerName: normalizeText(customerName) || null,
     customerPhone: normalizeText(customerPhone) || null,
     subtotal,
@@ -153,6 +195,17 @@ export async function listOrders({ limit = 50 } = {}) {
 
   let orderRows;
   try {
+    orderRows = await sql`
+      SELECT id, order_number, customer_name, customer_phone, customer_email, customer_dni, subtotal, total, status, created_at,
+             shipping, shipping_cost, notes, payment_method, payment_status, mp_payment_id, paid_amount, paid_at
+      FROM orders
+      ORDER BY created_at DESC
+      LIMIT ${safeLimit}
+    `;
+  } catch {
+    orderRows = null;
+  }
+  if (!orderRows) try {
     orderRows = await sql`
       SELECT id, customer_name, customer_phone, customer_email, customer_dni, subtotal, total, status, created_at,
              shipping, shipping_cost, notes, payment_method, payment_status, mp_payment_id, paid_amount, paid_at
@@ -197,6 +250,7 @@ export async function listOrders({ limit = 50 } = {}) {
 
   return orderRows.map((row) => ({
     id: row.id,
+    orderNumber: row.order_number ? Number(row.order_number) : null,
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
     subtotal: row.subtotal,

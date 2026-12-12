@@ -12,76 +12,71 @@ describe("whatsapp utils", () => {
     expect(formatPrice(1500)).toContain("500");
   });
 
-  it("builds order message with BMP symbols", () => {
+  it("arma el pedido con número, ticket alineado y datos", () => {
     const message = buildWhatsAppMessage({
+      orderNumber: 1001,
+      date: new Date("2026-12-12T12:49:00Z"),
+      storeAddress: "España 353, Alta Gracia, Córdoba",
       customer: {
-        name: "Ana",
-        phone: "351 1234567",
-        method: "delivery",
-        dni: "30111222",
-        street: "Av. Rivadavia 4521",
-        apartment: "2B",
-        city: "Córdoba",
-        postalCode: "5000",
-        province: "Córdoba",
-        shippingCost: 6500,
-        shippingLabel: "Envío a domicilio · Provincia de Córdoba",
-        total: 8500,
+        name: "Juan Cruz",
+        phone: "3547 53-2289",
+        method: "pickup",
+        paymentLabel: "Transferencia",
+        paymentDiscount: 1815,
+        paymentPromo: "5% pagando con efectivo o transferencia",
+        total: 34485,
       },
       items: [
-        {
-          name: "Almendra",
-          presentation: "1kg",
-          quantity: 2,
-          unitPrice: 1000,
-        },
+        { name: "Arándanos", presentation: "250 g", quantity: 1, unitPrice: 7300 },
+        { name: "Almendras californianas", presentation: "500 g", quantity: 1, unitPrice: 15400 },
       ],
-      totals: { total: 2000 },
+      totals: { total: 22700 },
     });
 
     expect(message).toBe(
       [
-        "¡Hola! Les mando el pedido que armé en la web de Canelo ♥:",
+        "¡Hola! Les mando el pedido que armé en la web de Canelo 🧡:",
         "",
-        "Almendra (1kg) x2 → $2.000",
+        "🛒 *Pedido web #1001 · Canelo*",
+        "_Sáb 12/12 · 9:49_",
+        "```--------------------------------",
+        " 1 Arándanos 250g         $7.300",
+        " 1 Almendras",
+        "   californianas 500g    $15.400",
+        "--------------------------------",
+        "   Subtotal              $22.700",
+        "   Desc. 5% transf.      -$1.815",
+        "   Retiro en local        Gratis",
+        "================================",
+        "   TOTAL                 $34.485",
+        "================================```",
         "",
-        "Subtotal: $2.000",
-        "Envío: $6.500 (Provincia de Córdoba)",
-        "Total: $8.500",
+        "💳 *Pago:* transferencia",
+        "👤 *Cliente:* Juan Cruz",
+        "📞 3547 53-2289",
+        "📍 *Retira en:* España 353, Alta Gracia",
         "",
-        "Pago: efectivo o transferencia",
-        "",
-        "Mis datos:",
-        "Nombre: Ana",
-        "Teléfono: 351 1234567",
-        "DNI: 30111222",
-        "Dirección: Av. Rivadavia 4521, 2B",
-        "Córdoba (5000), Córdoba",
-        "",
-        "¡Avísenme cómo seguimos!",
+        "¡Gracias! Les escribo para confirmar 🙌",
       ].join("\n")
     );
-    expect(message).not.toMatch(/\u{1F000}/u);
+    for (const line of message.split("```")[1].split("\n")) expect(line.length).toBeLessThanOrEqual(32);
   });
 
-  it("incluye cantidad y descuento en cada línea del pedido", () => {
+  it("sin número de pedido, sin emojis y con saludo propio", () => {
     const message = buildWhatsAppMessage({
-      customerName: "Ana",
-      customerPhone: "Av. Rivadavia 4521",
-      items: [
-        {
-          name: "Almendra",
-          presentation: "500g",
-          quantity: 2,
-          unitPrice: 14400,
-          listPrice: 16000,
-          discountPercent: 10,
-        },
-      ],
-      totals: { total: 28800 },
+      config: { greeting: "Hola Canelo", closing: "", emojis: false },
+      customer: { name: "Ana", phone: "351", method: "delivery", street: "Belgrano 120", city: "Villa María", postalCode: "5900", province: "Córdoba", shippingCost: 6500, total: 8500, dni: "30111222" },
+      items: [{ name: "Almendra", presentation: "500g", quantity: 2, unitPrice: 1000, listPrice: 1250, discountPercent: 20 }],
+      totals: { total: 2000 },
     });
-
-    expect(message).toContain("Almendra (500g) x2 → $28.800 (10% OFF)");
+    expect(message.startsWith("Hola Canelo\n\n*Pedido web · Canelo*")).toBe(true);
+    expect(message).toContain("   20% OFF");
+    expect(message).toContain("   Envío                  $6.500");
+    expect(message).toContain("*Teléfono:* 351");
+    expect(message).toContain("*DNI:* 30111222");
+    expect(message).toContain("*Envío a:* Belgrano 120, Villa María (5900), Córdoba");
+    expect(message).not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(message.trimEnd().endsWith("Córdoba")).toBe(true);
   });
 
   it("encodes text as UTF-8 percent escapes", () => {
@@ -122,7 +117,7 @@ describe("envío a coordinar", () => {
       items: [{ name: "Maní", presentation: "500gr", quantity: 1, unitPrice: 5000 }],
       totals: { total: 5000 },
     });
-    expect(msg).toContain("Envío: a coordinar por WhatsApp");
-    expect(msg).toContain("Total (sin envío): $5.000");
+    expect(msg).toContain("   Envío             a coordinar");
+    expect(msg).toContain("   TOTAL s/envío          $5.000");
   });
 });

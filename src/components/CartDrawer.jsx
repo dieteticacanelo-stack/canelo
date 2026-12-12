@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createOrder } from "../api/orders";
 import { runWhatsAppCheckout } from "../utils/cartWhatsAppCheckout";
-import { buildWhatsAppMessage, formatPrice, openWhatsAppLink } from "../utils/whatsapp";
+import { buildWhatsAppMessage, formatPrice, openWhatsAppLink, prepareWhatsAppWindow } from "../utils/whatsapp";
 import CartItemPricing from "./CartItemPricing";
 import CheckoutForm from "./CheckoutForm";
 import { fetchCheckoutConfig, startMercadoPagoCheckout } from "../api/checkout";
@@ -11,6 +11,8 @@ import { DEFAULT_SHIPPING, sanitizeShipping } from "../../shared/shipping.mjs";
 
 export default function CartDrawer({
   whatsappPhone = "",
+  orderMessage,
+  storeAddress = "",
   isOpen,
   onClose,
   items,
@@ -40,26 +42,44 @@ export default function CartDrawer({
     };
   }, [isOpen]);
 
-  const handleWhatsAppCheckout = (customer) => {
+  const handleWhatsAppCheckout = async (customer) => {
+    if (busy || !items.length) return;
+    const orderItems = items;
+    const orderTotals = totals;
+    const targetWindow = prepareWhatsAppWindow();
+    setBusy(true);
+    // Primero guardamos el pedido para tener el número (#1001...). Si tarda o falla, sale igual sin número.
+    let orderNumber = null;
+    try {
+      const order = await Promise.race([
+        createOrder({ customerName: customer.name, customerPhone: customer.phone, customer, items: orderItems }),
+        new Promise((resolve) => setTimeout(() => resolve(null), 4000)),
+      ]);
+      orderNumber = order?.orderNumber ?? null;
+    } catch (err) {
+      console.warn("[orders] No se pudo registrar el pedido:", err);
+    }
+    setBusy(false);
+
     const didCheckout = runWhatsAppCheckout({
-      items,
+      items: orderItems,
       onSavePreviousCart,
       clearCart,
     });
     if (!didCheckout) {
+      targetWindow?.close();
       return;
     }
 
-    const message = buildWhatsAppMessage({ customer, items, totals });
-    openWhatsAppLink({ phoneNumber: whatsappPhone, message });
-    void createOrder({
-      customerName: customer.name,
-      customerPhone: customer.phone,
+    const message = buildWhatsAppMessage({
       customer,
-      items,
-    }).catch((err) => {
-      console.warn("[orders] No se pudo registrar el pedido:", err);
+      items: orderItems,
+      totals: orderTotals,
+      orderNumber,
+      config: orderMessage,
+      storeAddress,
     });
+    openWhatsAppLink({ phoneNumber: whatsappPhone, message, targetWindow });
     onClose();
   };
 

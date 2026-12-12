@@ -1,6 +1,8 @@
 // Menú de navegación y páginas de contenido (Quiénes somos, Políticas, Preguntas frecuentes...).
 // Todo se edita desde Gestión → "Menú y páginas". Estos son los valores iniciales.
 
+import { sanitizeOrderMessage } from "./whatsapp";
+
 const WHATSAPP_PHONE = import.meta.env.VITE_WHATSAPP_PHONE?.replace(/\D/g, "") || "";
 
 export const MENU_TYPES = {
@@ -172,7 +174,7 @@ export function sanitizeSite(raw) {
       .filter((t) => t.productId && !seen.has(t.productId) && seen.add(t.productId))
       .slice(0, 200),
   };
-  return { legal, menu, pages, decor };
+  return { legal, menu, pages, decor, orderMessage: sanitizeOrderMessage(base.orderMessage) };
 }
 
 // Etiquetas de fiestas por producto (solo si la decoración está prendida)

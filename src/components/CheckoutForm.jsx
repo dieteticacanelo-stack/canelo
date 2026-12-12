@@ -296,7 +296,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], re
           </>
         )}
         <button type="button" className="button whatsapp" disabled={busy} onClick={() => submit("whatsapp")}>
-          Pedir por WhatsApp
+          {busy ? "Preparando tu pedido…" : "Pedir por WhatsApp"}
         </button>
       </div>
     </div>

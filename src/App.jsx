@@ -18,6 +18,7 @@ import SiteNav from "./components/SiteNav";
 import ContentPage from "./components/ContentPage";
 import ArrepentimientoPage from "./components/ArrepentimientoPage";
 import OrderStatusPage from "./components/OrderStatusPage";
+import OrderMessageEditor from "./components/OrderMessageEditor";
 import SiteContentEditor from "./components/SiteContentEditor";
 import ShippingEditor from "./components/ShippingEditor";
 import AlertsPanel from "./components/AlertsPanel";
@@ -2097,6 +2098,7 @@ export default function App() {
           <>
             <ShippingEditor />
             <AnnouncementsEditor announcements={announcements} onSaved={setAnnouncements} />
+            <OrderMessageEditor site={site} onSaved={setSite} />
             <SiteContentEditor site={site} onSaved={setSite} />
           </>
         )}
@@ -2251,6 +2253,8 @@ export default function App() {
 
       <CartDrawer
         whatsappPhone={whatsappPhone}
+        orderMessage={site?.orderMessage}
+        storeAddress={site?.legal?.domicilio}
         isOpen={isCartOpen}
         onClose={() => setCartOpen(false)}
         items={items}

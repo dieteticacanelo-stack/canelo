@@ -362,7 +362,10 @@ export default function AdminPanel({
             {orders.map((order) => (
               <li key={order.id} className="admin-order-item">
                 <div className="admin-order-header">
-                  <strong>{formatPrice(order.total)}</strong>
+                  <strong>
+                    {order.orderNumber ? <span className="admin-order-number">#{order.orderNumber}</span> : null}
+                    {formatPrice(order.total)}
+                  </strong>
                   <span>
                     {new Date(order.createdAt).toLocaleString("es-AR", {
                       dateStyle: "short",
