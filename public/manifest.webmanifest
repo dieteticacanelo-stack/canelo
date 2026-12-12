@@ -5,25 +5,19 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f6f8f6",
-  "theme_color": "#166534",
+  "theme_color": "#0c5921",
   "lang": "es-AR",
   "icons": [
     {
-      "src": "/images/logo-webp.webp",
-      "sizes": "512x512",
-      "type": "image/webp",
-      "purpose": "any"
-    },
-    {
-      "src": "/images/logo-png.png",
-      "sizes": "512x512",
+      "src": "/images/icono-canelo-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/images/logo-jpeg.jpeg",
+      "src": "/images/icono-canelo-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
     }
   ]

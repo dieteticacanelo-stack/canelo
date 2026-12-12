@@ -1912,7 +1912,7 @@ export default function App() {
       <main>
         {activeView === "catalogo" && route.kind === "arrepentimiento" && <ArrepentimientoPage whatsappPhone={whatsappPhone} />}
         {activeView === "catalogo" && route.kind === "page" && (
-          <ContentPage page={site.pages[route.slug]} />
+          <ContentPage page={site.pages[route.slug]} storePhone={whatsappPhone} />
         )}
 
         {activeView === "catalogo" && route.kind === "order" && (
