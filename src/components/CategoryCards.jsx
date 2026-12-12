@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import { isGlutenFreeFilterCategory, isKetoFilterCategory, isVeganFilterCategory } from "../utils/productCategories";
+import { findFilter, productInFilter } from "../utils/storeFilters";
 
-function belongs(product, category) {
+function belongs(product, category, filters) {
+  const filter = findFilter(filters, category);
+  if (filter) return productInFilter(product, filter);
   if (isVeganFilterCategory(category)) return product.isVegan;
   if (isKetoFilterCategory(category)) return product.isKeto;
   if (isGlutenFreeFilterCategory(category)) return product.isGlutenFree || product.category === category;
@@ -9,10 +12,10 @@ function belongs(product, category) {
 }
 
 // Foto de la categoría: la del primer producto con foto (preferimos uno con stock).
-export function categoryImages(categories, products) {
+export function categoryImages(categories, products, filters = []) {
   const map = {};
   for (const category of categories) {
-    const list = products.filter((p) => p.image && belongs(p, category));
+    const list = products.filter((p) => p.image && belongs(p, category, filters));
     const best = list.find((p) => !p.outOfStock) ?? list[0];
     map[category] = best?.image ?? "";
   }
@@ -20,9 +23,9 @@ export function categoryImages(categories, products) {
 }
 
 // Inicio: "Comprar por categoría" con tarjetas grandes (3 por fila en el celu, 6 en la compu).
-export default function CategoryCards({ categories, products, selected, search, onSelect, onClearSearch }) {
+export default function CategoryCards({ categories, products, filters = [], selected, search, onSelect, onClearSearch }) {
   const [expanded, setExpanded] = useState(false);
-  const images = useMemo(() => categoryImages(categories, products), [categories, products]);
+  const images = useMemo(() => categoryImages(categories, products, filters), [categories, products, filters]);
   const query = String(search ?? "").trim();
 
   if (query) {

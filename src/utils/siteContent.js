@@ -2,6 +2,7 @@
 // Todo se edita desde Gestión → "Menú y páginas". Estos son los valores iniciales.
 
 import { sanitizeOrderMessage } from "./whatsapp";
+import { sanitizeFilters } from "./storeFilters";
 
 const WHATSAPP_PHONE = import.meta.env.VITE_WHATSAPP_PHONE?.replace(/\D/g, "") || "";
 
@@ -174,7 +175,7 @@ export function sanitizeSite(raw) {
       .filter((t) => t.productId && !seen.has(t.productId) && seen.add(t.productId))
       .slice(0, 200),
   };
-  return { legal, menu, pages, decor, orderMessage: sanitizeOrderMessage(base.orderMessage) };
+  return { legal, menu, pages, decor, orderMessage: sanitizeOrderMessage(base.orderMessage), filters: sanitizeFilters(base.filters) };
 }
 
 // Etiquetas de fiestas por producto (solo si la decoración está prendida)

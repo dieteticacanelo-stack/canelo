@@ -3237,3 +3237,252 @@ html {
     overflow-wrap: anywhere;
   }
 }
+
+/* Gestión → Filtros de tienda */
+.store-filter {
+  border: 1px solid #dfe5e0;
+  border-radius: 12px;
+  background: #fff;
+  margin-bottom: 0.6rem;
+}
+.store-filter.is-open {
+  border: 2px solid #f28c28;
+}
+.store-filter-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+}
+.store-filter-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0.2rem 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+.store-filter-toggle b {
+  display: block;
+  font-size: 1rem;
+}
+.store-filter-toggle small {
+  color: #6b776f;
+}
+.store-filter-icon {
+  font-size: 1.4rem;
+}
+.store-filter-caret {
+  color: #6b776f;
+  width: 1rem;
+  text-align: center;
+}
+.store-filter-switch {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+.store-filter-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.store-filter-switch > span[aria-hidden] {
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: #cfd8d2;
+  position: relative;
+  transition: background 0.15s;
+}
+.store-filter-switch > span[aria-hidden]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #fff;
+  transition: left 0.15s;
+}
+.store-filter-switch input:checked + span {
+  background: #0c5921;
+}
+.store-filter-switch input:checked + span::after {
+  left: 21px;
+}
+.store-filter-switch input:focus-visible + span {
+  outline: 3px solid #f28c28;
+  outline-offset: 2px;
+}
+.store-filter-body {
+  border-top: 1px solid #eef1ee;
+  padding: 0.75rem;
+  display: grid;
+  gap: 0.7rem;
+}
+.store-filter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.store-filter-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-right: auto;
+}
+.store-filter-icons button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #dfe5e0;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+.store-filter-icons button.active {
+  border: 2px solid #0c5921;
+  background: #eaf3ec;
+}
+.store-filter-rename,
+.store-filter-confirm {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.store-filter-rename input {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #cfd8d2;
+  border-radius: 8px;
+  font: inherit;
+}
+.store-filter-del {
+  color: #b42318;
+  border-color: #f3c9c4;
+}
+.store-filter-note,
+.store-filter-hint {
+  margin: 0;
+  color: #6b776f;
+  font-size: 0.85rem;
+}
+.store-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.store-filter-chip {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  background: #eaf3ec;
+  color: #0c5921;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.store-filter-chip:hover {
+  background: #fde7e4;
+  color: #b42318;
+}
+.store-filter-chip.is-locked {
+  cursor: default;
+  background: #f1f3f1;
+  color: #4d5b52;
+}
+.store-filter-empty {
+  color: #6b776f;
+  font-size: 0.9rem;
+}
+.store-filter-search {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.store-filter-search input {
+  flex: 1 1 220px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #cfd8d2;
+  border-radius: 8px;
+  font: inherit;
+}
+.store-filter-search select {
+  padding: 0.55rem;
+  border: 1px solid #cfd8d2;
+  border-radius: 8px;
+  font: inherit;
+  background: #fff;
+}
+.store-filter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #e2e8e3;
+  border-radius: 10px;
+  max-height: 340px;
+  overflow: auto;
+}
+.store-filter-list li + li {
+  border-top: 1px solid #eef1ee;
+}
+.store-filter-list label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.7rem;
+  cursor: pointer;
+}
+.store-filter-list li.store-filter-empty {
+  padding: 0.6rem 0.7rem;
+}
+.store-filter-list img,
+.store-filter-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: contain;
+  background: #f4f6f4;
+  flex: none;
+}
+.store-filter-list small {
+  margin-left: auto;
+  color: #6b776f;
+  font-size: 0.78rem;
+  text-align: right;
+}
+.store-filter-new {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  padding: 0.6rem;
+  border: 1.5px dashed #0c5921;
+  border-radius: 12px;
+}
+.store-filter-new input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #cfd8d2;
+  border-radius: 8px;
+  font: inherit;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

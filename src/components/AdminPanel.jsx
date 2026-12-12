@@ -209,6 +209,7 @@ export default function AdminPanel({
   products,
   allCategories,
   storeFilterCategories,
+  storeFiltersEditor = null,
   shelfCategories,
   onMoveShelfCategory,
   productCategoryOptions,
@@ -442,35 +443,7 @@ export default function AdminPanel({
           </form>
           {categoryAdminError && <p className="admin-error">{categoryAdminError}</p>}
 
-          {storeFilterCategories.length > 0 && (
-            <div className="category-admin-block">
-              <h3 className="category-admin-block-title">Filtros de tienda</h3>
-              <p className="category-admin-block-hint">
-                Siempre aparecen primero en el catálogo. No se reordenan.
-              </p>
-              <ul className="category-list">
-                {storeFilterCategories.map((category) => (
-                  <CategoryAdminRow
-                    key={category}
-                    category={category}
-                    categoryProductCount={categoryProductCount}
-                    normalizeCategoryName={normalizeCategoryName}
-                    editingCategory={editingCategory}
-                    editingCategoryValue={editingCategoryValue}
-                    onEditingCategoryValueChange={onEditingCategoryValueChange}
-                    onSaveCategory={onSaveCategory}
-                    onCancelEditCategory={onCancelEditCategory}
-                    onStartEditCategory={onStartEditCategory}
-                    onDeleteCategory={onDeleteCategory}
-                    isActionDisabled={isActionDisabled}
-                    isMutating={isMutating}
-                    showReorder={false}
-                    showEdit={false}
-                  />
-                ))}
-              </ul>
-            </div>
-          )}
+          {storeFiltersEditor}
 
           <div className="category-admin-block">
             <h3 className="category-admin-block-title">Categorías de estante</h3>

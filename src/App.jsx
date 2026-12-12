@@ -1,5 +1,7 @@
 ﻿import { ShoppingCart } from "lucide-react";
 import CategoryCards from "./components/CategoryCards";
+import StoreFiltersEditor from "./components/StoreFiltersEditor";
+import { findFilter, productInFilter } from "./utils/storeFilters";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminPanel from "./components/AdminPanel";
 import { getPromoStateForProduct } from "./components/AdminPromoTools";
@@ -605,6 +607,9 @@ export default function App() {
     [categoryRows, products]
   );
 
+  // Filtros de tienda (Gestión → Productos → Filtros de tienda)
+  const storeFilters = useMemo(() => site.filters ?? [], [site]);
+
   const storeFilterCategories = useMemo(
     () => allCategories.filter((category) => isStoreFilterCategory(category)),
     [allCategories]
@@ -634,11 +639,11 @@ export default function App() {
   }, [route]);
 
   useEffect(() => {
-    if (selectedCategory !== "Todas" && !allCategories.includes(selectedCategory)) {
+    if (selectedCategory !== "Todas" && !allCategories.includes(selectedCategory) && !findFilter(storeFilters, selectedCategory)) {
       setSelectedCategory("Todas");
       setCategorySearch("");
     }
-  }, [allCategories, selectedCategory]);
+  }, [allCategories, selectedCategory, storeFilters]);
 
   useEffect(() => {
     if (!items.length) {
@@ -676,7 +681,10 @@ export default function App() {
       filtered = filtered.filter(productHasOffer);
     }
 
-    if (selectedCategory !== "Todas") {
+    const selectedFilter = selectedCategory !== "Todas" ? findFilter(storeFilters, selectedCategory) : null;
+    if (selectedFilter) {
+      filtered = filtered.filter((product) => productInFilter(product, selectedFilter));
+    } else if (selectedCategory !== "Todas") {
       if (isVeganFilterCategory(selectedCategory)) {
         filtered = filtered.filter((product) => product.isVegan);
       } else if (isGlutenFreeFilterCategory(selectedCategory)) {
@@ -698,7 +706,7 @@ export default function App() {
     }
 
     return filtered;
-  }, [catalogProducts, selectedCategory, selectedProductId, categorySearch, route]);
+  }, [catalogProducts, selectedCategory, selectedProductId, categorySearch, route, storeFilters]);
 
   const sortCategoryEntries = useCallback(
     (entries) =>
@@ -798,18 +806,23 @@ export default function App() {
       if (product.isGlutenFree && !isGlutenFreeFilterCategory(normalizedCategory)) {
         acc[GLUTEN_FREE_FILTER_CATEGORY] = (acc[GLUTEN_FREE_FILTER_CATEGORY] ?? 0) + 1;
       }
+      for (const filter of storeFilters) {
+        if (!filter.builtin && productInFilter(product, filter)) acc[filter.name] = (acc[filter.name] ?? 0) + 1;
+      }
       return acc;
     }, {});
-  }, [catalogProducts]);
+  }, [catalogProducts, storeFilters]);
 
-  const visibleCategoryChips = useMemo(
-    () =>
-      allCategories.filter((category) => {
-        const count = categoryProductCount[category] ?? 0;
-        return count > 0;
-      }),
-    [allCategories, categoryProductCount]
-  );
+  // Inicio: primero los filtros visibles (en el orden de Gestión), después las categorías
+  const visibleCategoryChips = useMemo(() => {
+    const filters = storeFilters
+      .filter((f) => f.visible && (categoryProductCount[f.name] ?? 0) > 0)
+      .map((f) => f.name);
+    const shelves = allCategories.filter(
+      (category) => !isStoreFilterCategory(category) && (categoryProductCount[category] ?? 0) > 0
+    );
+    return [...filters, ...shelves];
+  }, [allCategories, categoryProductCount, storeFilters]);
 
   const ensureCatalogApiWritable = () => {
     if (!ENABLE_REMOTE_ADMIN_WRITES) {
@@ -1921,6 +1934,7 @@ export default function App() {
             {route.kind !== "offers" && (
               <CategoryCards
                 categories={visibleCategoryChips}
+                filters={storeFilters}
                 products={catalogProducts}
                 selected={selectedCategory}
                 search={categorySearch}
@@ -2075,6 +2089,15 @@ export default function App() {
             }}
             allCategories={allCategories}
             storeFilterCategories={storeFilterCategories}
+            storeFiltersEditor={
+              <StoreFiltersEditor
+                site={site}
+                onSiteSaved={setSite}
+                products={products}
+                shelfCategories={shelfCategories}
+                onProductsChanged={() => refreshCatalogFromApi()}
+              />
+            }
             shelfCategories={shelfCategories}
             onMoveShelfCategory={handleMoveShelfCategory}
             productCategoryOptions={productCategoryOptions}
