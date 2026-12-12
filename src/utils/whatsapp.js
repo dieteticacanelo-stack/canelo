@@ -62,25 +62,6 @@ function fit(text, max) {
   return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}.`;
 }
 
-// Nombre del producto partido en renglones de 18 letras (sin cortar palabras) para que el ticket no se corra.
-export function ticketItemLines(item) {
-  const pres = String(item.presentation ?? "").replace(/\s+/g, "").trim();
-  const words = `${String(item.name ?? "").trim()} ${pres}`.split(/\s+/).filter(Boolean);
-  const lines = [];
-  let current = "";
-  for (const raw of words) {
-    const word = fit(raw, TICKET.name);
-    if (!current) current = word;
-    else if (`${current} ${word}`.length <= TICKET.name) current = `${current} ${word}`;
-    else {
-      lines.push(current);
-      current = word;
-    }
-  }
-  lines.push(current);
-  return lines.slice(0, 3);
-}
-
 const ticketRow = (left, right) => `${left.padEnd(TICKET.qty + TICKET.name)}${String(right).padStart(TICKET.amount)}`;
 const ticketTotalRow = (label, value) => ticketRow(`${" ".repeat(TICKET.qty)}${fit(label, TICKET.name)}`, value);
 
@@ -127,17 +108,13 @@ export function buildWhatsAppMessage({
   const payKey = String(c.paymentLabel || "").toLowerCase();
   const payShort = SHORT_PAY[payKey] ?? payKey;
 
+  // Productos en letra normal; solo las cuentas van en el ticket (letra de columnas).
+  const productLines = items.map((item) => {
+    const name = [String(item.name ?? "").trim(), String(item.presentation ?? "").replace(/\s+/g, "").trim()].filter(Boolean).join(" ");
+    const promo = itemHasCartDiscount(item) ? ` (${cartItemPromoLabel(item)})` : "";
+    return `• ${item.quantity} × ${name} — ${formatPrice(item.unitPrice * item.quantity)}${promo}`;
+  });
   const ticket = ["-".repeat(TICKET_WIDTH)];
-  for (const item of items) {
-    const nameLines = ticketItemLines(item);
-    nameLines.forEach((text, i) => {
-      const prefix = i === 0 ? `${String(item.quantity).padStart(2)} ` : " ".repeat(TICKET.qty);
-      const isLast = i === nameLines.length - 1;
-      ticket.push(isLast ? ticketRow(`${prefix}${text}`, formatPrice(item.unitPrice * item.quantity)) : `${prefix}${text}`);
-    });
-    if (itemHasCartDiscount(item)) ticket.push(`${" ".repeat(TICKET.qty)}${fit(cartItemPromoLabel(item), TICKET.name)}`);
-  }
-  ticket.push("-".repeat(TICKET_WIDTH));
   ticket.push(ticketTotalRow("Subtotal", formatPrice(totals.total)));
   if (Number(c.paymentDiscount) > 0) {
     const pct = String(c.paymentPromo || "").match(/^(\d+(?:[.,]\d+)?)%/)?.[1];
@@ -156,7 +133,8 @@ export function buildWhatsAppMessage({
   const lines = [];
   if (cfg.greeting.trim()) lines.push(cfg.greeting.trim(), "");
   lines.push(`${e("🛒")}*Pedido web${orderNumber ? ` #${orderNumber}` : ""} · Canelo*`);
-  lines.push(`_${formatOrderDate(date)}_`);
+  lines.push(`_${formatOrderDate(date)}_`, "");
+  lines.push(...productLines, "");
   lines.push(`\`\`\`${ticket.join("\n")}\`\`\``);
   lines.push("");
   lines.push(`${e("💳")}*Pago:* ${payKey || "efectivo o transferencia"}`);

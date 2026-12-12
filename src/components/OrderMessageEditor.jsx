@@ -105,7 +105,7 @@ export default function OrderMessageEditor({ site, onSaved }) {
             Mostrar emojis en los datos (🛒 💳 👤 📞 📍)
           </label>
           <small>
-            El número de pedido, el ticket con los productos y el total se arman solos. Para poner algo en{" "}
+            El número de pedido, la lista de productos y las cuentas con el total se arman solos. Para poner algo en{" "}
             <b>negrita</b> escribilo entre asteriscos: *así*.
           </small>
           <div className="order-message-actions">

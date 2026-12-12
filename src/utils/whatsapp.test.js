@@ -39,11 +39,11 @@ describe("whatsapp utils", () => {
         "",
         "🛒 *Pedido web #1001 · Canelo*",
         "_Sáb 12/12 · 9:49_",
+        "",
+        "• 1 × Arándanos 250g — $7.300",
+        "• 1 × Almendras californianas 500g — $15.400",
+        "",
         "```--------------------------------",
-        " 1 Arándanos 250g         $7.300",
-        " 1 Almendras",
-        "   californianas 500g    $15.400",
-        "--------------------------------",
         "   Subtotal              $22.700",
         "   Desc. 5% transf.      -$1.815",
         "   Retiro en local        Gratis",
@@ -69,8 +69,8 @@ describe("whatsapp utils", () => {
       items: [{ name: "Almendra", presentation: "500g", quantity: 2, unitPrice: 1000, listPrice: 1250, discountPercent: 20 }],
       totals: { total: 2000 },
     });
-    expect(message.startsWith("Hola Canelo\n\n*Pedido web · Canelo*")).toBe(true);
-    expect(message).toContain("   20% OFF");
+    expect(message.startsWith("Hola Canelo\n\n*Pedido web · Canelo*\n")).toBe(true);
+    expect(message).toContain("• 2 × Almendra 500g — $2.000 (20% OFF)");
     expect(message).toContain("   Envío                  $6.500");
     expect(message).toContain("*Teléfono:* 351");
     expect(message).toContain("*DNI:* 30111222");
