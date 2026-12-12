@@ -57,7 +57,15 @@ export default function CategoryCards({ categories, products, selected, search, 
             <span className="category-card-img">
               {images[category] ? <img src={images[category]} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">🌿</span>}
             </span>
-            <span className="category-card-name">{category}</span>
+            <span className="category-card-name">
+              {category.split("/").map((part, i) => (
+                <span key={i}>
+                  {i > 0 && "/"}
+                  {i > 0 && <wbr />}
+                  {part}
+                </span>
+              ))}
+            </span>
           </button>
         ))}
       </div>

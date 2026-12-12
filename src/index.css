@@ -3155,6 +3155,10 @@ html {
   font-weight: 800;
   font-size: 1rem;
   line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.category-card-name > span {
+  display: contents;
 }
 .category-card.active .category-card-name {
   background: #0c5921;
