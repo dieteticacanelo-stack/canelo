@@ -3110,11 +3110,11 @@ html {
   display: flex;
   flex-direction: column;
   padding: 0;
-  border: 2px solid transparent;
+  border: 1px solid #dfe5e0;
   border-radius: 14px;
   overflow: hidden;
   background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   cursor: pointer;
   font: inherit;
   color: inherit;
@@ -3129,14 +3129,15 @@ html {
   outline-offset: 2px;
 }
 .category-card.active {
-  border-color: #0c5921;
+  border-color: #f28c28;
+  box-shadow: 0 0 0 2px #f28c28;
 }
 .category-card-img {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 118px;
-  background: linear-gradient(180deg, #fde7c4 0%, #fff6e8 100%);
+  background: #fff;
   font-size: 2.2rem;
 }
 .category-card-img img {
@@ -3156,12 +3157,14 @@ html {
   font-size: 1rem;
   line-height: 1.2;
   overflow-wrap: anywhere;
+  background: #0c5921;
+  color: #fff;
 }
 .category-card-name > span {
   display: contents;
 }
 .category-card.active .category-card-name {
-  background: #0c5921;
+  background: #f28c28;
   color: #fff;
 }
 .category-cards-actions {

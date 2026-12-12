@@ -43,8 +43,8 @@ export default function CategoryCards({ categories, products, selected, search, 
   const open = expanded || selectedIndex >= 9;
 
   return (
-    <section className="category-cards-section" aria-label="Comprar por categoría">
-      <h2 className="category-cards-title">Comprar por categoría</h2>
+    <section className="category-cards-section" aria-label="Categorías">
+      <h2 className="category-cards-title">Categorías</h2>
       <div className={`category-cards${open ? "" : " is-collapsed"}`}>
         {categories.map((category) => (
           <button
