@@ -3,7 +3,9 @@ import { createBrowserBackHandler } from "../utils/browserBackHandler";
 import { shouldWarnBeforeUnload } from "../utils/resolveBackNavigation";
 
 function pushNavigationState() {
-  window.history.pushState({ caneloNav: true }, "");
+  // conserva el id de la página (cv) para que al volver se recuerde dónde estaba el cliente
+  const current = window.history.state ?? {};
+  window.history.pushState({ ...current, caneloNav: true, base: false }, "");
 }
 
 export default function useBrowserBackNavigation({

@@ -719,7 +719,23 @@ export default function App() {
   );
 
   // Menú: #/categoria/<nombre> elige la categoría; #/ vuelve a "Todas"
+  // Lo que el cliente tenía elegido en cada página (categoría, búsqueda, marca), para devolvérselo al volver atrás
+  const viewSnapshotsRef = useRef(new Map());
   useEffect(() => {
+    if (route.kind === "product") return;
+    viewSnapshotsRef.current.set(route.viewId, { selectedCategory, categorySearch, selectedBrand });
+  }, [route.viewId, route.kind, selectedCategory, categorySearch, selectedBrand]);
+
+  useEffect(() => {
+    const snap = route.isTraverse ? viewSnapshotsRef.current.get(route.viewId) : null;
+    if (snap && (route.kind === "home" || route.kind === "category")) {
+      setSelectedProductId(null);
+      setSelectedCategory(snap.selectedCategory);
+      setCategorySearch(snap.categorySearch);
+      if (snap.selectedCategory !== selectedCategory) restoreBrandRef.current = snap.selectedBrand;
+      setSelectedBrand(snap.selectedBrand);
+      return;
+    }
     if (route.kind === "category") {
       setSelectedProductId(null);
       setSelectedCategory(route.category);
@@ -819,7 +835,12 @@ export default function App() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"));
   }, [catalogProducts, selectedCategory, storeFilters]);
 
+  const restoreBrandRef = useRef(null);
   useEffect(() => {
+    if (restoreBrandRef.current !== null) {
+      restoreBrandRef.current = null;
+      return;
+    }
     setSelectedBrand("");
   }, [selectedCategory]);
 
