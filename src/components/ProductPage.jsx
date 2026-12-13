@@ -18,6 +18,16 @@ import { productGallery, similarProducts } from "../utils/productPage";
 import { mediosTexto } from "../../shared/paymentPromos.mjs";
 import { quoteShipping } from "../../shared/shipping.mjs";
 
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+// "durante diciembre" si la promo termina el último día del mes; si no, "hasta el 20/12"
+export function promoPeriod(hasta) {
+  const [y, m, d] = String(hasta ?? "").split("-").map(Number);
+  if (!y || !m || !d) return "";
+  const lastDay = new Date(y, m, 0).getDate();
+  return d === lastDay ? `durante ${MONTHS[m - 1]}` : `hasta el ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+}
+
 let configCache = null;
 function loadConfig() {
   if (!configCache || Date.now() - configCache.at > 5 * 60 * 1000) {
@@ -141,6 +151,8 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
   }, [zoom]);
 
   const pickup = config?.shipping?.pickup;
+  // zona con precio fijo (Alta Gracia) para mostrar antes de que pongan el código postal
+  const localZone = (config?.shipping?.zones ?? []).find((z) => z.enabled !== false && !z.coordinate && z.price > 0) ?? null;
 
   return (
     <div className="product-page">
@@ -190,10 +202,16 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
             </div>
           )}
           {bestPromo && unitPrice > 0 && (
-            <p className="pp-pay-price">
-              💵 {formatPrice(Math.round(unitPrice * (1 - bestPromo.pct / 100)))} pagando con {mediosTexto(bestPromo.medios)}
-              {bestPromo.minMonto > 0 && <small> (en compras desde {formatPrice(bestPromo.minMonto)})</small>}
-            </p>
+            <div className="pp-pay-price">
+              <span className="pp-promo-tag">
+                🏷️ Promo{bestPromo.nombre ? ` ${bestPromo.nombre}` : ""}: {bestPromo.pct}% OFF
+                {bestPromo.hasta ? ` ${promoPeriod(bestPromo.hasta)}` : ""}
+              </span>
+              <p>
+                💵 {formatPrice(Math.round(unitPrice * (1 - bestPromo.pct / 100)))} pagando con {mediosTexto(bestPromo.medios)}
+                {bestPromo.minMonto > 0 && <small> (en compras desde {formatPrice(bestPromo.minMonto)})</small>}
+              </p>
+            </div>
           )}
 
           {hasVariants && (
@@ -287,13 +305,38 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
               />
               <button type="submit" className="button">Calcular envío</button>
             </form>
+            {!quote && localZone && (
+              <p className="pp-quote">
+                <span>
+                  🚚 Envío en {localZone.name}: <b>{formatPrice(localZone.price)}</b>
+                  {localZone.days ? ` · ${localZone.days}` : ""}
+                </span>
+                {localZone.freeFrom > 0 && <span className="pp-free">Envío gratis desde {formatPrice(localZone.freeFrom)}</span>}
+              </p>
+            )}
             {quote && (
               <p className="pp-quote">
-                {quote.ok
-                  ? quote.free || quote.cost === 0
-                    ? `🚚 Envío gratis a ${quote.zone?.name ?? "tu zona"}`
-                    : `🚚 Envío a ${quote.zone?.name ?? "tu zona"}: ${formatPrice(quote.cost)}${quote.zone?.freeFrom ? ` (gratis desde ${formatPrice(quote.zone.freeFrom)})` : ""}`
-                  : "🚚 El envío a esta dirección se coordina por WhatsApp."}
+                {quote.ok ? (
+                  quote.free || quote.cost === 0 ? (
+                    <span className="pp-free">🚚 Envío gratis a {quote.zone?.name ?? "tu zona"}</span>
+                  ) : (
+                    <>
+                      <span>
+                        🚚 Envío a {quote.zone?.name ?? "tu zona"}: <b>{formatPrice(quote.cost)}</b>
+                      </span>
+                      {quote.zone?.freeFrom > 0 && (
+                        <span className="pp-free">Envío gratis desde {formatPrice(quote.zone.freeFrom)}</span>
+                      )}
+                    </>
+                  )
+                ) : (
+                  <>
+                    <span>🚚 El envío a esta dirección se coordina por WhatsApp.</span>
+                    {quote.zone?.freeFrom > 0 && (
+                      <span className="pp-free">Envío gratis desde {formatPrice(quote.zone.freeFrom)}</span>
+                    )}
+                  </>
+                )}
               </p>
             )}
             {pickup?.enabled !== false && (

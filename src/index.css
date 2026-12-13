@@ -3740,8 +3740,21 @@ html {
   font-size: 1.1rem;
 }
 .pp-pay-price {
-  margin: 0;
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
   color: #0c5921;
+  font-weight: 800;
+}
+.pp-pay-price p {
+  margin: 0;
+}
+.pp-promo-tag {
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: #fff1e3;
+  color: #b4560b;
+  font-size: 0.85rem;
   font-weight: 800;
 }
 .pp-pay-price small {
@@ -3875,7 +3888,26 @@ html {
 .pp-quote,
 .pp-pickup {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
+}
+.pp-quote {
+  display: grid;
+  gap: 0.25rem;
+}
+.pp-free {
+  color: #0c5921;
+  font-weight: 800;
+}
+.pp-shipping {
+  padding: 1.1rem 1.2rem;
+}
+.pp-cp input {
+  padding: 0.75rem 0.9rem;
+  font-size: 1.05rem;
+}
+.pp-cp .button {
+  padding: 0.7rem 1rem;
+  font-size: 1rem;
 }
 .pp-pickup {
   display: flex;
