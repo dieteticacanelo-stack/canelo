@@ -2,6 +2,7 @@ import { buildCartPresentationFields } from "./cartItemPricing";
 import { productHasFlavorVariants } from "./sanitizeCatalog";
 import { resolveVariantImage } from "./variantImage.js";
 import { presentationForVariant } from "./variantPrice.js";
+import { stockLimitFields, stripStockFields } from "./cartStock.js";
 
 function cartItemMatchesCatalogSnapshot(item, nextItem) {
   return (
@@ -12,7 +13,9 @@ function cartItemMatchesCatalogSnapshot(item, nextItem) {
     (nextItem.discountPercent ?? null) === (item.discountPercent ?? null) &&
     (nextItem.discountAmount ?? null) === (item.discountAmount ?? null) &&
     (nextItem.offerCondition ?? null) === (item.offerCondition ?? null) &&
-    nextItem.presentation === item.presentation
+    nextItem.presentation === item.presentation &&
+    (nextItem.maxQuantity ?? null) === (item.maxQuantity ?? null) &&
+    (nextItem.groupMax ?? null) === (item.groupMax ?? null)
   );
 }
 
@@ -70,7 +73,8 @@ export function reconcileCartItems(cartItems, products) {
 
       const priceFields = buildCartPresentationFields(presentationForVariant(presentation, variant));
       const nextItem = {
-        ...item,
+        ...stripStockFields(item),
+        ...stockLimitFields(presentation, variant, `${line.id}-${presentation.label}`),
         key: `${variant.id}-${presentation.label}`,
         lineId: line.id,
         flavorLabel: variant.label,
@@ -106,7 +110,8 @@ export function reconcileCartItems(cartItems, products) {
 
     const priceFields = buildCartPresentationFields(presentation);
     const nextItem = {
-      ...item,
+      ...stripStockFields(item),
+      ...stockLimitFields(presentation),
       key: `${product.id}-${presentation.label}`,
       name: product.name,
       image: product.image,

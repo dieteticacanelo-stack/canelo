@@ -230,18 +230,21 @@ export function applySyncState(products, links) {
           if (!agg.visible) return null;
           // disponibilidad por tamaño: un sabor puede estar en "1u" pero no en "Caja 12u"
           const availability = {};
+          const lowStockBy = {};
           for (const presentation of presentations) {
             const combo = states.filter((l) => l.presentationLabel === presentation.label);
             if (!combo.length) continue;
             const comboAgg = aggregate(combo);
             if (!comboAgg.visible) availability[presentation.label] = "hidden";
             else if (comboAgg.outOfStock) availability[presentation.label] = "out";
+            else if (comboAgg.lowStock) lowStockBy[presentation.label] = comboAgg.lowStock;
           }
           return {
             ...variant,
             // sabor vinculado: manda el sistema (se ignora la marca manual vieja de "sin stock" de la web)
             outOfStock: agg.outOfStock,
             ...(Object.keys(availability).length ? { availability } : {}),
+            ...(Object.keys(lowStockBy).length ? { lowStockBy } : {}),
           };
         })
         .filter(Boolean);

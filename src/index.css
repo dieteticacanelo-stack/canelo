@@ -3565,3 +3565,11 @@ html {
   color: #0c5921;
   font-size: 0.9rem;
 }
+
+.cart-stock-limit {
+  display: block;
+  margin-top: 0.2rem;
+  color: #c62828;
+  font-size: 0.78rem;
+  font-weight: 700;
+}

@@ -1,5 +1,6 @@
 import { buildCartPresentationFields } from "../utils/cartItemPricing";
 import { buildFlavorLineCartItem } from "../utils/flavorLineCart";
+import { clampToStock, maxAllowed, stockLimitFields } from "../utils/cartStock";
 
 export const cartInitialState = {
   items: [],
@@ -11,6 +12,8 @@ export function cartReducer(state, action) {
       const { line, variant, presentation } = action.payload;
       const nextItem = buildFlavorLineCartItem({ line, variant, presentation });
       const existing = state.items.find((item) => item.key === nextItem.key);
+      const limited = { ...(existing ?? {}), ...nextItem, quantity: existing?.quantity ?? 0 };
+      if (maxAllowed(state.items, limited) <= limited.quantity) return state;
 
       if (existing) {
         return {
@@ -31,6 +34,9 @@ export function cartReducer(state, action) {
       const key = `${product.id}-${presentation.label}`;
       const existing = state.items.find((item) => item.key === key);
       const priceFields = buildCartPresentationFields(presentation);
+      const limits = stockLimitFields(presentation);
+      const current = existing?.quantity ?? 0;
+      if (maxAllowed(state.items, { key, ...limits }) <= current) return state;
 
       if (existing) {
         return {
@@ -52,6 +58,7 @@ export function cartReducer(state, action) {
             image: product.image,
             presentation: presentation.label,
             ...priceFields,
+            ...limits,
             quantity: 1,
           },
         ],
@@ -70,7 +77,7 @@ export function cartReducer(state, action) {
       return {
         ...state,
         items: state.items.map((item) =>
-          item.key === key ? { ...item, quantity } : item
+          item.key === key ? { ...item, quantity: Math.max(1, Math.min(quantity, maxAllowed(state.items, item))) } : item
         ),
       };
     }
@@ -82,7 +89,7 @@ export function cartReducer(state, action) {
     case "RECONCILE_WITH_CATALOG":
       return {
         ...state,
-        items: action.payload.items,
+        items: clampToStock(action.payload.items),
       };
     case "CLEAR_CART":
       return cartInitialState;

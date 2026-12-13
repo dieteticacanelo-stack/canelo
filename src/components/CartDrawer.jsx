@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createOrder } from "../api/orders";
 import { runWhatsAppCheckout } from "../utils/cartWhatsAppCheckout";
+import { maxAllowed } from "../utils/cartStock";
 import { buildWhatsAppMessage, formatPrice, openWhatsAppLink, prepareWhatsAppWindow } from "../utils/whatsapp";
 import CartItemPricing from "./CartItemPricing";
 import CheckoutForm from "./CheckoutForm";
@@ -156,10 +157,16 @@ export default function CartDrawer({
                         className="quantity-stepper-button"
                         aria-label={`Sumar una unidad de ${item.name}`}
                         onClick={() => setQuantity(item.key, item.quantity + 1)}
+                        disabled={item.quantity >= maxAllowed(items, item)}
                       >
                         +
                       </button>
                     </div>
+                    {Number.isFinite(maxAllowed(items, item)) && item.quantity >= maxAllowed(items, item) && (
+                      <small className="cart-stock-limit">
+                        {maxAllowed(items, item) === 1 ? "Queda 1 unidad" : `Quedan ${item.quantity} unidades`}
+                      </small>
+                    )}
                     <button className="text-button" onClick={() => removeItem(item.key)}>
                       Quitar
                     </button>

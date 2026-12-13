@@ -44,7 +44,9 @@ export function CartProvider({ children }) {
             (item.discountPercent ?? null) === (current.discountPercent ?? null) &&
             item.image === current.image &&
             item.quantity === current.quantity &&
-            item.presentation === current.presentation
+            item.presentation === current.presentation &&
+            (item.maxQuantity ?? null) === (current.maxQuantity ?? null) &&
+            (item.groupMax ?? null) === (current.groupMax ?? null)
           );
         });
 

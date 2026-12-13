@@ -1,6 +1,7 @@
 import { buildCartPresentationFields } from "./cartItemPricing.js";
 import { resolveVariantImage } from "./variantImage.js";
 import { presentationForVariant } from "./variantPrice.js";
+import { stockLimitFields } from "./cartStock.js";
 
 export function buildFlavorLineCartItem({ line, variant, presentation, quantity = 1 }) {
   return {
@@ -12,6 +13,7 @@ export function buildFlavorLineCartItem({ line, variant, presentation, quantity 
     image: resolveVariantImage(variant, line),
     presentation: presentation.label,
     ...buildCartPresentationFields(presentationForVariant(presentation, variant)),
+    ...stockLimitFields(presentation, variant, `${line.id}-${presentation.label}`),
     quantity,
   };
 }

@@ -3,6 +3,7 @@ import CategoryCards from "./components/CategoryCards";
 import StoreFiltersEditor from "./components/StoreFiltersEditor";
 import AnnouncementIssues from "./components/AnnouncementIssues";
 import { checkAnnouncements } from "./utils/announcementCheck";
+import { maxAllowed, stockLimitFields } from "./utils/cartStock";
 import { fetchCheckoutConfig } from "./api/checkout";
 import { findFilter, productInFilter } from "./utils/storeFilters";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -90,7 +91,7 @@ import {
   resolvePromoPresentationLabel,
   validatePromoDiscountInput,
 } from "./utils/adminPromo";
-import { CART_ADD_TOAST_MESSAGE } from "./utils/cartAddToast";
+import { CART_ADD_TOAST_MESSAGE, CART_NO_MORE_STOCK_MESSAGE } from "./utils/cartAddToast";
 import { createTimedNotice } from "./utils/timedNotice";
 import { describeOptimization, optimizeImageFile } from "./utils/optimizeImage";
 import { buildAdminNewProduct } from "./utils/buildAdminNewProduct";
@@ -211,12 +212,25 @@ export default function App() {
     };
   }, []);
 
+  // Si el sistema avisa "¡Últimas N unidades!", no se pueden cargar más que esas
+  const noMoreStock = useCallback(
+    (key, limits) => {
+      const current = items.find((i) => i.key === key)?.quantity ?? 0;
+      return maxAllowed(items, { key, ...limits }) <= current;
+    },
+    [items]
+  );
+
   const handleAddToCart = useCallback(
     (product, presentation) => {
+      if (noMoreStock(`${product.id}-${presentation.label}`, stockLimitFields(presentation))) {
+        cartAddNoticeRef.current?.show(CART_NO_MORE_STOCK_MESSAGE);
+        return;
+      }
       addItem(product, presentation);
       cartAddNoticeRef.current?.show(CART_ADD_TOAST_MESSAGE);
     },
-    [addItem]
+    [addItem, noMoreStock]
   );
 
   const handleOpenFlavorPicker = useCallback((line) => {
@@ -231,10 +245,15 @@ export default function App() {
 
   const handleAddFlavorLineToCart = useCallback(
     (line, variant, presentation) => {
+      const limits = stockLimitFields(presentation, variant, `${line.id}-${presentation.label}`);
+      if (noMoreStock(`${variant.id}-${presentation.label}`, limits)) {
+        cartAddNoticeRef.current?.show(CART_NO_MORE_STOCK_MESSAGE);
+        return;
+      }
       addFlavorLineItem(line, variant, presentation);
       cartAddNoticeRef.current?.show(CART_ADD_TOAST_MESSAGE);
     },
-    [addFlavorLineItem]
+    [addFlavorLineItem, noMoreStock]
   );
 
   useEffect(() => {
