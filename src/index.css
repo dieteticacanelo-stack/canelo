@@ -4276,3 +4276,110 @@ html {
     min-height: 3.4em;
   }
 }
+
+/* ===== Encabezado (opción A, dic 2026): menú arriba, logo a la izquierda, buscador largo al medio ===== */
+.site-header-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1.6rem;
+}
+.site-header .site-brand {
+  grid-column: 1;
+  grid-row: 1;
+  width: 13.5rem;
+  justify-content: flex-start;
+}
+.site-header-search {
+  grid-column: 2;
+  grid-row: 1;
+  max-width: none;
+  width: 100%;
+  height: 52px;
+  padding: 0 0 0 1.1rem;
+  gap: 0.6rem;
+  border: 2px solid #ffa629;
+  background: #fff6ea;
+  color: #8a6a3c;
+  box-shadow: 0 4px 14px rgba(255, 166, 41, 0.22);
+}
+.site-header-search:focus-within {
+  border-color: #f28c28;
+  box-shadow: 0 0 0 4px rgba(255, 166, 41, 0.25);
+}
+.site-header-search input {
+  font-size: 1rem;
+  color: #1c2b22;
+}
+.site-header-search input::placeholder {
+  color: #7a6a55;
+}
+.site-header-search svg {
+  width: 19px;
+  height: 19px;
+}
+.site-header-search-button {
+  align-self: stretch;
+  margin: -2px -2px -2px 0;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: #0c5921;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.98rem;
+  cursor: pointer;
+}
+.site-header-search-button:hover {
+  background: #0a4a1c;
+}
+.site-header-right {
+  grid-column: 3;
+  grid-row: 1;
+}
+@media (min-width: 761px) {
+  .site-top {
+    display: flex;
+    flex-direction: column;
+  }
+  .site-top > .site-nav {
+    order: -1;
+    margin: -1rem calc(50% - 50vw) 0;
+  }
+  .site-top > .site-nav .site-nav-link {
+    padding: 0.7rem 0.2rem;
+    font-size: 0.82rem;
+  }
+  .site-top > .site-header {
+    margin: 0 calc(50% - 50vw) 1.25rem;
+    padding: 1rem 0;
+  }
+}
+@media (max-width: 1000px) and (min-width: 761px) {
+  .site-header .site-brand {
+    width: 10.5rem;
+  }
+  .site-header-row {
+    gap: 1rem;
+  }
+}
+@media (max-width: 760px) {
+  .site-header-row {
+    grid-template-columns: auto 1fr auto;
+  }
+  .site-header .site-brand {
+    grid-column: 2;
+    justify-content: center;
+  }
+  .site-header-search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 46px;
+  }
+  .site-header-search input {
+    font-size: 0.95rem;
+  }
+  .site-header-search-button {
+    padding: 0 1rem;
+    font-size: 0.9rem;
+  }
+}

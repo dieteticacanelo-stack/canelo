@@ -1917,6 +1917,7 @@ export default function App() {
   return (
     <div className={`app-container${site.decor?.navidad ? " decor-navidad" : ""}${route.kind === "product" ? " is-product-page" : ""}`}>
       <AnnouncementBar announcements={announcements} />
+      <div className="site-top">
       <header className="site-header">
         <div className="site-header-row">
           {activeView === "catalogo" && (
@@ -1952,8 +1953,8 @@ export default function App() {
               <input
                 type="search"
                 value={categorySearch}
-                placeholder="¿Qué estás buscando?"
-                aria-label="Buscar productos"
+                placeholder="Buscá productos o marcas…"
+                aria-label="Buscar productos, marcas o categorías"
                 onChange={(e) => {
                   setCategorySearch(e.target.value);
                   setSelectedProductId(null);
@@ -1961,6 +1962,9 @@ export default function App() {
                   if (route.kind !== "home" && route.kind !== "category") window.location.hash = "#/";
                 }}
               />
+              <button type="submit" className="site-header-search-button">
+                Buscar
+              </button>
             </form>
           )}
           <h1 className="site-brand">
@@ -2048,6 +2052,7 @@ export default function App() {
       {activeView === "catalogo" && (
         <SiteNav menu={site.menu} categories={allCategories} route={route} mobileOpen={isNavOpen} onMobileOpenChange={setIsNavOpen} />
       )}
+      </div>
 
       <main>
         {activeView === "catalogo" && route.kind === "arrepentimiento" && <ArrepentimientoPage whatsappPhone={whatsappPhone} />}
