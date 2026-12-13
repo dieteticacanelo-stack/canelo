@@ -2,6 +2,7 @@ import "dotenv/config";
 import cors from "cors";
 import { getActivePaymentPromos, getRecargos, savePaymentPromos, saveRecargos } from "./paymentPromos.mjs";
 import { getBrandOverrides, getProductInfo, saveProductInfo } from "./productInfo.mjs";
+import { getBannerImage, saveBannerImage } from "./bannerImages.mjs";
 import express from "express";
 import {
   CatalogError,
@@ -125,6 +126,7 @@ app.use("/api/admin/site", express.json({ limit: "400kb" }));
 // (el control real de peso está en catalog.mjs → findOversizedImage).
 app.use(["/api/products", "/api/admin/catalog/import/items"], express.json({ limit: "3mb" }));
 app.use(["/api/pos/push", "/api/pos/import"], express.json({ limit: "12mb" }));
+app.use("/api/admin/banner-img", express.json({ limit: "1.5mb" }));
 app.use(express.json());
 
 function sendApiError(res, err, defaultCode = "internal_error", defaultMessage = "Error interno") {
@@ -939,6 +941,36 @@ async function sendProductImage(req, res, variantId) {
 
 app.get("/api/img/:id", (req, res) => sendProductImage(req, res, null));
 app.get("/api/img/:id/v/:variantId", (req, res) => sendProductImage(req, res, req.params.variantId));
+
+// Banners del inicio: fotos o diseños propios
+app.get("/api/banner-img/:id", async (req, res) => {
+  try {
+    const img = await getBannerImage(req.params.id);
+    if (!img) {
+      res.status(404).end();
+      return;
+    }
+    res.set("Content-Type", img.mime);
+    res.set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+    res.send(img.buffer);
+  } catch (err) {
+    console.error("[api/banner-img]", err);
+    res.status(500).end();
+  }
+});
+
+app.put("/api/admin/banner-img/:id", requireAdminAuth, async (req, res) => {
+  try {
+    res.json(await saveBannerImage(req.params.id, req.body?.image));
+  } catch (err) {
+    if (err.status) {
+      res.status(err.status).json({ error: { code: "banner_image", message: err.message } });
+      return;
+    }
+    console.error("[api/admin/banner-img]", err);
+    sendApiError(res, err, "db_error", "No se pudo guardar la imagen.");
+  }
+});
 
 // Descripción del producto (ficha)
 app.get("/api/product-info/:id", async (req, res) => {

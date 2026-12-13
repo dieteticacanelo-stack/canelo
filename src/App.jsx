@@ -17,7 +17,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminPanel from "./components/AdminPanel";
 import { getPromoStateForProduct } from "./components/AdminPromoTools";
 import ProductCard from "./components/ProductCard";
-import HolidayBanner from "./components/HolidayBanner";
+import BannerCarousel from "./components/BannerCarousel";
+import BannersEditor from "./components/BannersEditor";
 import WhatsAppFloat from "./components/WhatsAppFloat";
 import { storePhone } from "./utils/storePhone";
 import HolidayEditor from "./components/HolidayEditor";
@@ -122,7 +123,7 @@ const GESTION_TABS = [
   { id: "hoy", icon: "🔔", label: "Hoy" },
   { id: "productos", icon: "📦", label: "Productos" },
   { id: "tienda", icon: "🛒", label: "Tienda web" },
-  { id: "fiestas", icon: "🎄", label: "Fiestas" },
+  { id: "fiestas", icon: "🎞️", label: "Banners y fiestas" },
   { id: "sistema", icon: "🖥️", label: "Sistema del local" },
 ];
 const ENABLE_REMOTE_ADMIN_WRITES = import.meta.env.VITE_ENABLE_REMOTE_ADMIN_WRITES !== "false";
@@ -2143,7 +2144,7 @@ export default function App() {
               </div>
             )}
 
-            {site.decor?.navidad && route.kind === "home" && <HolidayBanner banner={site.decor.banner} />}
+            {route.kind === "home" && <BannerCarousel banners={site.banners} products={catalogProducts} whatsappPhone={whatsappPhone} />}
 
             {route.kind !== "offers" && (
               <CategoryCards
@@ -2268,6 +2269,9 @@ export default function App() {
           </>
         )}
 
+        {isAdmin && activeView === "gestion" && gestionTab === "fiestas" && (
+          <BannersEditor site={site} onSaved={setSite} products={products} categories={allCategories} whatsappPhone={whatsappPhone} />
+        )}
         {isAdmin && activeView === "gestion" && gestionTab === "fiestas" && (
           <HolidayEditor
             site={site}

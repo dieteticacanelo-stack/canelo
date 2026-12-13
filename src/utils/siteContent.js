@@ -3,6 +3,7 @@
 
 import { sanitizeOrderMessage } from "./whatsapp";
 import { sanitizeFilters } from "./storeFilters";
+import { sanitizeBanners } from "./banners";
 
 const WHATSAPP_PHONE = import.meta.env.VITE_WHATSAPP_PHONE?.replace(/\D/g, "") || "";
 
@@ -175,7 +176,15 @@ export function sanitizeSite(raw) {
       .filter((t) => t.productId && !seen.has(t.productId) && seen.add(t.productId))
       .slice(0, 200),
   };
-  return { legal, menu, pages, decor, orderMessage: sanitizeOrderMessage(base.orderMessage), filters: sanitizeFilters(base.filters) };
+  return {
+    legal,
+    menu,
+    pages,
+    decor,
+    orderMessage: sanitizeOrderMessage(base.orderMessage),
+    filters: sanitizeFilters(base.filters),
+    banners: sanitizeBanners(base.banners, decor),
+  };
 }
 
 // Etiquetas de fiestas por producto (solo si la decoración está prendida)

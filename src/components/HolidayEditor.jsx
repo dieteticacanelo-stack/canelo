@@ -27,7 +27,6 @@ export default function HolidayEditor({ site, onSaved, products = [], categories
 
   const dirty = JSON.stringify({ ...decor, navidad: saved.navidad }) !== JSON.stringify(saved);
   const setDecor = (patch) => setDecorState((d) => ({ ...d, ...patch }));
-  const setBanner = (patch) => setDecor({ banner: { ...decor.banner, ...patch } });
   const setTag = (i, patch) => setDecor({ tags: decor.tags.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
 
   const persist = async (next, okMessage) => {
@@ -56,48 +55,13 @@ export default function HolidayEditor({ site, onSaved, products = [], categories
           Decoración de fiestas{" "}
           <span className={saved.navidad ? "status-pill on" : "status-pill off"}>{saved.navidad ? "PRENDIDA" : "APAGADA"}</span>
         </h3>
-        <p className="site-editor-help">Un solo botón prende la franja roja, la nieve, el banner y las etiquetas. Al apagarla queda todo guardado para el año que viene.</p>
+        <p className="site-editor-help">Un solo botón prende la nieve y las etiquetas de regalo. Los banners de arriba se manejan en la sección "Banners del inicio". Al apagarla queda todo guardado para el año que viene.</p>
       </div>
 
       <label className={`holiday-switch ${saved.navidad ? "is-on" : ""}`}>
         <input type="checkbox" checked={saved.navidad} disabled={saving} onChange={(e) => toggle(e.target.checked)} />
         <span>Mostrar la decoración navideña en la tienda</span>
       </label>
-
-      <fieldset className="site-editor-legal">
-        <legend>Banner rojo (arriba del catálogo, en el inicio)</legend>
-        <label className="stock-toggle">
-          <input type="checkbox" checked={decor.banner.show} onChange={(e) => setBanner({ show: e.target.checked })} />
-          <span>Mostrar el banner</span>
-        </label>
-        {[
-          ["kicker", "Texto chico de arriba", 40],
-          ["title", "Título", 80],
-          ["text", "Texto", 240],
-          ["button", "Texto del botón (vacío = sin botón)", 40],
-        ].map(([key, label, max]) => (
-          <label key={key} className="site-editor-field">
-            <span>{label}</span>
-            {key === "text" ? (
-              <textarea rows={2} maxLength={max} value={decor.banner[key]} onChange={(e) => setBanner({ [key]: e.target.value })} />
-            ) : (
-              <input type="text" maxLength={max} value={decor.banner[key]} onChange={(e) => setBanner({ [key]: e.target.value })} />
-            )}
-          </label>
-        ))}
-        <label className="site-editor-field">
-          <span>El botón lleva a…</span>
-          <select value={decor.banner.link} onChange={(e) => setBanner({ link: e.target.value })}>
-            <option value="">Ningún lado (sin botón)</option>
-            {!linkOptions.some((o) => o.value === decor.banner.link) && decor.banner.link && (
-              <option value={decor.banner.link}>{decor.banner.link}</option>
-            )}
-            {linkOptions.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-        </label>
-      </fieldset>
 
       <fieldset className="site-editor-legal">
         <legend>Etiquetas de regalo en productos</legend>
@@ -142,7 +106,7 @@ export default function HolidayEditor({ site, onSaved, products = [], categories
           disabled={saving || !dirty}
           onClick={() => persist({ ...decor, navidad: saved.navidad }, "Guardado: ya se ve en la tienda.")}
         >
-          {saving ? "Guardando…" : dirty ? "Guardar banner y etiquetas" : "Sin cambios"}
+          {saving ? "Guardando…" : dirty ? "Guardar etiquetas" : "Sin cambios"}
         </button>
         {message && <span className="holiday-ok">{message}</span>}
         {error && <span className="admin-error">{error}</span>}
