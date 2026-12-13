@@ -1,3 +1,4 @@
+import ProductDescriptionField from "./ProductDescriptionField";
 import { Trash2, X } from "lucide-react";
 import FlavorLineCard from "./FlavorLineCard";
 
@@ -233,6 +234,8 @@ export default function FlavoredProductEditModal({
           >
             + Añadir sabor
           </button>
+
+          <ProductDescriptionField productId={draft?.id} />
 
           {productAdminError && <p className="admin-error">{productAdminError}</p>}
 

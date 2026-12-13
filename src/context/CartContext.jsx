@@ -63,10 +63,10 @@ export function CartProvider({ children }) {
     () => ({
       items: state.items,
       totals,
-      addItem: (product, presentation) =>
-        dispatch({ type: "ADD_ITEM", payload: { product, presentation } }),
-      addFlavorLineItem: (line, variant, presentation) =>
-        dispatch({ type: "ADD_FLAVOR_LINE_ITEM", payload: { line, variant, presentation } }),
+      addItem: (product, presentation, quantity = 1) =>
+        dispatch({ type: "ADD_ITEM", payload: { product, presentation, quantity } }),
+      addFlavorLineItem: (line, variant, presentation, quantity = 1) =>
+        dispatch({ type: "ADD_FLAVOR_LINE_ITEM", payload: { line, variant, presentation, quantity } }),
       setQuantity: (key, quantity) =>
         dispatch({ type: "SET_QUANTITY", payload: { key, quantity } }),
       removeItem: (key) => dispatch({ type: "REMOVE_ITEM", payload: { key } }),

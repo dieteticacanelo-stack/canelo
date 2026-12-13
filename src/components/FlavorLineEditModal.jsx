@@ -1,3 +1,4 @@
+import ProductDescriptionField from "./ProductDescriptionField";
 import { Trash2, X } from "lucide-react";
 import GranolaLineCard from "./GranolaLineCard";
 import AdminVariantsFields from "./AdminVariantsFields";
@@ -216,6 +217,8 @@ export default function FlavorLineEditModal({
             onVariantMetaChange={onEditVariantField}
             presentations={draft.presentations ?? []}
           />
+
+          <ProductDescriptionField productId={draft?.id} />
 
           {productAdminError && <p className="admin-error">{productAdminError}</p>}
 

@@ -10,23 +10,26 @@ export function cartReducer(state, action) {
   switch (action.type) {
     case "ADD_FLAVOR_LINE_ITEM": {
       const { line, variant, presentation } = action.payload;
+      const wanted = Math.max(1, Math.floor(Number(action.payload.quantity) || 1));
       const nextItem = buildFlavorLineCartItem({ line, variant, presentation });
       const existing = state.items.find((item) => item.key === nextItem.key);
-      const limited = { ...(existing ?? {}), ...nextItem, quantity: existing?.quantity ?? 0 };
-      if (maxAllowed(state.items, limited) <= limited.quantity) return state;
+      const current = existing?.quantity ?? 0;
+      const limited = { ...(existing ?? {}), ...nextItem, quantity: current };
+      const add = Math.min(wanted, maxAllowed(state.items, limited) - current);
+      if (add <= 0) return state;
 
       if (existing) {
         return {
           ...state,
           items: state.items.map((item) =>
-            item.key === nextItem.key ? { ...item, quantity: item.quantity + 1 } : item
+            item.key === nextItem.key ? { ...item, quantity: item.quantity + add } : item
           ),
         };
       }
 
       return {
         ...state,
-        items: [...state.items, nextItem],
+        items: [...state.items, { ...nextItem, quantity: add }],
       };
     }
     case "ADD_ITEM": {
@@ -36,13 +39,15 @@ export function cartReducer(state, action) {
       const priceFields = buildCartPresentationFields(presentation);
       const limits = stockLimitFields(presentation);
       const current = existing?.quantity ?? 0;
-      if (maxAllowed(state.items, { key, ...limits }) <= current) return state;
+      const wanted = Math.max(1, Math.floor(Number(action.payload.quantity) || 1));
+      const add = Math.min(wanted, maxAllowed(state.items, { key, ...limits }) - current);
+      if (add <= 0) return state;
 
       if (existing) {
         return {
           ...state,
           items: state.items.map((item) =>
-            item.key === key ? { ...item, quantity: item.quantity + 1 } : item
+            item.key === key ? { ...item, ...limits, quantity: item.quantity + add } : item
           ),
         };
       }
@@ -59,7 +64,7 @@ export function cartReducer(state, action) {
             presentation: presentation.label,
             ...priceFields,
             ...limits,
-            quantity: 1,
+            quantity: add,
           },
         ],
       };

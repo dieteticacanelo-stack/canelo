@@ -1,3 +1,4 @@
+import ProductDescriptionField from "./ProductDescriptionField";
 import { Trash2, X } from "lucide-react";
 import { formatPrice } from "../utils/whatsapp";
 import {
@@ -327,6 +328,8 @@ export default function ProductEditModal({
           >
             + Añadir presentación
           </button>
+
+          <ProductDescriptionField productId={draft?.id} />
 
           {productAdminError && <p className="admin-error">{productAdminError}</p>}
 

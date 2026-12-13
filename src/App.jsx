@@ -1,5 +1,9 @@
 ﻿import { ShoppingCart } from "lucide-react";
 import CategoryCards from "./components/CategoryCards";
+import ProductTile from "./components/ProductTile";
+import ProductPage from "./components/ProductPage";
+import StoreMap from "./components/StoreMap";
+import { productHref } from "./utils/productPage";
 import StoreFiltersEditor from "./components/StoreFiltersEditor";
 import AnnouncementIssues from "./components/AnnouncementIssues";
 import { checkAnnouncements } from "./utils/announcementCheck";
@@ -108,6 +112,9 @@ const PRODUCTS_DATA_VERSION = 16;
 const ADMIN_SESSION_STORAGE_KEY = "canelo.admin-session";
 
 // Pestañas de Gestión (opción A)
+// Categorías que se listan abajo en el inicio (arriba, en "Categorías", están todas)
+const HOME_SECTION_CATEGORIES = ["Granolas", "Suplementos", "Frutos secos y deshidratados", "Ghee"];
+
 const GESTION_TABS = [
   { id: "hoy", icon: "🔔", label: "Hoy" },
   { id: "productos", icon: "📦", label: "Productos" },
@@ -222,12 +229,12 @@ export default function App() {
   );
 
   const handleAddToCart = useCallback(
-    (product, presentation) => {
+    (product, presentation, quantity = 1) => {
       if (noMoreStock(`${product.id}-${presentation.label}`, stockLimitFields(presentation))) {
         cartAddNoticeRef.current?.show(CART_NO_MORE_STOCK_MESSAGE);
         return;
       }
-      addItem(product, presentation);
+      addItem(product, presentation, quantity);
       cartAddNoticeRef.current?.show(CART_ADD_TOAST_MESSAGE);
     },
     [addItem, noMoreStock]
@@ -244,13 +251,13 @@ export default function App() {
   }, []);
 
   const handleAddFlavorLineToCart = useCallback(
-    (line, variant, presentation) => {
+    (line, variant, presentation, quantity = 1) => {
       const limits = stockLimitFields(presentation, variant, `${line.id}-${presentation.label}`);
       if (noMoreStock(`${variant.id}-${presentation.label}`, limits)) {
         cartAddNoticeRef.current?.show(CART_NO_MORE_STOCK_MESSAGE);
         return;
       }
-      addFlavorLineItem(line, variant, presentation);
+      addFlavorLineItem(line, variant, presentation, quantity);
       cartAddNoticeRef.current?.show(CART_ADD_TOAST_MESSAGE);
     },
     [addFlavorLineItem, noMoreStock]
@@ -793,6 +800,21 @@ export default function App() {
 
     return sortCategoryEntries(Object.entries(grouped));
   }, [sortCategoryEntries, visibleProducts]);
+
+  // Inicio sin categoría elegida: abajo se muestran solo algunas categorías (el resto, desde las tarjetas)
+  const isHomeOverview = route.kind === "home" && selectedCategory === "Todas" && !categorySearch.trim() && !selectedProductId;
+  const listedGroups = useMemo(() => {
+    if (!isHomeOverview) return groupedProducts;
+    const key = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const wanted = HOME_SECTION_CATEGORIES.map(key);
+    const picked = groupedProducts.filter(([category]) => wanted.includes(key(category)));
+    picked.sort((a, b) => wanted.indexOf(key(a[0])) - wanted.indexOf(key(b[0])));
+    return picked.length ? picked : groupedProducts;
+  }, [groupedProducts, isHomeOverview]);
+
+  const openProduct = useCallback((product) => {
+    window.location.hash = productHref(product.id);
+  }, []);
 
   const adminGroupedProducts = useMemo(() => {
     const grouped = products.reduce((acc, product) => {
@@ -1814,8 +1836,23 @@ export default function App() {
     visibleProducts.length,
   ]);
 
+  // Mapa y pie de página (catálogo y ficha de producto)
+  const renderSiteBottom = () => (
+    <>
+      <StoreMap address={site.legal?.domicilio} />
+      <SiteFooter
+        whatsappPhone={whatsappPhone}
+        seller={site.legal}
+        pages={site.pages}
+        categories={allCategories}
+        showAdminLink={!isAdmin}
+        onAdminAccessClick={handleAdminAccessClick}
+      />
+    </>
+  );
+
   return (
-    <div className={`app-container${site.decor?.navidad ? " decor-navidad" : ""}`}>
+    <div className={`app-container${site.decor?.navidad ? " decor-navidad" : ""}${route.kind === "product" ? " is-product-page" : ""}`}>
       <AnnouncementBar announcements={announcements} />
       <header className="site-header">
         <div className="site-header-row">
@@ -1959,6 +1996,34 @@ export default function App() {
           <OrderStatusPage orderId={route.orderId} onPaid={clearCart} />
         )}
 
+        {activeView === "catalogo" && route.kind === "product" && (() => {
+          const current = catalogProducts.find((p) => p.id === route.productId);
+          if (!current) {
+            return (
+              <section className="product-page-missing">
+                {catalogLoadStatus === "loading" ? (
+                  <p>Cargando producto…</p>
+                ) : (
+                  <p>
+                    Este producto ya no está disponible. <a href="#/">Ver toda la tienda</a>
+                  </p>
+                )}
+              </section>
+            );
+          }
+          return (
+            <ProductPage
+              product={giftTags.has(current.id) ? { ...current, giftTag: giftTags.get(current.id) } : current}
+              products={catalogProducts}
+              items={items}
+              onAddToCart={handleAddToCart}
+              onAddFlavor={handleAddFlavorLineToCart}
+              onOpenProduct={openProduct}
+            />
+          );
+        })()}
+        {activeView === "catalogo" && route.kind === "product" && renderSiteBottom()}
+
         {activeView === "catalogo" && route.kind === "offers" && (
           <section className="offers-heading">
             <h2>Ofertas</h2>
@@ -1968,7 +2033,7 @@ export default function App() {
           </section>
         )}
 
-        {activeView === "catalogo" && route.kind !== "page" && route.kind !== "order" && route.kind !== "arrepentimiento" && (
+        {activeView === "catalogo" && route.kind !== "page" && route.kind !== "order" && route.kind !== "arrepentimiento" && route.kind !== "product" && (
           <>
             {catalogLoadStatus === "offline" && products.length > 0 && (
               <div className="catalog-offline-banner" role="status">
@@ -2024,48 +2089,26 @@ export default function App() {
 
           {catalogLoadStatus !== "loading" &&
             !catalogEmptyState &&
-            groupedProducts.map(([category, categoryProducts]) => (
+            listedGroups.map(([category, categoryProducts]) => (
               <section key={category} className="category-section">
-                <h2>{category}</h2>
-                <div className="product-grid">
-                  {categoryProducts.map((rawProduct) => giftTags.has(rawProduct.id) ? { ...rawProduct, giftTag: giftTags.get(rawProduct.id) } : rawProduct).map((product) =>
-                    product.productType === PRODUCT_TYPE_FLAVOR_LINE ? (
-                      <GranolaLineCard
-                        key={product.id}
-                        line={product}
-                        onOpenFlavorPicker={handleOpenFlavorPicker}
-                        selectedPresentation={getLinePresentationLabel(product)}
-                        onPresentationChange={(label) =>
-                          setLinePresentationLabel(product.id, label)
-                        }
-                      />
-                    ) : product.productType === PRODUCT_TYPE_FLAVORED ? (
-                      <FlavorLineCard
-                        key={product.id}
-                        line={product}
-                        onAddToCart={handleAddFlavorLineToCart}
-                      />
-                    ) : (
-                      <ProductCard
-                        key={product.id}
-                        product={product}
-                        onAddToCart={handleAddToCart}
-                      />
-                    )
+                <div className="category-section-head">
+                  <h2>{category}</h2>
+                  {isHomeOverview && (
+                    <button type="button" className="category-section-more" onClick={() => handleCategorySelect(category)}>
+                      Ver {categoryProducts.length === 1 ? "el producto" : `los ${categoryProducts.length}`} →
+                    </button>
                   )}
+                </div>
+                <div className="product-grid">
+                  {categoryProducts.map((rawProduct) => giftTags.has(rawProduct.id) ? { ...rawProduct, giftTag: giftTags.get(rawProduct.id) } : rawProduct).map((product) => (
+                    <ProductTile key={product.id} product={product} onAddToCart={handleAddToCart} onOpen={openProduct} />
+                  ))}
                 </div>
               </section>
             ))}
         </div>
 
-            <SiteFooter
-              whatsappPhone={whatsappPhone}
-              seller={site.legal}
-              pages={site.pages}
-              categories={allCategories}
-              showAdminLink={!isAdmin}
-              onAdminAccessClick={handleAdminAccessClick}
-            />
+            {renderSiteBottom()}
           </>
         )}
 

@@ -1,6 +1,7 @@
 import "dotenv/config";
 import cors from "cors";
 import { getActivePaymentPromos, getRecargos, savePaymentPromos, saveRecargos } from "./paymentPromos.mjs";
+import { getProductInfo, saveProductInfo } from "./productInfo.mjs";
 import express from "express";
 import {
   CatalogError,
@@ -938,6 +939,26 @@ async function sendProductImage(req, res, variantId) {
 
 app.get("/api/img/:id", (req, res) => sendProductImage(req, res, null));
 app.get("/api/img/:id/v/:variantId", (req, res) => sendProductImage(req, res, req.params.variantId));
+
+// Descripción del producto (ficha)
+app.get("/api/product-info/:id", async (req, res) => {
+  try {
+    res.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=86400");
+    res.json(await getProductInfo(req.params.id));
+  } catch (err) {
+    console.error("[api/product-info]", err);
+    res.json({ description: "" });
+  }
+});
+
+app.put("/api/admin/product-info/:id", requireAdminAuth, async (req, res) => {
+  try {
+    res.json(await saveProductInfo(req.params.id, { description: req.body?.description }));
+  } catch (err) {
+    console.error("[api/admin/product-info]", err);
+    sendApiError(res, err, "db_error", "No se pudo guardar la descripción.");
+  }
+});
 
 app.get("/api/products/:id", async (req, res) => {
   try {

@@ -1,0 +1,60 @@
+import ProductNutritionBadges from "./ProductNutritionBadges";
+import ProductPresentationPrice from "./ProductPresentationPrice";
+import ProductPromoBadge from "./ProductPromoBadge";
+import ProductNewBadge from "./ProductNewBadge";
+import GiftTag from "./GiftTag";
+import { resolvePresentationPricing } from "../utils/presentationPricing";
+import { normalizeProductName } from "../utils/productName";
+import { productHref, productNeedsChoice } from "../utils/productPage";
+
+// Tarjeta del catálogo: toda la tarjeta abre la ficha del producto.
+// "Agregar al carrito" agrega directo si hay una sola opción; si hay tamaños o sabores, abre la ficha para elegir.
+export default function ProductTile({ product, onAddToCart, onOpen }) {
+  const presentation =
+    (product.presentations ?? []).find((p) => !p.outOfStock) ?? product.presentations?.[0] ?? null;
+  const pricing = presentation ? resolvePresentationPricing(presentation) : null;
+  const name = normalizeProductName(product.name, product.category);
+  const href = productHref(product.id);
+  const needsChoice = productNeedsChoice(product);
+  const sizes = (product.presentations ?? []).filter((p) => !p.outOfStock).map((p) => p.label);
+  const unavailable = Boolean(product.outOfStock || !presentation || presentation.outOfStock);
+
+  const handleButton = () => {
+    if (unavailable) return;
+    if (needsChoice) onOpen?.(product);
+    else onAddToCart?.(product, presentation, 1);
+  };
+
+  return (
+    <article className={`product-card product-tile${unavailable ? " is-unavailable" : ""}`}>
+      <a href={href} className="product-tile-link" aria-label={`Ver ${name}`}>
+        <div className="product-media">
+          <img src={product.image} alt={name} className="product-image" loading="lazy" decoding="async" />
+          <ProductPromoBadge promoLabel={pricing?.promoLabel ?? presentation?.extraBadge ?? null} />
+          <ProductNewBadge isNew={product.isNew} />
+          <GiftTag text={product.giftTag} />
+        </div>
+        <div className="product-content">
+          <h3 className="product-tile-name">{name}</h3>
+          <ProductNutritionBadges isVegan={product.isVegan} isKeto={product.isKeto} isGlutenFree={product.isGlutenFree} />
+          {presentation && <ProductPresentationPrice presentation={presentation} />}
+          {sizes.length > 1 ? (
+            <p className="product-tile-sizes">{sizes.length} tamaños: {sizes.join(" · ")}</p>
+          ) : (product.variants?.length ?? 0) > 1 ? (
+            <p className="product-tile-sizes">{product.variants.filter((v) => !v.outOfStock).length} sabores</p>
+          ) : null}
+        </div>
+      </a>
+      <div className="product-tile-actions">
+        <button
+          type="button"
+          className={`button primary product-tile-add${unavailable ? " disabled" : ""}`}
+          onClick={handleButton}
+          disabled={unavailable}
+        >
+          {unavailable ? "Sin stock" : "Agregar al carrito"}
+        </button>
+      </div>
+    </article>
+  );
+}

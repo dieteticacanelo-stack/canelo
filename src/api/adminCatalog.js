@@ -35,7 +35,7 @@ async function fetchWithTimeout(url, options = {}) {
   }
 }
 
-async function requestJson(url, { method = "GET", body, fallbackCode, fallbackMessage }) {
+export async function requestJson(url, { method = "GET", body, fallbackCode, fallbackMessage }) {
   let attempts = 0;
   while (attempts < 2) {
     attempts += 1;
