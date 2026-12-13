@@ -35,6 +35,7 @@ export default function ProductTile({ product, onAddToCart, onOpen }) {
           <GiftTag text={product.giftTag} />
         </div>
         <div className="product-content">
+          {product.brand && <p className="product-tile-brand">{product.brand}</p>}
           <h3 className="product-tile-name">{name}</h3>
           <ProductNutritionBadges isVegan={product.isVegan} isKeto={product.isKeto} isGlutenFree={product.isGlutenFree} />
           {presentation && <ProductPresentationPrice presentation={presentation} />}

@@ -1,45 +1,61 @@
 import { useEffect, useState } from "react";
-import { fetchProductDescription, saveProductDescription } from "../api/productInfo";
+import { fetchProductInfo, saveProductInfo } from "../api/productInfo";
+import { brandFromName } from "../utils/productBrand";
 
-// Gestión: descripción del producto que se ve en su ficha (para qué sirve, cómo se usa, ingredientes).
-export default function ProductDescriptionField({ productId }) {
+// Gestión: marca (para el buscador por marca) y descripción que se ve en la ficha del producto.
+export default function ProductDescriptionField({ productId, productName = "", onBrandSaved }) {
   const [text, setText] = useState("");
-  const [saved, setSaved] = useState("");
+  const [brand, setBrand] = useState("");
+  const [saved, setSaved] = useState({ text: "", brand: "" });
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const autoBrand = brandFromName(productName);
 
   useEffect(() => {
     let cancelled = false;
     setText("");
-    setSaved("");
+    setBrand("");
+    setSaved({ text: "", brand: "" });
     setStatus("");
     if (productId) {
-      fetchProductDescription(productId).then((t) => {
-        if (!cancelled) {
-          setText(t);
-          setSaved(t);
-        }
+      fetchProductInfo(productId).then((info) => {
+        if (cancelled) return;
+        const b = info.brand ?? autoBrand;
+        setText(info.description);
+        setBrand(b);
+        setSaved({ text: info.description, brand: b });
       });
     }
     return () => {
       cancelled = true;
     };
-  }, [productId]);
+  }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!productId) {
-    return <p className="field-hint">La descripción se carga después de guardar el producto por primera vez.</p>;
+    return <p className="field-hint">La marca y la descripción se cargan después de guardar el producto por primera vez.</p>;
   }
+
+  const dirty = text !== saved.text || brand.trim() !== saved.brand;
 
   const save = async () => {
     setBusy(true);
     setStatus("");
     try {
-      const result = await saveProductDescription(productId, text);
-      setSaved(result);
-      setText(result);
-      setStatus("Descripción guardada: ya se ve en la ficha del producto.");
+      const cleanBrand = brand.replace(/\s+/g, " ").trim();
+      // si la marca es la misma que sale del nombre, no la guardamos aparte (así se actualiza sola si cambia el nombre)
+      const result = await saveProductInfo(productId, {
+        description: text,
+        brand: cleanBrand === autoBrand ? null : cleanBrand,
+      });
+      const b = result.brand ?? autoBrand;
+      setSaved({ text: result.description, brand: b });
+      setText(result.description);
+      setBrand(b);
+      onBrandSaved?.(productId, result.brand);
+      window.dispatchEvent(new CustomEvent("canelo:brand", { detail: { id: productId, brand: result.brand } }));
+      setStatus("Guardado: ya se ve en la tienda.");
     } catch (err) {
-      setStatus(err.message || "No se pudo guardar la descripción.");
+      setStatus(err.message || "No se pudo guardar.");
     } finally {
       setBusy(false);
     }
@@ -47,6 +63,16 @@ export default function ProductDescriptionField({ productId }) {
 
   return (
     <div className="product-description-field">
+      <label className="field-label" htmlFor={`brand-${productId}`}>
+        Marca (para el buscador por marca)
+      </label>
+      <input
+        id={`brand-${productId}`}
+        value={brand}
+        maxLength={60}
+        placeholder={autoBrand ? `Sale del nombre: ${autoBrand}` : "Sin marca (producto suelto)"}
+        onChange={(e) => setBrand(e.target.value)}
+      />
       <label className="field-label" htmlFor={`desc-${productId}`}>
         Descripción (se ve en la ficha del producto)
       </label>
@@ -59,8 +85,8 @@ export default function ProductDescriptionField({ productId }) {
         onChange={(e) => setText(e.target.value)}
       />
       <div className="product-description-actions">
-        <button type="button" className="button" onClick={save} disabled={busy || text === saved}>
-          {busy ? "Guardando…" : "Guardar descripción"}
+        <button type="button" className="button" onClick={save} disabled={busy || !dirty}>
+          {busy ? "Guardando…" : "Guardar marca y descripción"}
         </button>
         {status && <small>{status}</small>}
       </div>

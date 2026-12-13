@@ -36,7 +36,7 @@ function loadConfig() {
   return configCache.promise;
 }
 
-export default function ProductPage({ product, products, items, onAddToCart, onAddFlavor, onOpenProduct }) {
+export default function ProductPage({ product, products, items, onAddToCart, onAddFlavor, onOpenProduct, onBrandClick }) {
   const hasVariants = (product.variants?.length ?? 0) > 0;
   const firstSize = (product.presentations ?? []).find((p) => !p.outOfStock) ?? product.presentations?.[0];
   const [sizeLabel, setSizeLabel] = useState(firstSize?.label ?? "");
@@ -190,6 +190,11 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
         </div>
 
         <div className="pp-info">
+          {product.brand && (
+            <button type="button" className="pp-brand" onClick={() => onBrandClick?.(product.brand)} title={`Ver todo lo de ${product.brand}`}>
+              {product.brand} <span aria-hidden="true">· ver todo →</span>
+            </button>
+          )}
           <h1 className="pp-title">{name}</h1>
           <ProductNutritionBadges
             isVegan={variant?.isVegan ?? product.isVegan}

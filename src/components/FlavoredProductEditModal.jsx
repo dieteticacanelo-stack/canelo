@@ -235,7 +235,7 @@ export default function FlavoredProductEditModal({
             + Añadir sabor
           </button>
 
-          <ProductDescriptionField productId={draft?.id} />
+          <ProductDescriptionField productId={draft?.id} productName={draft?.name} />
 
           {productAdminError && <p className="admin-error">{productAdminError}</p>}
 

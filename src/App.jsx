@@ -4,6 +4,9 @@ import ProductTile from "./components/ProductTile";
 import ProductPage from "./components/ProductPage";
 import StoreMap from "./components/StoreMap";
 import { productHref } from "./utils/productPage";
+import { normText, productBrand } from "./utils/productBrand";
+import { fetchBrandOverrides } from "./api/productInfo";
+import BrandFilter from "./components/BrandFilter";
 import StoreFiltersEditor from "./components/StoreFiltersEditor";
 import AnnouncementIssues from "./components/AnnouncementIssues";
 import { checkAnnouncements } from "./utils/announcementCheck";
@@ -294,7 +297,31 @@ export default function App() {
   const whatsappPhone = useMemo(() => storePhone(site), [site]);
   const route = useHashRoute();
   // Catálogo que ve el cliente: aplica stock / NP / ofertas del sistema del local.
-  const catalogProducts = useMemo(() => applySyncState(products, syncLinks), [products, syncLinks]);
+  // Marcas: las de Gestión o, si no, las que dice el nombre (para el buscador por marca)
+  const [brandOverrides, setBrandOverrides] = useState({});
+  useEffect(() => {
+    let cancelled = false;
+    fetchBrandOverrides().then((b) => !cancelled && setBrandOverrides(b));
+    const onBrand = (e) =>
+      setBrandOverrides((prev) => {
+        const next = { ...prev };
+        if (e.detail.brand === null || e.detail.brand === undefined) delete next[e.detail.id];
+        else next[e.detail.id] = e.detail.brand;
+        return next;
+      });
+    window.addEventListener("canelo:brand", onBrand);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("canelo:brand", onBrand);
+    };
+  }, []);
+  const catalogProducts = useMemo(
+    () => applySyncState(products, syncLinks).map((p) => ({ ...p, brand: productBrand(p, brandOverrides) })),
+    [products, syncLinks, brandOverrides]
+  );
+  const [selectedBrand, setSelectedBrand] = useState("");
+  // búsqueda que queda pendiente al volver al inicio (por ejemplo, tocando la marca en la ficha)
+  const pendingSearchRef = useRef(null);
   const [categoryRows, setCategoryRows] = useState([]);
   const [newCategory, setNewCategory] = useState("");
   const [categoryAdminError, setCategoryAdminError] = useState("");
@@ -700,7 +727,8 @@ export default function App() {
     } else if (route.kind === "home" || route.kind === "offers") {
       setSelectedProductId(null);
       setSelectedCategory("Todas");
-      setCategorySearch("");
+      setCategorySearch(route.kind === "home" ? pendingSearchRef.current ?? "" : "");
+      pendingSearchRef.current = null;
     }
   }, [route]);
 
@@ -762,17 +790,52 @@ export default function App() {
       }
     }
 
-    const normalizedSearch = categorySearch.trim().toLowerCase();
+    // busca en nombre, categoría y marca (sin importar tildes ni mayúsculas)
+    const normalizedSearch = normText(categorySearch);
     if (normalizedSearch) {
-      filtered = filtered.filter(
-        (product) =>
-          product.name.toLowerCase().includes(normalizedSearch) ||
-          product.category.toLowerCase().includes(normalizedSearch)
-      );
+      const words = normalizedSearch.split(/\s+/);
+      filtered = filtered.filter((product) => {
+        const hay = normText(`${product.name} ${product.category} ${product.brand ?? ""}`);
+        return words.every((w) => hay.includes(w));
+      });
+    }
+
+    if (selectedBrand && selectedCategory !== "Todas") {
+      filtered = filtered.filter((product) => product.brand === selectedBrand);
     }
 
     return filtered;
-  }, [catalogProducts, selectedCategory, selectedProductId, categorySearch, route, storeFilters]);
+  }, [catalogProducts, selectedCategory, selectedProductId, categorySearch, route, storeFilters, selectedBrand]);
+
+  // marcas de la categoría elegida (para los botones "Marca")
+  const categoryBrands = useMemo(() => {
+    if (selectedCategory === "Todas") return [];
+    const filter = findFilter(storeFilters, selectedCategory);
+    const counts = new Map();
+    for (const p of catalogProducts) {
+      const inCat = filter ? productInFilter(p, filter) : p.category === selectedCategory;
+      if (inCat && p.brand) counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"));
+  }, [catalogProducts, selectedCategory, storeFilters]);
+
+  useEffect(() => {
+    setSelectedBrand("");
+  }, [selectedCategory]);
+
+  const searchBrand = useCallback((brand) => {
+    setSelectedCategory("Todas");
+    setSelectedProductId(null);
+    if (window.location.hash && window.location.hash !== "#/" && window.location.hash !== "#") {
+      pendingSearchRef.current = brand;
+      window.location.hash = "#/";
+    } else {
+      setCategorySearch(brand);
+    }
+    requestAnimationFrame(() =>
+      document.querySelector(".category-cards-section")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    );
+  }, []);
 
   const sortCategoryEntries = useCallback(
     (entries) =>
@@ -2019,6 +2082,7 @@ export default function App() {
               onAddToCart={handleAddToCart}
               onAddFlavor={handleAddFlavorLineToCart}
               onOpenProduct={openProduct}
+              onBrandClick={searchBrand}
             />
           );
         })()}
@@ -2065,6 +2129,9 @@ export default function App() {
                 onSelect={handleCategorySelect}
                 onClearSearch={() => setCategorySearch("")}
               />
+            )}
+            {route.kind !== "offers" && (
+              <BrandFilter brands={categoryBrands} selected={selectedBrand} onSelect={setSelectedBrand} />
             )}
 
 

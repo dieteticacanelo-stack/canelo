@@ -1,7 +1,7 @@
 import "dotenv/config";
 import cors from "cors";
 import { getActivePaymentPromos, getRecargos, savePaymentPromos, saveRecargos } from "./paymentPromos.mjs";
-import { getProductInfo, saveProductInfo } from "./productInfo.mjs";
+import { getBrandOverrides, getProductInfo, saveProductInfo } from "./productInfo.mjs";
 import express from "express";
 import {
   CatalogError,
@@ -951,9 +951,20 @@ app.get("/api/product-info/:id", async (req, res) => {
   }
 });
 
+// Marcas cargadas en Gestión (para el buscador por marca)
+app.get("/api/product-brands", async (_req, res) => {
+  try {
+    res.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=86400");
+    res.json({ brands: await getBrandOverrides() });
+  } catch (err) {
+    console.error("[api/product-brands]", err);
+    res.json({ brands: {} });
+  }
+});
+
 app.put("/api/admin/product-info/:id", requireAdminAuth, async (req, res) => {
   try {
-    res.json(await saveProductInfo(req.params.id, { description: req.body?.description }));
+    res.json(await saveProductInfo(req.params.id, { description: req.body?.description, brand: req.body?.brand }));
   } catch (err) {
     console.error("[api/admin/product-info]", err);
     sendApiError(res, err, "db_error", "No se pudo guardar la descripción.");
