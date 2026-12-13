@@ -150,6 +150,15 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
     return () => window.removeEventListener("keydown", onKey);
   }, [zoom]);
 
+  // Fotos de poca resolución: no se estiran más de 1,6 veces su tamaño real, así no se ven borrosas
+  const [natural, setNatural] = useState(null);
+  useEffect(() => setNatural(null), [imageSrc]);
+  const onImageLoad = (e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight });
+  const imageLimit =
+    natural && Math.max(natural.w, natural.h) > 0 && Math.max(natural.w, natural.h) < 600
+      ? { maxWidth: Math.round(natural.w * 1.6), maxHeight: Math.round(natural.h * 1.6) }
+      : undefined;
+
   const pickup = config?.shipping?.pickup;
   // zona con precio fijo (Alta Gracia) para mostrar antes de que pongan el código postal
   const localZone = (config?.shipping?.zones ?? []).find((z) => z.enabled !== false && !z.coordinate && z.price > 0) ?? null;
@@ -182,7 +191,7 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
             </div>
           )}
           <button type="button" className="pp-image" onClick={() => setZoom(true)} aria-label="Agrandar la foto">
-            <img src={imageSrc} alt={name} />
+            <img src={imageSrc} alt={name} onLoad={onImageLoad} style={imageLimit} className={imageLimit ? "is-small" : ""} />
             <ProductPromoBadge promoLabel={pricing?.promoLabel ?? priced?.extraBadge ?? null} />
             <ProductNewBadge isNew={product.isNew} />
             <span className="pp-zoom-hint">🔍 Tocá para agrandar</span>
@@ -371,7 +380,7 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
 
       {zoom && (
         <div className="pp-lightbox" role="dialog" aria-label={name} onClick={() => setZoom(false)}>
-          <img src={imageSrc} alt={name} />
+          <img src={imageSrc} alt={name} style={imageLimit ? { maxWidth: imageLimit.maxWidth * 1.25, maxHeight: imageLimit.maxHeight * 1.25 } : undefined} />
           <button type="button" className="pp-lightbox-close" aria-label="Cerrar">✕</button>
         </div>
       )}

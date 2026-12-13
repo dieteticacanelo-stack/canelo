@@ -4147,3 +4147,7 @@ html {
     line-height: 1.15;
   }
 }
+.pp-image img.is-small {
+  width: auto;
+  height: auto;
+}
