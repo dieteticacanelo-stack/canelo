@@ -45,7 +45,14 @@ function Slide({ banner, products, whatsappPhone, active }) {
         </picture>
       </>
     );
-    return link ? <a className="banner-slide is-full" {...link}>{img}</a> : <div className="banner-slide is-full">{img}</div>;
+    return link ? (
+      <a className="banner-slide is-full" {...link} aria-label={banner.button || banner.title || "Ver más"}>
+        {img}
+        {banner.button && <span className="banner-cta banner-cta-over">{banner.button} →</span>}
+      </a>
+    ) : (
+      <div className="banner-slide is-full">{img}</div>
+    );
   }
 
   return (

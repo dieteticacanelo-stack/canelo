@@ -81,13 +81,19 @@ export default function BannersEditor({ site, onSaved, products = [], categories
 
   const set = (patch) => setEditing((b) => ({ ...b, ...patch }));
 
-  const uploadImage = async (file, mobile = false) => {
-    if (!file || !editing) return;
+  const startFromDesign = async (file) => {
+    const b = { ...blank(), style: "image", imageOnly: true, enabled: true, title: "" };
+    setEditing(b);
+    await uploadImage(file, false, b);
+  };
+
+  const uploadImage = async (file, mobile = false, target = editing) => {
+    if (!file || !target) return;
     setBusy("imagen");
     setError("");
     try {
       const opt = await optimizeImageFile(file, { maxSide: 1800, targetBytes: 320 * 1024 });
-      const key = mobile ? `${editing.id}-cel` : editing.id;
+      const key = mobile ? `${target.id}-cel` : target.id;
       const data = await requestJson(`/api/admin/banner-img/${encodeURIComponent(key)}`, {
         method: "PUT",
         body: { image: opt.dataUrl },
@@ -165,12 +171,117 @@ export default function BannersEditor({ site, onSaved, products = [], categories
       ))}
 
       {!editing && (
-        <button type="button" className="button banner-add" onClick={() => setEditing(blank())} disabled={banners.length >= 12}>
-          + Agregar banner
-        </button>
+        <div className="banner-add-row">
+          <label className={`button primary banner-upload-main${busy || banners.length >= 12 ? " is-disabled" : ""}`}>
+            ⬆️ Subir diseño
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              hidden
+              disabled={!!busy || banners.length >= 12}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) startFromDesign(file);
+              }}
+            />
+          </label>
+          <button type="button" className="button ghost banner-add-alt" onClick={() => setEditing(blank())} disabled={banners.length >= 12}>
+            o armar uno de color con texto
+          </button>
+        </div>
       )}
 
-      {editing && (
+      {editing && editing.style === "image" && editing.imageOnly && (
+        <div className="banner-form">
+          <div className="banner-form-grid">
+            <div className="site-editor-field banner-form-wide">
+              <span>Diseño (ideal 1600 × 500 px)</span>
+              <div className="banner-mobile-row">
+                <label className="button">
+                  {editing.image ? "Cambiar diseño" : "Elegir diseño"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={!!busy} onChange={(e) => uploadImage(e.target.files?.[0])} />
+                </label>
+                <label className="button ghost">
+                  {editing.imageMobile ? "Cambiar versión celular" : "+ Versión para celular (opcional, 1080 × 1080)"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={!!busy} onChange={(e) => uploadImage(e.target.files?.[0], true)} />
+                </label>
+                {editing.imageMobile && (
+                  <button type="button" className="button ghost" onClick={() => set({ imageMobile: "" })}>Quitar versión celular</button>
+                )}
+              </div>
+              {busy === "imagen" && <small>Subiendo y achicando la imagen…</small>}
+            </div>
+            <label className="site-editor-field">
+              <span>Nombre (solo para vos, en esta lista)</span>
+              <input maxLength={90} value={editing.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ej: Promo granolas" />
+            </label>
+            <label className="site-editor-field">
+              <span>Al tocarlo lleva a…</span>
+              <select value={editing.link} onChange={(e) => set({ link: e.target.value })}>
+                {!linkOptions.some((o) => o.value === editing.link) && editing.link && <option value={editing.link}>{editing.link}</option>}
+                {linkOptions.map((o) => (
+                  <option key={o.value || "none"} value={o.value}>{o.value ? o.label : "No lleva a ningún lado"}</option>
+                ))}
+              </select>
+            </label>
+            <label className="site-editor-field">
+              <span>Botón encima del diseño (opcional)</span>
+              <input maxLength={40} value={editing.button} onChange={(e) => set({ button: e.target.value })} placeholder="Ej: Ver ofertas (vacío = sin botón)" />
+            </label>
+            <label className="site-editor-field">
+              <span>Segundos en pantalla (0 = no pasa solo)</span>
+              <input type="number" min={0} max={60} value={editing.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} />
+            </label>
+            <label className="site-editor-field">
+              <span>Mostrar desde (opcional)</span>
+              <input type="date" value={editing.from} onChange={(e) => set({ from: e.target.value })} />
+            </label>
+            <label className="site-editor-field">
+              <span>Mostrar hasta (opcional, se apaga solo)</span>
+              <input type="date" value={editing.to} onChange={(e) => set({ to: e.target.value })} />
+            </label>
+            <label className="stock-toggle banner-form-wide">
+              <input type="checkbox" checked={editing.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+              <span>Prendido (se ve en la tienda)</span>
+            </label>
+          </div>
+          {editing.button && !editing.link && <p className="field-hint">Para que se vea el botón, elegí a dónde lleva.</p>}
+
+          <p className="field-label">Vista previa</p>
+          {editing.image ? (
+            <div className="banner-preview-pair">
+              <div>
+                <small>Compu</small>
+                <div className="banner-preview">
+                  <BannerCarousel banners={[{ ...sanitizeBanner(editing), imageMobile: "", enabled: true, from: "", to: "" }]} products={products} whatsappPhone={whatsappPhone} />
+                </div>
+              </div>
+              <div className="banner-preview-phone">
+                <small>Celular</small>
+                <div className="banner-preview is-phone">
+                  <BannerCarousel
+                    banners={[{ ...sanitizeBanner(editing), image: editing.imageMobile || editing.image, imageMobile: "", enabled: true, from: "", to: "" }]}
+                    products={products}
+                    whatsappPhone={whatsappPhone}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="field-hint">Elegí el diseño para ver cómo queda.</p>
+          )}
+
+          <div className="banner-form-actions">
+            <button type="button" className="button" onClick={() => setEditing(null)} disabled={!!busy}>Cancelar</button>
+            <button type="button" className="button primary" onClick={saveEditing} disabled={!!busy || !editing.image}>
+              {busy === "guardar" ? "Guardando…" : "Guardar banner"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {editing && !(editing.style === "image" && editing.imageOnly) && (
         <div className="banner-form">
           <div className="banner-form-grid">
             <label className="site-editor-field banner-form-wide">
@@ -313,7 +424,7 @@ export default function BannersEditor({ site, onSaved, products = [], categories
       {message && <p className="system-sync-notice">{message}</p>}
       {error && <p className="admin-error">{error}</p>}
       <p className="site-editor-help">
-        ¿Necesitás un diseño especial? Armalo en Canva (1600 × 500 px, y si querés otro de 1080 × 1080 para celular) y subilo como "Foto o diseño propio", o pasámelo por el chat y lo cargo yo.
+        ¿Necesitás un diseño especial? Armalo en Canva (1600 × 500 px, y si querés otro de 1080 × 1080 para celular) y tocá "Subir diseño", o pasámelo por el chat y lo cargo yo.
       </p>
     </section>
   );
