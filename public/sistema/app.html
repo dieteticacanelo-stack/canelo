@@ -1038,6 +1038,17 @@
   .medio-box > label{ font-size:13px; font-weight:700; }
   .medio-btn{ padding:8px 14px; border:2px solid var(--line); background:#fff; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer; }
   .medio-btn.active{ background:#0F5A23; border-color:#0F5A23; color:#fff; }
+  .medio-btn.medio-mix{ border-style:dashed; }
+  .medio-btn.medio-mix.active{ border-style:solid; background:#7A1F3D; border-color:#7A1F3D; }
+  .mixto-box{ font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; border:2px solid #7A1F3D; background:#FBF3F6; border-radius:10px; padding:10px 12px; margin:-2px 0 10px; display:flex; flex-direction:column; gap:7px; }
+  .mixto-box .mx-fila{ display:flex; align-items:center; justify-content:flex-start; gap:8px; flex-wrap:wrap; font-size:14px; }
+  .mixto-box .mx-fila b{ color:#7A1F3D; min-width:20px; }
+  .mixto-box select{ padding:6px 8px; border-radius:7px; border:1.5px solid #c9b1bb; font-size:14px; font-weight:700; }
+  .mixto-box input{ width:120px; padding:6px 8px; border-radius:7px; border:1.5px solid #7A1F3D; font-size:15px; font-weight:700; }
+  .mixto-box .mx-resto{ font-size:16px; font-weight:800; color:#7A1F3D; }
+  .mixto-box .mx-solo{ font-size:12px; color:#8a6b77; }
+  .mixto-box .mx-nota{ font-size:12px; color:#6b5560; }
+  .mixto-box .mx-nota.err{ color:#C0392B; font-weight:700; }
   #promoNota{ flex-basis:100%; font-size:12px; font-weight:700; color:#8A5A00; }
   #ventaBuscadorWrap .mix-sug{ left:0; right:0; top:100%; max-height:380px; }
   #ventaBuscadorWrap .mix-sug-op{ padding:10px 14px; font-size:15px; }
@@ -1845,7 +1856,13 @@
       <button type="button" class="medio-btn" data-m="credito">💳 Crédito</button>
       <button type="button" class="medio-btn" data-m="transferencia">🏦 Transferencia</button>
       <button type="button" class="medio-btn" data-m="qr">📱 QR</button>
+      <button type="button" class="medio-btn medio-mix" data-m="mixto" title="La venta se paga con dos medios (por ejemplo parte en efectivo y parte con débito)">➗ 2 medios</button>
       <span id="promoNota"></span>
+    </div>
+    <div class="mixto-box" id="mixtoBox" style="display:none;">
+      <div class="mx-fila"><b>1°</b><select id="mixM1"></select><span>$</span><input type="text" id="mixMonto1" inputmode="decimal" placeholder="Monto" autocomplete="off"></div>
+      <div class="mx-fila"><b>2°</b><select id="mixM2"></select><span class="mx-resto" id="mixResto">—</span><span class="mx-solo">(lo que falta, solo)</span></div>
+      <div class="mx-nota" id="mixNota">Con 2 medios no se aplican recargos ni promos automáticos. Si querés, poné el descuento a mano.</div>
     </div>
     <div class="descuento-box" id="descuentoBox">
       <label for="descuentoInput">🏷 Descuento</label>
@@ -3097,7 +3114,8 @@ function guardarEstadoSlot(){
     paga: document.getElementById('pagaConInput').value,
     envio: document.getElementById('envioInput').value,
     medio: prev.medio || 'efectivo', auto: prev.auto || '', promoOff: !!prev.promoOff, resta: prev.resta || '',
-    cuotas: prev.cuotas || '', cuotasRec: prev.cuotasRec || '', cuotasManual: !!prev.cuotasManual, cuotasAuto: !!prev.cuotasAuto
+    cuotas: prev.cuotas || '', cuotasRec: prev.cuotasRec || '', cuotasManual: !!prev.cuotasManual, cuotasAuto: !!prev.cuotasAuto,
+    mixto: prev.mixto || null
   };
 }
 function cargarEstadoSlot(){
@@ -3177,8 +3195,36 @@ function ingresoTrasProducto(v){ return (v.ingresoLinea || 0) - (v.descuentoOfer
 function ingresoNeto(v){ return ingresoTrasProducto(v) - (v.descuentoLinea || 0) + (v.recargoLinea || 0) + (v.envioLinea || 0); }
 function gananciaNeta(v){ return (v.gananciaLinea || 0) - (v.descuentoOferta || 0) - (v.descuentoProducto || 0) - (v.descuentoLinea || 0) + (v.recargoLinea || 0); }
 function esTarjeta(v){ return !!v.medioPago && v.medioPago !== 'efectivo'; }
-const MEDIOS = ['efectivo','debito','credito','transferencia','qr','posnet'];
-function medioNombre(m){ return { efectivo:'Efectivo', debito:'Débito', credito:'Crédito', transferencia:'Transferencia', qr:'QR', posnet:'Posnet' }[m] || ''; }
+const MEDIOS = ['efectivo','debito','credito','transferencia','qr','posnet','mixto'];
+function medioNombre(m){ return { efectivo:'Efectivo', debito:'Débito', credito:'Crédito', transferencia:'Transferencia', qr:'QR', posnet:'Posnet', mixto:'2 medios' }[m] || ''; }
+// ===== Pago con 2 medios: la venta guarda medioPago 'mixto' y pagoMixto = { m1, m2, monto1, r1 } =====
+// monto1 = lo que se pagó con el 1er medio; el resto va al 2do. r1 = monto1 / total del ticket (para repartir cada línea).
+const MEDIOS_SIMPLES = ['efectivo','debito','credito','transferencia','qr'];
+function esMixto(v){ return !!(v && v.medioPago === 'mixto' && v.pagoMixto); }
+function partesPago(v){
+  const imp = ingresoNeto(v);
+  if (!esMixto(v)) return [[v.medioPago || '', imp]];
+  const r = Math.min(1, Math.max(0, +v.pagoMixto.r1 || 0)), a = Math.round(imp * r * 100) / 100;
+  return [[v.pagoMixto.m1, a], [v.pagoMixto.m2, Math.round((imp - a) * 100) / 100]];
+}
+// parte en efectivo de una línea (sin medio cargado cuenta como efectivo, como siempre)
+function montoEfectivo(v){ return partesPago(v).reduce((t, x) => t + ((!x[0] || x[0] === 'efectivo') ? x[1] : 0), 0); }
+function montoOtrosMedios(v){ return ingresoNeto(v) - montoEfectivo(v); }
+// Texto del medio de un ticket: "Efectivo $10.000 + Débito $5.000"
+function medioTxtTicket(lineas){
+  const l0 = (lineas || [])[0];
+  if (!esMixto(l0)) return medioNombre(l0 && l0.medioPago);
+  const tot = lineas.reduce((t, v) => t + ingresoNeto(v), 0), p = l0.pagoMixto;
+  const a = Math.min(+p.monto1 || 0, tot);
+  return medioNombre(p.m1) + ' ' + fmt(a) + ' + ' + medioNombre(p.m2) + ' ' + fmt(tot - a);
+}
+// Ajusta el reparto después de editar un ticket: el 1er medio mantiene su monto (si alcanza), el 2do se lleva el resto
+function mixtoRecalcular(lineas){
+  const l0 = (lineas || [])[0]; if (!esMixto(l0)) return;
+  const tot = lineas.reduce((t, v) => t + ingresoNeto(v), 0);
+  const m1 = Math.min(Math.max(0, +l0.pagoMixto.monto1 || 0), tot);
+  lineas.forEach(v => { v.medioPago = 'mixto'; v.pagoMixto = { m1: l0.pagoMixto.m1, m2: l0.pagoMixto.m2, monto1: m1, r1: tot > 0 ? m1 / tot : 1 }; });
+}
 function medioValido(m){ return MEDIOS.indexOf(m) >= 0 ? m : 'efectivo'; }
 function recargoPctDe(medio){ const n = parsePrice((recargos || {})[medio]); return (isNaN(n) || n <= 0) ? 0 : Math.min(n, 100); }
 
@@ -3272,7 +3318,7 @@ function calcDescuentoActual(subtotal){
 
 // Actualiza el total a cobrar (subtotal menos descuento) y el vuelto
 function cuotasActuales(){
-  const e = estadoSlotAct(), n = Math.round(+e.cuotas || 0);
+  const e = estadoSlotAct(), n = e.medio === 'mixto' ? 0 : Math.round(+e.cuotas || 0);
   if (n < 2) return { n: 0, pct: 0 };
   const rc = parsePrice(e.cuotasRec);
   return { n: n, pct: (isNaN(rc) || rc < 0) ? 0 : Math.min(rc, 100) };
@@ -3317,6 +3363,7 @@ function actualizarTotalVenta(){
   det.textContent = d.monto > 0 ? 'Subtotal ' + fmt(subtotalVentaActual) + ' − Descuento ' + d.txt + ' (' + fmt(d.monto) + ')' : '';
   const ri = document.getElementById('restaInfo');
   if (ri) ri.textContent = d.resta > 0 ? 'Ajuste manual aplicado: −' + fmt(d.resta) : '';
+  try{ pintarMixto(); }catch(e){}
   actualizarVuelto();
 }
 
@@ -3332,7 +3379,12 @@ function actualizarVuelto(){
     num.textContent = '—';
     return;
   }
-  const dif = pagado - totalVentaActual;
+  let objetivo = totalVentaActual;
+  try{   // con 2 medios, el vuelto se calcula sobre la parte en efectivo
+    const x = mixtoMontos(totalVentaActual);
+    if (x && (x.m1 === 'efectivo' || x.m2 === 'efectivo')){ const ef = x.m1 === 'efectivo' ? x.a : x.b; if (!isNaN(ef) && ef > 0) objetivo = ef; }
+  }catch(e){}
+  const dif = pagado - objetivo;
   if (dif < 0){
     lbl.textContent = 'Falta';
     num.textContent = fmt(-dif);
@@ -3346,6 +3398,51 @@ function actualizarVuelto(){
   }
 }
 
+
+// ===== Venta en curso pagada con 2 medios =====
+function mixtoOpciones(){ return MEDIOS_SIMPLES.map(m => '<option value="' + m + '">' + medioNombre(m) + '</option>').join(''); }
+function mixtoEstado(){
+  const e = estadoSlotAct(); if (e.medio !== 'mixto') return null;
+  if (!e.mixto) e.mixto = { m1: 'efectivo', m2: 'debito', monto1: '' };
+  return e.mixto;
+}
+function mixtoMontos(total){
+  const mx = mixtoEstado(); if (!mx) return null;
+  const n = parsePrice(mx.monto1), a = (isNaN(n) || n < 0) ? NaN : Math.round(n * 100) / 100;
+  return { m1: mx.m1, m2: mx.m2, a: a, b: isNaN(a) ? NaN : Math.round((total - a) * 100) / 100 };
+}
+function mixtoError(total){
+  const x = mixtoMontos(total); if (!x) return '';
+  if (x.m1 === x.m2) return 'Elegí dos medios distintos.';
+  if (isNaN(x.a) || x.a <= 0) return 'Escribí cuánto paga con ' + medioNombre(x.m1).toLowerCase() + '.';
+  if (x.a >= total) return 'Lo que paga con ' + medioNombre(x.m1).toLowerCase() + ' tiene que ser menos que el total (' + fmt(total) + ').';
+  return '';
+}
+function pintarMixto(){
+  const box = document.getElementById('mixtoBox'); if (!box) return;
+  const mx = mixtoEstado();
+  box.style.display = mx ? 'flex' : 'none';
+  const cb = document.getElementById('cuotasBox'); if (cb) cb.style.display = mx ? 'none' : '';
+  if (!mx) return;
+  const s1 = document.getElementById('mixM1'), s2 = document.getElementById('mixM2'), inp = document.getElementById('mixMonto1');
+  if (!s1.options.length){ s1.innerHTML = mixtoOpciones(); s2.innerHTML = mixtoOpciones(); }
+  s1.value = mx.m1; s2.value = mx.m2;
+  if (document.activeElement !== inp) inp.value = mx.monto1 || '';
+  const x = mixtoMontos(totalVentaActual);
+  document.getElementById('mixResto').textContent = (!isNaN(x.b) && x.b > 0) ? fmt(x.b) : '—';
+  const nota = document.getElementById('mixNota');
+  const err = (totalVentaActual > 0 && String(mx.monto1 || '').trim() !== '') ? mixtoError(totalVentaActual) : '';
+  nota.textContent = err || 'Con 2 medios no se aplican recargos ni promos automáticos. Si querés, poné el descuento a mano.';
+  nota.className = 'mx-nota' + (err ? ' err' : '');
+}
+(function(){
+  const s1 = document.getElementById('mixM1'), s2 = document.getElementById('mixM2'), inp = document.getElementById('mixMonto1');
+  if (!s1) return;
+  const otro = m => m === 'efectivo' ? 'debito' : 'efectivo';
+  s1.addEventListener('change', () => { const mx = mixtoEstado(); if (!mx) return; mx.m1 = s1.value; if (mx.m2 === mx.m1) mx.m2 = otro(mx.m1); pintarMixto(); actualizarVuelto(); });
+  s2.addEventListener('change', () => { const mx = mixtoEstado(); if (!mx) return; mx.m2 = s2.value; if (mx.m2 === mx.m1) mx.m1 = otro(mx.m2); pintarMixto(); actualizarVuelto(); });
+  inp.addEventListener('input', () => { const mx = mixtoEstado(); if (!mx) return; mx.monto1 = inp.value; pintarMixto(); actualizarVuelto(); });
+})();
 
 // ===== Promociones por fecha + medio de pago =====
 function estadoSlotAct(){
@@ -3374,6 +3471,7 @@ function subtotalVentaEnCurso(){
   try{ return pendientesDe(ventasDelDia(fechaSeleccionada), slotActivo).reduce((s, v) => s + ingresoTrasProducto(v), 0); }catch(e){ return 0; }
 }
 function promoParaMedio(medio, subtotal){
+  if (medio === 'mixto') return null; // con 2 medios no se aplica ninguna promo sola
   const hoy = todayISO();
   const sub = subtotal === undefined ? subtotalVentaEnCurso() : subtotal;
   let mejor = null;
@@ -3382,6 +3480,7 @@ function promoParaMedio(medio, subtotal){
 }
 // La promo vigente de ese medio que todavia no se alcanza por monto (para avisar cuanto falta)
 function promoQueFalta(medio, subtotal){
+  if (medio === 'mixto') return null;
   const hoy = todayISO(); let cand = null;
   promos.forEach(pr => { if (promoVigente(pr, hoy) && promoAplicaA(pr, medio) && subtotal < promoMin(pr) && (!cand || promoMin(pr) < promoMin(cand))) cand = pr; });
   return cand;
@@ -3530,12 +3629,14 @@ function renderVentas(){
   ventasHoy.forEach(v => {
     totalGanancia += gananciaNeta(v);
     totalIngresos += ingresoNeto(v);
-    if (esTarjeta(v)) totalPosnet += ingresoNeto(v);
-    if (v.medioPago === 'debito') totalDebito += ingresoNeto(v);
-    else if (v.medioPago === 'credito') totalCredito += ingresoNeto(v);
-    else if (v.medioPago === 'transferencia') totalTransf += ingresoNeto(v);
-    else if (v.medioPago === 'qr') totalQr += ingresoNeto(v);
-    else if (v.medioPago === 'posnet') totalPosnetViejo += ingresoNeto(v);
+    totalPosnet += montoOtrosMedios(v);
+    partesPago(v).forEach(([m, imp]) => {   // con 2 medios, cada parte suma a su medio
+      if (m === 'debito') totalDebito += imp;
+      else if (m === 'credito') totalCredito += imp;
+      else if (m === 'transferencia') totalTransf += imp;
+      else if (m === 'qr') totalQr += imp;
+      else if (m === 'posnet') totalPosnetViejo += imp;
+    });
     totalRecargos += (v.recargoLinea || 0);
   });
 
@@ -5444,7 +5545,7 @@ function cerrarCaja(){
   const ventasHoy = ventasDelDia(fechaSeleccionada);
   const totalIngresos = ventasHoy.reduce((s, v) => s + ingresoNeto(v), 0);
   const totalGanancia = ventasHoy.reduce((s, v) => s + gananciaNeta(v), 0);
-  const totalPosnet = ventasHoy.reduce((s, v) => s + (esTarjeta(v) ? ingresoNeto(v) : 0), 0);
+  const totalPosnet = ventasHoy.reduce((s, v) => s + montoOtrosMedios(v), 0);
   const rr = cdResumen(fechaSeleccionada);
   const esperadoEfectivo = rr.deberia;
 
@@ -5679,6 +5780,7 @@ function ticketEditable(){
 }
 
 function ticketTrasEditar(numero, texto){
+  try{ mixtoRecalcular(ventas.filter(v => v.ticketNumero === numero)); }catch(e){}
   scheduleSave();
   renderVentas();
   render();
@@ -5767,10 +5869,34 @@ function ticketCambiarMedio(numero, medio){
   const lineas = ventas.filter(v => v.ticketNumero === numero);
   const cuP = (medio === 'credito') ? (parsePrice((lineas[0] || {}).ticketCuotasPct) || 0) : 0;
   const pct = recargoPctDe(medio) + cuP;
-  lineas.forEach(v => { v.medioPago = medio; v.ticketRecargoPct = pct > 0 ? String(pct) : ''; if (medio !== 'credito'){ v.ticketCuotasPct = ''; v.ticketNota = (v.ticketNota || '').split('|').filter(t => !/cuotas/i.test(t)).join('|'); } });
+  lineas.forEach(v => { v.medioPago = medio; delete v.pagoMixto; v.ticketRecargoPct = pct > 0 ? String(pct) : ''; if (medio !== 'credito'){ v.ticketCuotasPct = ''; v.ticketNota = (v.ticketNota || '').split('|').filter(t => !/cuotas/i.test(t)).join('|'); } });
   const g = descuentoGeneralDe(lineas);
   redistribuirDescuentoTicket(numero, g.modo, g.valor);
   ticketTrasEditar(numero, 'medio de pago actualizado a ' + medioNombre(medio) + '.');
+}
+
+// Editar un ticket ya cobrado para que quede pagado con 2 medios (sin recargos: se sacan)
+function ticketCambiarMedioMixto(numero, m1, m2, montoRaw){
+  if (!ticketEditable()) return false;
+  const lineas = ventas.filter(v => v.ticketNumero === numero);
+  if (!lineas.length) return false;
+  if (m1 === m2){ alert('Elegí dos medios de pago distintos.'); return false; }
+  const a = Math.round(parsePrice(montoRaw) * 100) / 100;
+  // total del ticket sin recargo (con 2 medios no hay recargo)
+  const totSinRec = lineas.reduce((t, v) => t + ingresoNeto(v) - (v.recargoLinea || 0), 0);
+  if (isNaN(a) || a <= 0){ alert('Escribí cuánto pagó con ' + medioNombre(m1).toLowerCase() + '.'); return false; }
+  if (a >= totSinRec){ alert('Lo que pagó con ' + medioNombre(m1).toLowerCase() + ' tiene que ser menos que el total del ticket (' + fmt(totSinRec) + ').'); return false; }
+  snapshot();
+  lineas.forEach(v => {
+    v.medioPago = 'mixto'; v.ticketRecargoPct = ''; v.ticketCuotasPct = '';
+    v.ticketNota = (v.ticketNota || '').split('|').filter(t => !/cuotas/i.test(t)).join('|');
+    v.pagoMixto = { m1: m1, m2: m2, monto1: a };
+  });
+  const g = descuentoGeneralDe(lineas);
+  redistribuirDescuentoTicket(numero, g.modo, g.valor);
+  mixtoRecalcular(lineas);
+  ticketTrasEditar(numero, 'pagado con 2 medios: ' + medioTxtTicket(lineas) + '.');
+  return true;
 }
 
 function crearEditorTicket(numero){
@@ -5823,18 +5949,43 @@ function crearEditorTicket(numero){
 
   const fm = document.createElement('div'); fm.className = 'te-fila';
   const lbM = document.createElement('span'); lbM.textContent = '💳 Medio de pago:'; fm.appendChild(lbM);
-  const seM = document.createElement('select'); seM.innerHTML = '<option value="efectivo">Efectivo</option><option value="debito">Débito</option><option value="credito">Crédito</option><option value="transferencia">Transferencia</option><option value="qr">QR</option><option value="posnet">Posnet</option>'; seM.value = medioValido((lineas[0] || {}).medioPago); fm.appendChild(seM);
+  const seM = document.createElement('select'); seM.innerHTML = '<option value="efectivo">Efectivo</option><option value="debito">Débito</option><option value="credito">Crédito</option><option value="transferencia">Transferencia</option><option value="qr">QR</option><option value="posnet">Posnet</option><option value="mixto">➗ 2 medios</option>'; seM.value = medioValido((lineas[0] || {}).medioPago); fm.appendChild(seM);
   const medioInicial = seM.value;
+  // fila para repartir el pago entre 2 medios
+  const l0 = lineas[0] || {}, pm = esMixto(l0) ? l0.pagoMixto : null;
+  const fx = document.createElement('div'); fx.className = 'mixto-box'; fx.style.cssText = 'margin:4px 0 8px;align-items:flex-start;max-width:560px;';
+  fx.innerHTML = '<div class="mx-fila"><b>1°</b><select class="tm1">' + mixtoOpciones() + '</select><span>$</span><input type="text" class="tma" inputmode="decimal" placeholder="Monto" autocomplete="off"></div>' +
+    '<div class="mx-fila"><b>2°</b><select class="tm2">' + mixtoOpciones() + '</select><span class="mx-resto tmr">—</span><span class="mx-solo">(lo que falta, solo)</span></div>' +
+    '<div class="mx-fila"><button type="button" class="btn-add tmok" style="background:#7A1F3D;">Aplicar 2 medios</button><span class="mx-nota">Con 2 medios se saca el recargo de tarjeta.</span></div>';
+  const t1 = fx.querySelector('.tm1'), t2 = fx.querySelector('.tm2'), ta = fx.querySelector('.tma'), tr0 = fx.querySelector('.tmr');
+  const ini1 = pm ? pm.m1 : (MEDIOS_SIMPLES.indexOf(l0.medioPago) >= 0 ? l0.medioPago : 'efectivo');
+  t1.value = ini1; t2.value = pm ? pm.m2 : (ini1 === 'efectivo' ? 'debito' : 'efectivo');
+  if (pm) ta.value = formatEsAR(Math.min(+pm.monto1 || 0, lineas.reduce((t, v) => t + ingresoNeto(v), 0)));
+  const totSinRec = () => lineas.reduce((t, v) => t + ingresoNeto(v) - (v.recargoLinea || 0), 0);
+  const pintarResto = () => { const a = parsePrice(ta.value), r = totSinRec() - a; tr0.textContent = (!isNaN(a) && a > 0 && r > 0) ? fmt(r) : '—'; };
+  const otro = m => m === 'efectivo' ? 'debito' : 'efectivo';
+  t1.addEventListener('change', () => { if (t2.value === t1.value) t2.value = otro(t1.value); });
+  t2.addEventListener('change', () => { if (t2.value === t1.value) t1.value = otro(t2.value); });
+  ta.addEventListener('input', pintarResto); pintarResto();
+  fx.querySelector('.tmok').addEventListener('click', () => ticketCambiarMedioMixto(numero, t1.value, t2.value, ta.value));
+  const verFx = () => { fx.style.display = seM.value === 'mixto' ? 'flex' : 'none'; };
   // el cambio se aplica apenas se elige otro medio (antes habia que tocar "Aplicar" y, si se olvidaba, no se guardaba nada)
-  seM.addEventListener('change', () => { if (seM.value !== medioInicial) ticketCambiarMedio(numero, seM.value); });
-  const bM = document.createElement('button'); bM.className = 'btn-ghost'; bM.textContent = 'Aplicar'; bM.addEventListener('click', () => { if (seM.value !== medioInicial) ticketCambiarMedio(numero, seM.value); }); fm.appendChild(bM);
-  const aviso = document.createElement('span'); aviso.style.cssText = 'font-size:11px;color:var(--ink-soft);'; aviso.textContent = 'Recalcula el recargo según lo configurado.'; fm.appendChild(aviso);
+  seM.addEventListener('change', () => { verFx(); if (seM.value === 'mixto'){ setTimeout(() => ta.focus(), 30); return; } if (seM.value !== medioInicial) ticketCambiarMedio(numero, seM.value); });
+  const bM = document.createElement('button'); bM.className = 'btn-ghost'; bM.textContent = 'Aplicar'; bM.addEventListener('click', () => { if (seM.value === 'mixto'){ ticketCambiarMedioMixto(numero, t1.value, t2.value, ta.value); return; } if (seM.value !== medioInicial) ticketCambiarMedio(numero, seM.value); }); fm.appendChild(bM);
+  const aviso = document.createElement('span'); aviso.style.cssText = 'font-size:11px;color:var(--ink-soft);'; aviso.textContent = pm ? 'Pagado con ' + medioTxtTicket(lineas) + '.' : 'Recalcula el recargo según lo configurado.'; fm.appendChild(aviso);
   box.appendChild(fm);
+  box.appendChild(fx); verFx();
 
   const ft = document.createElement('div'); ft.className = 'te-fila';
   const tot = document.createElement('b'); tot.textContent = 'Total del ticket: ' + fmt(lineas.reduce((s, v) => s + ingresoNeto(v), 0)); tot.style.fontSize = '16px'; ft.appendChild(tot);
   const bOk = document.createElement('button'); bOk.className = 'btn-add'; bOk.style.cssText = 'background:#1B2430;margin-left:auto;'; bOk.textContent = 'Listo';
-  bOk.addEventListener('click', () => { if (seM.value !== medioInicial && ticketEditable()) ticketCambiarMedio(numero, seM.value); ticketEditando = null; renderVentas(); });
+  bOk.addEventListener('click', () => {
+    if (seM.value === 'mixto'){
+      const cambio = !pm || pm.m1 !== t1.value || pm.m2 !== t2.value || Math.abs((+pm.monto1 || 0) - (parsePrice(ta.value) || 0)) > 0.009;
+      if (cambio && !ticketCambiarMedioMixto(numero, t1.value, t2.value, ta.value)) return;
+    } else if (seM.value !== medioInicial && ticketEditable()) ticketCambiarMedio(numero, seM.value);
+    ticketEditando = null; renderVentas();
+  });
   ft.appendChild(bOk);
   box.appendChild(ft);
   return box;
@@ -5896,6 +6047,11 @@ function generarTicket(modo){
     mostrarErrorTicket('Antes del primer ticket cargá el nombre y la dirección del local.');
     return;
   }
+  if (estadoSlotAct().medio === 'mixto'){
+    try{ actualizarTotalVenta(); }catch(e){}
+    const errMx = mixtoError(totalVentaActual);
+    if (errMx){ mostrarErrorTicket('Pago con 2 medios: ' + errMx); try{ document.getElementById('mixMonto1').focus(); }catch(e){} return; }
+  }
 
   snapshot();
   const numero = nubeSiguienteTicket(); // NO BORRAR: nube
@@ -5933,6 +6089,11 @@ function generarTicket(modo){
   repartirRecargo(pendientes, rPct + cuoTk.pct);
   const envTk = envioCobrable(bruto - desc.monto), envioTk = envTk.monto;
   pendientes.forEach((v, i) => { v.envioLinea = (i === 0 ? envioTk : 0); });
+  if (medioTicket === 'mixto' && eTk.mixto){
+    const a = Math.round(parsePrice(eTk.mixto.monto1) * 100) / 100;
+    pendientes.forEach(v => { v.pagoMixto = { m1: eTk.mixto.m1, m2: eTk.mixto.m2, monto1: a }; });
+    mixtoRecalcular(pendientes);
+  } else pendientes.forEach(v => { delete v.pagoMixto; });
   (function(){
     const tot = pendientes.reduce((t, v) => t + ingresoNeto(v), 0), notas = [];
     if (cuoTk.n) notas.push(cuoTk.n + ' cuotas ' + (cuoTk.pct > 0 ? 'con recargo ' + formatEsAR(cuoTk.pct) + '%' : 'sin interés') + ' de ' + fmt(tot / cuoTk.n));
@@ -5943,7 +6104,7 @@ function generarTicket(modo){
   (function(){
     const totalVenta = pendientes.reduce((t, v) => t + ingresoNeto(v), 0);
     const cantProd = pendientes.length;
-    avisar('🛒 Venta registrada #' + formatNumeroTicket(numero) + ': ' + fmt(totalVenta) + ' (' + medioNombre(medioTicket) + ', ' + cantProd + (cantProd === 1 ? ' producto' : ' productos') + ')' + (fechaSeleccionada !== todayISO() ? ' · día ' + fechaSeleccionada.split('-').reverse().join('/') : ''), 3);
+    avisar('🛒 Venta registrada #' + formatNumeroTicket(numero) + ': ' + fmt(totalVenta) + ' (' + medioTxtTicket(pendientes) + ', ' + cantProd + (cantProd === 1 ? ' producto' : ' productos') + ')' + (fechaSeleccionada !== todayISO() ? ' · día ' + fechaSeleccionada.split('-').reverse().join('/') : ''), 3);
   })();
   document.getElementById('descuentoInput').value = '';
   delete slotEstado[slotActivo];
@@ -6069,8 +6230,9 @@ function qzArmarTicket(numero, lineas, emitidoEnISO, sinAc){
   sep();
   neg(true); ln('TICKET N° ' + formatNumeroTicket(numero)); neg(false);
   ln('Fecha: ' + fechaTxt + '  Hora: ' + horaTxt);
-  const medioTxt = medioNombre(lineas[0] && lineas[0].medioPago);
-  if (medioTxt) ln('Pago: ' + medioTxt);
+  const medioTxt = medioTxtTicket(lineas);
+  if (esMixto(lineas[0])) { ln('Pago:'); medioTxt.split(' + ').forEach(t => ln('  ' + t)); }
+  else if (medioTxt) ln('Pago: ' + medioTxt);
   izq(); sep();
 
   let total = 0;
@@ -6146,7 +6308,7 @@ function imprimirTicketChrome(numero, lineas, emitidoEnISO){
   const descTotal = lineas.reduce((s, v) => s + (v.descuentoLinea || 0), 0);
   const descTxt = (lineas[0] && lineas[0].ticketDescuentoTxt) || '';
   const descPromo = (lineas[0] && lineas[0].ticketPromo) || '';
-  const medioTxt = medioNombre(lineas[0] && lineas[0].medioPago);
+  const medioTxt = medioTxtTicket(lineas);
   const recTotal = lineas.reduce((s, v) => s + (v.recargoLinea || 0), 0);
   const recPct = (lineas[0] && lineas[0].ticketRecargoPct) || '';
   const descProdTotal = lineas.reduce((s, v) => s + (v.descuentoProducto || 0) + (v.descuentoOferta || 0), 0);
@@ -6269,7 +6431,7 @@ function descargarTicketPdf(numero, lineas, emitidoEnISO){
   const descPromoPdf = (lineas[0] && lineas[0].ticketPromo) || '';
   const recTotalPdf = lineas.reduce((s, v) => s + (v.recargoLinea || 0), 0);
   const recPctPdf = (lineas[0] && lineas[0].ticketRecargoPct) || '';
-  const medioPdf = medioNombre(lineas[0] && lineas[0].medioPago);
+  const medioPdf = medioTxtTicket(lineas);
   const descProdPdf = lineas.reduce((s, v) => s + (v.descuentoProducto || 0) + (v.descuentoOferta || 0), 0);
   const envPdf = lineas.reduce((s, v) => s + (v.envioLinea || 0), 0);
   if (descTotalPdf > 0 || recTotalPdf > 0 || envPdf > 0) alto += (1 + (descTotalPdf > 0 ? 1 : 0) + (recTotalPdf > 0 ? 1 : 0) + (envPdf > 0 ? 1 : 0)) * altoLinea;  // subtotal + descuento + recargo
@@ -6445,7 +6607,7 @@ function descargarPdfDelDia(){
   doc.text('Total Ganancia:', 100, y);
   doc.text(fmt(totalGanancia), 190, y, { align: 'right' });
   y += 7;
-  const posnetPdf = ventasHoy.reduce((s, v) => s + (esTarjeta(v) ? ingresoNeto(v) : 0), 0);
+  const posnetPdf = ventasHoy.reduce((s, v) => s + montoOtrosMedios(v), 0);
   doc.setFont('helvetica', 'normal');
   doc.text('Efectivo: ' + fmt(totalIngresos - posnetPdf) + '   Otros medios: ' + fmt(posnetPdf), 190, y, { align: 'right' });
   doc.setFont('helvetica', 'bold');
@@ -6612,6 +6774,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
         ticketNumero: (typeof v.ticketNumero === 'number' && !isNaN(v.ticketNumero)) ? v.ticketNumero : undefined,
         ticketEmitidoEn: v.ticketEmitidoEn || undefined,
         medioPago: MEDIOS.indexOf(v.medioPago) >= 0 ? v.medioPago : '',
+        pagoMixto: (v.pagoMixto && typeof v.pagoMixto === 'object') ? v.pagoMixto : undefined,
         recargoLinea: (typeof v.recargoLinea === 'number' && !isNaN(v.recargoLinea)) ? v.recargoLinea : 0,
         envioLinea: (typeof v.envioLinea === 'number' && !isNaN(v.envioLinea)) ? v.envioLinea : 0,
         ticketRecargoPct: v.ticketRecargoPct || '',
@@ -6989,11 +7152,12 @@ function cjVerDia(f){
   if (movs.length) h += '<div class="vd-sec">Movimientos de efectivo</div>' + movs.map(x => '<div style="display:flex;gap:8px;padding:3px 0;font-size:13px;"><span>' + escHtml(x.t) + '</span><span style="flex:1;color:#666;">' + escHtml(x.d || '') + '</span><b style="color:' + x.c + '">' + x.s + fmt(x.m) + '</b></div>').join('');
   const porNum = {}, orden = [];
   vs.forEach(v => { const k = v.ticketNumero || 'pend'; if (!porNum[k]){ porNum[k] = { n: v.ticketNumero, en: v.ticketEmitidoEn, medio: v.medioPago, ls: [] }; orden.push(k); } porNum[k].ls.push(v); });
+  Object.keys(porNum).forEach(k => { porNum[k].medioTxt = medioTxtTicket(porNum[k].ls); });
   h += '<div class="vd-sec">Ventas del día (' + orden.length + ')</div>';
   if (!orden.length) h += '<div style="color:#888;font-size:13px;">No hubo ventas.</div>';
   orden.sort((x, y) => (porNum[y].n || 1e9) - (porNum[x].n || 1e9)).forEach(k => {
     const t = porNum[k], hora = t.en ? new Date(t.en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-    h += '<div class="vd-tk"><div><span>' + (t.n ? '#' + formatNumeroTicket(t.n) : 'Sin ticket (pendiente)') + '</span><span style="font-weight:400;color:#777;">' + (hora ? hora + ' hs · ' : '') + escHtml(medioNombre(t.medio)) + '</span><span>' + fmt(t.ls.reduce((s, v) => s + ingresoNeto(v), 0)) + '</span></div>' +
+    h += '<div class="vd-tk"><div><span>' + (t.n ? '#' + formatNumeroTicket(t.n) : 'Sin ticket (pendiente)') + '</span><span style="font-weight:400;color:#777;">' + (hora ? hora + ' hs · ' : '') + escHtml(t.medioTxt) + '</span><span>' + fmt(t.ls.reduce((s, v) => s + ingresoNeto(v), 0)) + '</span></div>' +
       t.ls.map(v => '<div class="l"><span>' + escHtml(v.nombre) + '</span><span style="color:#888;">' + (v.tipoVenta === 'peso' ? formatEsAR(v.cantidadIngresada) + ' g' : v.cantidadIngresada + ' u.') + '</span><span>' + fmt(ingresoNeto(v)) + '</span></div>').join('') + '</div>';
   });
   h += '<div class="cod-btns" style="margin-top:10px;"><button class="btn-ghost vd-ir">📍 Verlo arriba en el arqueo</button><button class="btn-add vd-x2">Cerrar</button></div>';
@@ -7381,7 +7545,13 @@ Object.keys(REC_IDS).forEach(id => document.getElementById(id).addEventListener(
 document.querySelectorAll('.medio-btn').forEach(b => b.addEventListener('click', () => {
   const e = estadoSlotAct();
   const inp = document.getElementById('descuentoInput');
+  const antes = e.medio;
   e.medio = b.dataset.m;
+  if (e.medio === 'mixto' && !e.mixto){
+    const m1 = MEDIOS_SIMPLES.indexOf(antes) >= 0 ? antes : 'efectivo';
+    e.mixto = { m1: m1, m2: m1 === 'efectivo' ? 'debito' : 'efectivo', monto1: '' };
+  }
+  if (e.medio === 'mixto') setTimeout(() => { try{ document.getElementById('mixMonto1').focus(); }catch(x){} }, 30);
   if (e.auto || inp.value.trim() === '') e.promoOff = false;
   aplicarPromoAuto(); renderVentas(); renderTicketsInfoPendiente();
 }));
@@ -7768,14 +7938,14 @@ function cdDia(f, crear){
 function cdNum(x){ const n = parsePrice(x); return isNaN(n) ? 0 : n; }
 function cdResumen(f){
   const vs = ventasDelDia(f), d = cdDia(f, false);
-  const efvo = vs.filter(v => !esTarjeta(v)).reduce((t, v) => t + ingresoNeto(v), 0);
+  const efvo = vs.reduce((t, v) => t + montoEfectivo(v), 0);
   const gTot = d.gastos.reduce((t, g) => t + (+g.monto || 0), 0);
   const gLocal = d.gastos.filter(g => g.tipo === 'local').reduce((t, g) => t + (+g.monto || 0), 0);
   const ap = cdNum(d.apertura);
   const iTot = d.ingresos.reduce((t, g) => t + (+g.monto || 0), 0);
   const gan = vs.reduce((t, v) => t + gananciaNeta(v), 0);
   const medios = { debito: 0, credito: 0, transferencia: 0, qr: 0 };
-  vs.forEach(v => { if (esTarjeta(v)){ const m = v.medioPago === 'posnet' ? 'debito' : v.medioPago; medios[m] = (medios[m] || 0) + ingresoNeto(v); } });
+  vs.forEach(v => { partesPago(v).forEach(([m0, imp]) => { if (!m0 || m0 === 'efectivo') return; const m = m0 === 'posnet' ? 'debito' : m0; medios[m] = (medios[m] || 0) + imp; }); });
   return { efvo, gTot, gLocal, ap, iTot, gan, deberia: ap + iTot + efvo - gTot, medios, d };
 }
 function renderEfectivoDia(){
