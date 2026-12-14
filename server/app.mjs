@@ -1,5 +1,18 @@
 import "dotenv/config";
 import cors from "cors";
+import {
+  changeAdminPassword,
+  checkAdminCredentials,
+  checkLoginAllowed,
+  getAdminSecurity,
+  getMaintenance,
+  getRevokedAt,
+  listSecurityEvents,
+  recordLogin,
+  revokeAdminSessions,
+  SecurityError,
+  setMaintenance,
+} from "./security.mjs";
 import { getActivePaymentPromos, getRecargos, savePaymentPromos, saveRecargos } from "./paymentPromos.mjs";
 import { getBrandOverrides, getProductInfo, saveProductInfo } from "./productInfo.mjs";
 import { getBannerImage, saveBannerImage } from "./bannerImages.mjs";
@@ -30,6 +43,7 @@ import {
 } from "./catalogImportDraft.mjs";
 import { OrderError, createOrder, listOrders } from "./orders.mjs";
 import {
+  adminTokenIssuedAt,
   createAdminToken,
   extractBearerToken,
   getSessionTtlMs,
@@ -114,7 +128,14 @@ import {
 
 const app = express();
 
-app.use(cors({ origin: true }));
+// Solo la propia página puede usar la API desde un navegador (y las vistas previas de Vercel)
+const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?canelotiendasaludable\.com\.ar$/, /^https:\/\/canelo[a-z0-9-]*\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+app.use(cors({ origin: (origin, cb) => cb(null, !origin || ALLOWED_ORIGINS.some((re) => re.test(origin))) }));
+app.use((_req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 app.use("/api/sync/items", express.json({ limit: "2mb" }));
 // el sistema del local también puede mandar texto plano (evita el "preflight" de CORS,
 // que algunos antivirus o navegadores bloquean cuando la página se abre como archivo)
@@ -197,9 +218,15 @@ function buildAuditMeta(req, extra = {}) {
   };
 }
 
-function requireAdminAuth(req, res, next) {
+async function adminTokenValid(token) {
+  if (!verifyAdminToken(token)) return false;
+  const revokedAt = await getRevokedAt().catch(() => null);
+  return !(revokedAt && adminTokenIssuedAt(token) < revokedAt);
+}
+
+async function requireAdminAuth(req, res, next) {
   const token = extractBearerToken(req);
-  if (!verifyAdminToken(token)) {
+  if (!(await adminTokenValid(token))) {
     res.status(401).json({
       error: {
         code: "unauthorized",
@@ -211,7 +238,7 @@ function requireAdminAuth(req, res, next) {
   next();
 }
 
-app.post("/api/admin/login", (req, res) => {
+app.post("/api/admin/login", async (req, res) => {
   if (!isAdminAuthConfigured()) {
     res.status(503).json({
       error: {
@@ -223,17 +250,18 @@ app.post("/api/admin/login", (req, res) => {
   }
 
   const { user, password } = req.body ?? {};
-  if (!validateAdminCredentials(user, password)) {
-    res.status(401).json({
-      error: {
-        code: "invalid_credentials",
-        message: "Usuario o clave incorrecta.",
-      },
-    });
-    return;
-  }
-
   try {
+    const allowed = await checkLoginAllowed("admin", clientIpOf(req));
+    if (!allowed.ok) {
+      res.status(429).json({ error: { code: "too_many_attempts", message: `Demasiados intentos. Esperá ${allowed.minutes} minutos y probá de nuevo.` } });
+      return;
+    }
+    if (!(await checkAdminCredentials(user, password))) {
+      await recordLogin("admin", req, false, user).catch(() => {});
+      res.status(401).json({ error: { code: "invalid_credentials", message: "Usuario o clave incorrecta." } });
+      return;
+    }
+    await recordLogin("admin", req, true, user).catch(() => {});
     const token = createAdminToken();
     res.json({ ok: true, token, expiresIn: getSessionTtlMs() });
   } catch (err) {
@@ -247,9 +275,9 @@ app.post("/api/admin/login", (req, res) => {
   }
 });
 
-app.get("/api/admin/session", (req, res) => {
+app.get("/api/admin/session", async (req, res) => {
   const token = extractBearerToken(req);
-  if (!verifyAdminToken(token)) {
+  if (!(await adminTokenValid(token))) {
     res.status(401).json({ ok: false });
     return;
   }
@@ -310,6 +338,7 @@ app.get("/api/checkout/config", async (_req, res) => {
 });
 
 app.post("/api/checkout/mercadopago", async (req, res) => {
+  if (await rejectIfClosed(res)) return;
   try {
     const result = await createMercadoPagoCheckout(req.body ?? {}, { baseUrl: publicBaseUrl(req) });
     res.json(result);
@@ -383,7 +412,8 @@ app.put("/api/admin/announcements", requireAdminAuth, async (req, res) => {
 
 app.get("/api/site", async (req, res) => {
   res.set("Cache-Control", "fresh" in req.query ? "no-store" : "public, max-age=0, s-maxage=15, stale-while-revalidate=45");
-  res.json({ site: await getSite() });
+  const maintenance = await getMaintenance().catch(() => ({ on: false, message: "" }));
+  res.json({ site: await getSite(), maintenance });
 });
 
 app.put("/api/admin/site", requireAdminAuth, async (req, res) => {
@@ -461,6 +491,66 @@ app.get("/api/admin/alerts", requireAdminAuth, async (_req, res) => {
   } catch (err) {
     console.error("[api/admin/alerts]", err);
     sendApiError(res, err, "db_error", "No se pudieron leer las alertas.");
+  }
+});
+
+// --- Seguridad (Gestión → Tienda web → Seguridad) -------------------------
+function clientIpOf(req) {
+  const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
+  return (fwd || req.socket?.remoteAddress || "").slice(0, 60);
+}
+
+function sendSecurityError(res, err, message) {
+  if (err instanceof SecurityError) {
+    res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    return;
+  }
+  console.error("[security]", err);
+  sendApiError(res, err, "db_error", message);
+}
+
+app.get("/api/admin/security", requireAdminAuth, async (_req, res) => {
+  try {
+    res.json({ ...(await getAdminSecurity()), ...(await listSecurityEvents(15)) });
+  } catch (err) {
+    sendSecurityError(res, err, "No se pudo leer la seguridad.");
+  }
+});
+
+app.post("/api/admin/security/password", requireAdminAuth, async (req, res) => {
+  try {
+    const allowed = await checkLoginAllowed("admin", clientIpOf(req));
+    if (!allowed.ok) {
+      res.status(429).json({ error: { code: "too_many_attempts", message: `Demasiados intentos. Esperá ${allowed.minutes} minutos.` } });
+      return;
+    }
+    try {
+      await changeAdminPassword(req.body?.current, req.body?.next);
+    } catch (err) {
+      if (err?.code === "wrong_password") await recordLogin("admin", req, false, "cambio de clave").catch(() => {});
+      throw err;
+    }
+    // las demás sesiones se cierran; esta sigue con una sesión nueva
+    res.json({ ok: true, token: createAdminToken(), ...(await getAdminSecurity()) });
+  } catch (err) {
+    sendSecurityError(res, err, "No se pudo cambiar la clave.");
+  }
+});
+
+app.post("/api/admin/security/revoke", requireAdminAuth, async (_req, res) => {
+  try {
+    await revokeAdminSessions();
+    res.json({ ok: true });
+  } catch (err) {
+    sendSecurityError(res, err, "No se pudieron cerrar las sesiones.");
+  }
+});
+
+app.put("/api/admin/security/maintenance", requireAdminAuth, async (req, res) => {
+  try {
+    res.json({ maintenance: await setMaintenance({ on: req.body?.on === true, message: req.body?.message }) });
+  } catch (err) {
+    sendSecurityError(res, err, "No se pudo cambiar el modo emergencia.");
   }
 });
 
@@ -642,7 +732,20 @@ function sendPosError(res, err, fallback) {
 
 app.post("/api/pos/login", async (req, res) => {
   try {
-    const result = await loginPosUser(req.body?.user, req.body?.password, { validateOwner: validateAdminCredentials });
+    const allowed = await checkLoginAllowed("pos", clientIpOf(req));
+    if (!allowed.ok) {
+      res.status(429).json({ error: { code: "too_many_attempts", message: `Demasiados intentos. Esperá ${allowed.minutes} minutos y probá de nuevo.` } });
+      return;
+    }
+    const ownerOk = await checkAdminCredentials(req.body?.user, req.body?.password);
+    let result;
+    try {
+      result = await loginPosUser(req.body?.user, req.body?.password, { validateOwner: () => ownerOk });
+    } catch (err) {
+      if (err?.code === "invalid_credentials") await recordLogin("pos", req, false, req.body?.user).catch(() => {});
+      throw err;
+    }
+    await recordLogin("pos", req, true, result.user).catch(() => {});
     res.json({ ok: true, ...result });
   } catch (err) {
     sendPosError(res, err, "No se pudo ingresar.");
@@ -1156,7 +1259,15 @@ app.delete("/api/products/:id", requireAdminAuth, async (req, res) => {
   }
 });
 
+async function rejectIfClosed(res) {
+  const m = await getMaintenance().catch(() => ({ on: false }));
+  if (!m.on) return false;
+  res.status(503).json({ error: { code: "store_closed", message: m.message || "La tienda está cerrada por un momento. Escribinos por WhatsApp." } });
+  return true;
+}
+
 app.post("/api/orders", async (req, res) => {
+  if (await rejectIfClosed(res)) return;
   try {
     const order = await createOrder({
       customerName: req.body?.customerName,

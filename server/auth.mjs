@@ -52,6 +52,7 @@ export function createAdminToken() {
   const payload = Buffer.from(
     JSON.stringify({
       sub: "admin",
+      iat: Date.now(),
       exp: Date.now() + SESSION_TTL_MS,
     })
   ).toString("base64url");
@@ -88,6 +89,16 @@ export function verifyAdminToken(token) {
     return true;
   } catch {
     return false;
+  }
+}
+
+// cuándo se creó la sesión (para "Cerrar todas las sesiones")
+export function adminTokenIssuedAt(token) {
+  try {
+    const data = JSON.parse(Buffer.from(String(token).split(".")[0], "base64url").toString("utf8"));
+    return typeof data.iat === "number" ? data.iat : 0;
+  } catch {
+    return 0;
   }
 }
 

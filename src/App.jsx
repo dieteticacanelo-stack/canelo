@@ -26,6 +26,7 @@ import GranolaLineCard from "./components/GranolaLineCard";
 import FlavorLineCard from "./components/FlavorLineCard";
 import FlavorPickerPanel from "./components/FlavorPickerPanel";
 import SystemSyncPanel from "./components/SystemSyncPanel";
+import SecurityPanel from "./components/SecurityPanel";
 import AnnouncementBar from "./components/AnnouncementBar";
 import AnnouncementsEditor from "./components/AnnouncementsEditor";
 import SiteNav from "./components/SiteNav";
@@ -296,6 +297,7 @@ export default function App() {
   const [site, setSite] = useState(() => sanitizeSite(DEFAULT_SITE));
   const giftTags = useMemo(() => giftTagsById(site), [site]);
   const whatsappPhone = useMemo(() => storePhone(site), [site]);
+  const [storeClosed, setStoreClosed] = useState(null); // modo emergencia: tienda cerrada
   const route = useHashRoute();
   // Catálogo que ve el cliente: aplica stock / NP / ofertas del sistema del local.
   // Marcas: las de Gestión o, si no, las que dice el nombre (para el buscador por marca)
@@ -555,8 +557,9 @@ export default function App() {
     return fallbackProducts.length > 0;
   }, []);
 
-  const mergeApiCatalogInState = useCallback(({ categories: apiCategories, products: apiProducts, syncLinks: apiSyncLinks, announcements: apiAnnouncements, site: apiSite }) => {
+  const mergeApiCatalogInState = useCallback(({ categories: apiCategories, products: apiProducts, syncLinks: apiSyncLinks, announcements: apiAnnouncements, site: apiSite, maintenance: apiMaintenance }) => {
     if (Array.isArray(apiAnnouncements)) setAnnouncements(apiAnnouncements);
+    setStoreClosed(apiMaintenance?.on ? apiMaintenance : null);
     if (apiSite) setSite(sanitizeSite(apiSite));
     const sanitizedProducts = sanitizeProducts(apiProducts);
     setProducts(sanitizedProducts);
@@ -1936,6 +1939,24 @@ export default function App() {
     </>
   );
 
+  // Modo emergencia: los clientes ven solo el cartel de cerrado (el dueño puede entrar igual a Gestión)
+  if (storeClosed && !isAdmin && !isAdminModalOpen) {
+    return (
+      <div className="store-closed">
+        <img src="/images/logo-canelo-2026.png" alt="Canelo Tienda Saludable" />
+        <h1>Volvemos enseguida</h1>
+        <p>{storeClosed.message || "Estamos haciendo unos ajustes en la tienda online. Mientras tanto, escribinos por WhatsApp y te atendemos."}</p>
+        {whatsappPhone && (
+          <a className="button primary" href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer">
+            Escribinos por WhatsApp
+          </a>
+        )}
+        <p className="store-closed-addr">España 353, Alta Gracia</p>
+        <button type="button" className="store-closed-admin" onClick={handleAdminAccessClick}>Ingreso administrador</button>
+      </div>
+    );
+  }
+
   return (
     <div className={`app-container${site.decor?.navidad ? " decor-navidad" : ""}${route.kind === "product" ? " is-product-page" : ""}`}>
       <AnnouncementBar announcements={announcements} />
@@ -2250,6 +2271,7 @@ export default function App() {
 
         {isAdmin && activeView === "gestion" && gestionTab === "tienda" && (
           <>
+            <SecurityPanel onLoggedOut={handleAdminLogout} />
             <AnnouncementIssues
               results={announcementChecks}
               announcements={announcements}

@@ -125,7 +125,7 @@ export function isPurchasableOnWeb(catalogProduct, presentationLabel, variantId)
   });
 }
 
-export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, syncVersion = null, legacyAt = null, legacyVersion = null, orders = [], arrepentimientos = [], now = new Date() }) {
+export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, syncVersion = null, legacyAt = null, legacyVersion = null, adminPasswordChangedAt = undefined, orders = [], arrepentimientos = [], now = new Date() }) {
   const issues = [];
   const add = (severity, kind, key, title, detail = "", target = null) =>
     issues.push({ id: `${kind}:${key}`, severity, kind, title, detail, target });
@@ -291,6 +291,17 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
   if (stale) add("red", "sync_stale", "sync", stale.title, stale.detail);
   const legacy = checkLegacySync({ legacyAt, legacyVersion, now });
   if (legacy) add("red", "legacy_sync", "legacy", legacy.title, legacy.detail);
+  // clave de Gestión: cambiarla cada 90 días (undefined = no se revisa, por ejemplo en las pruebas)
+  if (adminPasswordChangedAt !== undefined) {
+    const days = adminPasswordChangedAt ? (now.getTime() - new Date(adminPasswordChangedAt).getTime()) / 86400000 : Infinity;
+    if (days > 90) {
+      add("orange", "admin_password", "old",
+        adminPasswordChangedAt ? "Es hora de cambiar la clave de Gestión" : "Cambiá la clave de Gestión por una propia",
+        adminPasswordChangedAt
+          ? `La última vez fue hace ${Math.round(days)} días. Se cambia en Gestión → Tienda web → Seguridad.`
+          : "Todavía se usa la clave que se cargó en Vercel al armar la página. Cambiala en Gestión → Tienda web → Seguridad (y después cada 3 meses).");
+    }
+  }
 
   // 8) pagos
   for (const order of orders) {
@@ -363,13 +374,14 @@ export async function getSyncStatus() {
 async function loadAuditData() {
   const sql = getSql();
   await ensureRemovedColumn(sql);
-  const [products, links, systemItems, enforceNp, syncRows, legacyRows] = await Promise.all([
+  const [products, links, systemItems, enforceNp, syncRows, legacyRows, passRows] = await Promise.all([
     listProducts(),
     listPublicSyncState(),
     sql`SELECT * FROM system_items WHERE removed_at IS NULL`,
     getEnforceNp(),
     sql`SELECT value, updated_at FROM app_settings WHERE key = 'last_sync' LIMIT 1`,
     sql`SELECT value FROM app_settings WHERE key = 'legacy_sync' LIMIT 1`,
+    sql`SELECT value FROM app_settings WHERE key = 'admin_password' LIMIT 1`,
   ]);
   let orders = [];
   try {
@@ -388,7 +400,7 @@ async function loadAuditData() {
   }
   const syncValue = syncRows[0]?.value && typeof syncRows[0].value === "object" ? syncRows[0].value : {};
   const legacy = legacyRows[0]?.value && typeof legacyRows[0].value === "object" ? legacyRows[0].value : {};
-  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, syncVersion: syncValue.version ?? null, legacyAt: legacy.at ?? null, legacyVersion: legacy.version ?? null, orders, arrepentimientos };
+  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, syncVersion: syncValue.version ?? null, legacyAt: legacy.at ?? null, legacyVersion: legacy.version ?? null, adminPasswordChangedAt: passRows[0]?.value?.changedAt ?? null, orders, arrepentimientos };
 }
 
 async function sendNtfy(topic, { title, message, priority = 4, tags = ["warning"] }) {

@@ -22,8 +22,8 @@ async function fetchSite() {
   try {
     const response = await fetch(withFresh("/api/site"));
     if (!response.ok) return null;
-    const { site } = await response.json();
-    return site ?? null;
+    const { site, maintenance } = await response.json();
+    return { site: site ?? null, maintenance: maintenance ?? null };
   } catch {
     return null;
   }
@@ -42,7 +42,7 @@ async function fetchSyncLinks() {
 }
 
 export async function fetchCatalogFromApi() {
-  const [categoriesResponse, productsResponse, syncLinks, announcements, site] = await Promise.all([
+  const [categoriesResponse, productsResponse, syncLinks, announcements, siteInfo] = await Promise.all([
     fetch(withFresh("/api/categories")),
     fetch(withFresh("/api/products")),
     fetchSyncLinks(),
@@ -69,5 +69,5 @@ export async function fetchCatalogFromApi() {
     .filter(Boolean)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "es"));
 
-  return { categories, products: products ?? [], syncLinks, announcements, site };
+  return { categories, products: products ?? [], syncLinks, announcements, site: siteInfo?.site ?? null, maintenance: siteInfo?.maintenance ?? null };
 }

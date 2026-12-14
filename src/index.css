@@ -4833,3 +4833,36 @@ html {
   min-height: 0;
   aspect-ratio: 16 / 5;
 }
+
+/* ===== Seguridad (Gestión) ===== */
+.security-section.is-closed > :first-child { background: #fdecea; }
+.security-panel { display: grid; gap: 12px; }
+.security-box { border: 1px solid #e2e8e3; border-radius: 12px; padding: 12px 14px; background: #fff; }
+.security-box h4 { margin: 0 0 6px; font-size: 1rem; }
+.security-box p { margin: 0 0 8px; }
+.security-emergency { border: 2px solid #f0c9c4; background: #fff8f7; }
+.security-emergency.on { border-color: #c0392b; background: #fdecea; }
+.button.security-danger { background: #c0392b; border-color: #c0392b; color: #fff; font-weight: 800; }
+.button.security-danger:hover { background: #a93226; }
+.security-warn { color: #a1281a; font-weight: 700; }
+.security-pass { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px; margin-bottom: 6px; }
+.security-pass input { padding: 0.55rem 0.7rem; border: 1px solid #cfd8d2; border-radius: 8px; font: inherit; min-width: 0; }
+.security-log { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; max-height: 260px; overflow: auto; }
+.security-log li { display: grid; grid-template-columns: 24px 130px 70px minmax(0, 1fr); gap: 6px; padding: 5px 4px; border-bottom: 1px solid #eef1ee; }
+.security-log li.bad { background: #fff6f5; }
+.security-log-detail { color: #5a6472; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.security-confirm { position: fixed; z-index: 1001; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); }
+.security-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@media (max-width: 760px) {
+  .security-pass { grid-template-columns: minmax(0, 1fr); }
+  .security-log li { grid-template-columns: 24px 110px minmax(0, 1fr); }
+  .security-log li span:nth-child(3) { display: none; }
+}
+
+/* ===== Tienda cerrada (modo emergencia) ===== */
+.store-closed { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #fbf6ec; }
+.store-closed img { width: min(320px, 70vw); height: auto; }
+.store-closed h1 { margin: 6px 0 0; color: #0c5921; font-size: clamp(1.6rem, 4vw, 2.3rem); }
+.store-closed p { max-width: 520px; margin: 0; color: #3b4a40; font-size: 1.05rem; line-height: 1.5; }
+.store-closed .store-closed-addr { font-size: 0.9rem; color: #6b776f; }
+.store-closed-admin { margin-top: 24px; background: none; border: 0; color: #9aa59d; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
