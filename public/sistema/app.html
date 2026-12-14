@@ -386,7 +386,7 @@
   .fc-row.lbad{ border-left-color:#C0392B; background:#FFF7F6; outline:2px solid #C0392B; }
   .fc-pz small{ display:block; color:#7B1E3A; font-weight:800; font-size:11px; } .fc-pz b{ display:block; font-size:17px; color:#5E1429; } .fc-pz em{ display:block; font-style:normal; font-size:11px; font-weight:700; color:#0F5A23; min-height:13px; } .fc-pz em.neg{ color:#C0392B; }
   .fc-acc{ display:flex; gap:4px; } .fc-acc button{ padding:5px 7px !important; } .fc-acc button.fw{ background:#7B1E3A; color:#fff; border-color:#7B1E3A; font-size:11px; font-weight:800; letter-spacing:.02em; } .fc-acc button.fw:hover{ background:#5E1429; }
-  .fc-acc button.fok{ background:#1E7B3A; color:#fff; border-color:#1E7B3A; font-weight:900; } .fc-acc button.fok:hover{ background:#176330; } .fc-acc button{ background:#fff; border:2px solid #E3D3D8; border-radius:8px; padding:5px 9px; cursor:pointer; font-size:13px; color:#7B1E3A; } .fc-acc button.fx{ color:#C0392B; }
+  .fc-acc button.fweb{ background:#E8F0FB; border-color:#0b4fa3; } .fc-acc button.fx{ margin-left:6px; } .fc-acc button.fok{ background:#1E7B3A; color:#fff; border-color:#1E7B3A; font-weight:900; } .fc-acc button.fok:hover{ background:#176330; } .fc-acc button{ background:#fff; border:2px solid #E3D3D8; border-radius:8px; padding:5px 9px; cursor:pointer; font-size:13px; color:#7B1E3A; } .fc-acc button.fx{ color:#C0392B; }
   .fc-acc button:hover{ background:#F6E9ED; }
   @media (max-width:900px){ .fc-layout{ flex-direction:column; } .fc-side{ width:auto; } .fc-hd{ display:none; } .fc-row{ grid-template-columns:1fr 1fr !important; } }
   .of-form{ font-family:-apple-system,'Segoe UI',sans-serif; padding:8px 0 4px; }
@@ -8858,7 +8858,7 @@ function fcRender(){
       '<div class="fc-kg k-may"><input type="text" inputmode="decimal" class="may"><button type="button" class="lk pdfb"></button></div>' +
       '<div class="fc-kg k-min"><input type="text" inputmode="decimal" class="kg"><span class="lk"></span></div>' +
       cat0.pesos.map((g, i) => '<div class="fc-pz" data-i="' + i + '"><small>' + fcGLabel(g) + '</small><b></b><em></em></div>').join('') +
-      '<div class="fc-acc"><button type="button" class="fp" title="Pasar los precios de este producto a la lista">⇄</button><button type="button" class="fx" title="Quitar de esta calculadora">✕</button><button type="button" class="fok" title="Crear este producto en la lista de precios">✔</button><button type="button" class="fw" title="Ver precios por kilo en Google Shopping">www</button></div>';
+      '<div class="fc-acc"><button type="button" class="fp" title="Pasar los precios de este producto a la lista">⇄</button><button type="button" class="fok" title="Crear este producto en la lista de precios">✔</button><button type="button" class="fweb" title="Actualizar estos precios en la página web">🌐</button><button type="button" class="fw" title="Ver precios por kilo en Google Shopping">www</button><button type="button" class="fx" title="Quitar de esta calculadora">✕</button></div>';
     const h3 = row.querySelector('h3'); h3.textContent = p.nombre;
     const guardarNombre = () => {
       const n = h3.textContent.replace(/\s+/g, ' ').trim();
@@ -8887,6 +8887,7 @@ function fcRender(){
     kg.addEventListener('click', () => fcAbrirCmp(r));
     kg.addEventListener('input', () => { const v = parsePrice(kg.value); p.kg = isNaN(v) ? 0 : v; fcGuardar(); fcPintarFila(r); });
     row.querySelector('.fp').addEventListener('click', () => fcPasar([p]));
+    row.querySelector('.fweb').addEventListener('click', () => fcWeb([p]));
     row.querySelector('.fx').addEventListener('click', () => {
       const ov = document.createElement('div'); ov.className = 'cod-overlay';
       const m = document.createElement('div'); m.className = 'cod-modal'; m.style.cssText = 'max-width:420px;text-align:center;';
@@ -8901,6 +8902,29 @@ function fcRender(){
     const r = { row, p }; fcFilas.push(r); cont.appendChild(row);
   });
   fcPintarTodo();
+}
+// 🌐 Precios de fraccionamiento → web: pregunta si querés poner en la web el precio que tiene la lista
+function fcItemsDe(prods0){
+  const ids = [];
+  const prods = [];
+  prods0.forEach(q => { prods.push(q); (q.gemelos || []).forEach(n => prods.push(fcGemelo(q, n))); });
+  prods.forEach(p => { const cat = FC_CATS[p.cat]; cat.pesos.forEach((g, i) => { if (fcOff(p.cat, i)) return; const it = fcBuscarItem(p, g); if (it && it.id) ids.push(String(it.id)); }); });
+  return ids;
+}
+function fcAvisarWeb(ids){
+  if (!ids.length || typeof webSyncPreguntarPrecios !== 'function') return false;
+  const c = webSyncCfg(); if (!c.on || !c.ok) return false;
+  ids.forEach(id => webSyncPreciosPend.add(id));
+  if (!webSyncPreciosAbierto) webSyncPreguntarPrecios();
+  return true;
+}
+function fcWeb(prods){
+  const c = webSyncCfg();
+  if (!c.on || !c.ok){ alert('La conexión con la web está apagada. Prendela en el menú → 🌐 Conexión con la web.'); return; }
+  const ids = fcItemsDe(prods);
+  if (!ids.length){ fcMensaje('⚠ Este producto todavía no está en la lista de precios: pasalo primero con ⇄.'); return; }
+  fcAvisarWeb(ids);
+  fcMensaje('🌐 Revisando los precios en la web… si alguno es distinto, te pregunta si lo cambiás.');
 }
 async function fcPasar(prods0){
   const filas = [], acc = [];
@@ -8946,6 +8970,9 @@ async function fcPasar(prods0){
     } else { if (a.dMin) a.it.minorista = a.precio; if (a.dMay) a.it.mayorista = a.may; n++; }
   });
   if (n || c){ scheduleSave(); render(); fcPintarTodo(); }
+  // también en la web: pregunta por los precios que cambiaron
+  const cambiados = filas.map((f, i) => (f.marcado !== false && !acc[i].crear && acc[i].dMin && acc[i].it && acc[i].it.id) ? String(acc[i].it.id) : null).filter(Boolean);
+  if (cambiados.length) setTimeout(() => fcAvisarWeb(cambiados), 1600);
   fcMensaje('✅ ' + n + ' precio' + (n === 1 ? '' : 's') + ' actualizado' + (n === 1 ? '' : 's') + (c ? ' y ' + c + ' producto' + (c === 1 ? '' : 's') + ' creado' + (c === 1 ? '' : 's') : '') + ' en la lista de precios.');
 }
 function fcMensaje(t, ver){
