@@ -75,6 +75,18 @@ describe("rutas de sync", () => {
         body: JSON.stringify({ key: "mala", items: [] }),
       });
       assert.equal(plain.status, 401);
+      // el archivo HTML viejo (solo con la clave correcta) queda desactivado
+      const legacy = await fetch(`http://127.0.0.1:${port}/api/sync/items`, {
+        method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ key: "clave-de-prueba-de-sync-1234", items: [] }),
+      });
+      assert.equal(legacy.status, 410);
+      assert.equal((await legacy.json()).error.code, "legacy_system_off");
+      const vencida = await fetch(`http://127.0.0.1:${port}/api/sync/ping`, {
+        method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ posToken: "token-vencido", key: "clave-de-prueba-de-sync-1234" }),
+      });
+      assert.equal(vencida.status, 401);
       const st = await fetch(`http://127.0.0.1:${port}/api/sync/state`);
       assert.equal(st.status, 200);
       assert.deepEqual((await st.json()).links, []);
@@ -91,5 +103,15 @@ describe("novedades", () => {
     assert.deepEqual(sanitizeAnnouncements([{ icon: "🚚", text: "  Envío   gratis " }, { text: "" }, null]), [
       { icon: "🚚", text: "Envío gratis" },
     ]);
+  });
+});
+
+describe("alerta del sistema viejo", () => {
+  it("avisa durante 24 hs", async () => {
+    const { checkLegacySync } = await import("./alerts.mjs");
+    const now = new Date("2026-12-14T15:00:00Z");
+    assert.equal(checkLegacySync({ legacyAt: null, now }), null);
+    assert.ok(checkLegacySync({ legacyAt: "2026-12-14T13:00:00Z", now }));
+    assert.equal(checkLegacySync({ legacyAt: "2026-12-12T13:00:00Z", now }), null);
   });
 });

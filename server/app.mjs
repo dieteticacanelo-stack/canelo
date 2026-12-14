@@ -74,7 +74,7 @@ import {
   savePosUser,
   verifyPosToken,
 } from "./pos.mjs";
-import { getSyncStatus, listAlerts, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
+import { getSyncStatus, listAlerts, recordLegacySyncAttempt, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
 // Las revisiones automáticas (cada vez que el sistema manda datos) van como máximo cada 5 minutos,
@@ -416,10 +416,7 @@ app.post("/api/sync/items", async (req, res) => {
       body = {};
     }
   }
-  if (!syncAuthorized(req, body)) {
-    res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
-    return;
-  }
+  if (await rejectSync(req, res, body)) return;
   try {
     const result = await upsertSystemItems(body?.items);
     // promociones por medio de pago (ej. 5% en efectivo): solo las versiones nuevas del sistema las mandan
@@ -556,6 +553,25 @@ app.post("/api/admin/alerts/fix-price", requireAdminAuth, async (req, res) => {
 function syncAuthorized(req, body) {
   if (verifySyncKey(extractBearerToken(req) ?? body?.key)) return true;
   return Boolean(verifyPosToken(body?.posToken ?? extractBearerToken(req)));
+}
+
+// Desde el 14/12/26 solo el sistema en internet (con su sesión) manda datos a la web.
+// El archivo HTML viejo (solo con la clave) queda desactivado: se rechaza y queda una alerta.
+async function rejectSync(req, res, body) {
+  if (body?.posToken) {
+    if (verifyPosToken(body.posToken)) return false;
+    res.status(401).json({ error: { code: "pos_session_expired", message: "Tu sesión del sistema venció. Volvé a ingresar." } });
+    return true;
+  }
+  if (syncAuthorized(req, body)) {
+    await recordLegacySyncAttempt({ version: body?.version }).catch(() => {});
+    res.status(410).json({
+      error: { code: "legacy_system_off", message: "Este sistema (archivo HTML) ya no está conectado a la web. Usá el sistema en internet." },
+    });
+    return true;
+  }
+  res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -794,10 +810,7 @@ for (const [path, apply] of [["/api/sync/price-check", false], ["/api/sync/price
       return;
     }
     const body = parseSyncBody(req);
-    if (!syncAuthorized(req, body)) {
-      res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
-      return;
-    }
+    if (await rejectSync(req, res, body)) return;
     try {
       const ids = Array.isArray(body?.ids) ? body.ids : [];
       const prices = body?.prices && typeof body.prices === "object" ? body.prices : {};
@@ -826,10 +839,7 @@ app.post("/api/sync/ping", async (req, res) => {
       body = {};
     }
   }
-  if (!syncAuthorized(req, body)) {
-    res.status(401).json({ error: { code: "invalid_sync_key", message: "Clave de sincronización incorrecta." } });
-    return;
-  }
+  if (await rejectSync(req, res, body)) return;
   try {
     const status = await getSyncStatus();
     const resend = !body?.hash || !status.hash || status.hash !== body.hash;

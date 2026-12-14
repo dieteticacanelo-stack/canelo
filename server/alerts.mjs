@@ -124,7 +124,7 @@ export function isPurchasableOnWeb(catalogProduct, presentationLabel, variantId)
   });
 }
 
-export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, syncVersion = null, orders = [], arrepentimientos = [], now = new Date() }) {
+export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt, syncVersion = null, legacyAt = null, legacyVersion = null, orders = [], arrepentimientos = [], now = new Date() }) {
   const issues = [];
   const add = (severity, kind, key, title, detail = "", target = null) =>
     issues.push({ id: `${kind}:${key}`, severity, kind, title, detail, target });
@@ -288,6 +288,8 @@ export function findIssues({ products, links, systemItems, enforceNp, lastSyncAt
   // 7) el sistema del local no está conectado (en horario del local)
   const stale = checkSyncStale({ lastSyncAt, syncVersion, now });
   if (stale) add("red", "sync_stale", "sync", stale.title, stale.detail);
+  const legacy = checkLegacySync({ legacyAt, legacyVersion, now });
+  if (legacy) add("red", "legacy_sync", "legacy", legacy.title, legacy.detail);
 
   // 8) pagos
   for (const order of orders) {
@@ -328,6 +330,27 @@ export async function recordSyncHeartbeat({ version = null, hash = null } = {}) 
   `;
 }
 
+// El sistema viejo (archivo HTML) intentó mandar datos: se rechaza y se avisa en Gestión.
+export async function recordLegacySyncAttempt({ version = null } = {}) {
+  const sql = getSql();
+  const value = { at: new Date().toISOString(), version: version ? String(version).slice(0, 120) : null };
+  await sql`
+    INSERT INTO app_settings (key, value, updated_at) VALUES ('legacy_sync', ${JSON.stringify(value)}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+  `;
+}
+
+export function checkLegacySync({ legacyAt, legacyVersion = null, now = new Date() }) {
+  if (!legacyAt) return null;
+  const hours = (now.getTime() - new Date(legacyAt).getTime()) / 3600000;
+  if (!(hours >= 0 && hours < 24)) return null;
+  return {
+    title: "El sistema viejo (archivo HTML) intentó mandar datos a la web",
+    detail: `Fue ${formatWhen(legacyAt, now)}${legacyVersion ? ` (${legacyVersion})` : ""}. La web lo rechazó y no cambió nada. ` +
+      "Cerrá ese archivo en la PC donde esté abierto y usá solo el sistema en internet.",
+  };
+}
+
 export async function getSyncStatus() {
   const sql = getSql();
   const rows = await sql`SELECT value, updated_at FROM app_settings WHERE key = 'last_sync' LIMIT 1`;
@@ -339,12 +362,13 @@ export async function getSyncStatus() {
 async function loadAuditData() {
   const sql = getSql();
   await ensureRemovedColumn(sql);
-  const [products, links, systemItems, enforceNp, syncRows] = await Promise.all([
+  const [products, links, systemItems, enforceNp, syncRows, legacyRows] = await Promise.all([
     listProducts(),
     listPublicSyncState(),
     sql`SELECT * FROM system_items WHERE removed_at IS NULL`,
     getEnforceNp(),
     sql`SELECT value, updated_at FROM app_settings WHERE key = 'last_sync' LIMIT 1`,
+    sql`SELECT value FROM app_settings WHERE key = 'legacy_sync' LIMIT 1`,
   ]);
   let orders = [];
   try {
@@ -362,7 +386,8 @@ async function loadAuditData() {
     arrepentimientos = [];
   }
   const syncValue = syncRows[0]?.value && typeof syncRows[0].value === "object" ? syncRows[0].value : {};
-  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, syncVersion: syncValue.version ?? null, orders, arrepentimientos };
+  const legacy = legacyRows[0]?.value && typeof legacyRows[0].value === "object" ? legacyRows[0].value : {};
+  return { products, links, systemItems, enforceNp, lastSyncAt: syncRows[0]?.updated_at ?? null, syncVersion: syncValue.version ?? null, legacyAt: legacy.at ?? null, legacyVersion: legacy.version ?? null, orders, arrepentimientos };
 }
 
 async function sendNtfy(topic, { title, message, priority = 4, tags = ["warning"] }) {
