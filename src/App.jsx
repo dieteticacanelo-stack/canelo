@@ -1777,7 +1777,7 @@ export default function App() {
     if (!isAdmin || !getAdminToken()) return;
     fetch("/api/admin/alerts", { headers: { Authorization: `Bearer ${getAdminToken()}` } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((p) => p && setAlertCount((p.alerts ?? []).filter((a) => !a.resolvedAt).length))
+      .then((p) => p && setAlertCount((p.alerts ?? []).filter((a) => !a.resolvedAt && !a.mutedAt).length))
       .catch(() => {});
   }, [isAdmin]);
   useEffect(() => {

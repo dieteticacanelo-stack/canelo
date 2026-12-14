@@ -78,6 +78,7 @@ async function ensureTable(sql) {
     )
   `;
   await sql`ALTER TABLE alerts ADD COLUMN IF NOT EXISTS target JSONB`;
+  await sql`ALTER TABLE alerts ADD COLUMN IF NOT EXISTS muted_at TIMESTAMPTZ`;
   tableReady = true;
 }
 
@@ -433,7 +434,8 @@ export async function runAudit({ summary = false } = {}) {
     ON CONFLICT (id) DO UPDATE SET
       severity = EXCLUDED.severity, title = EXCLUDED.title, detail = EXCLUDED.detail, target = EXCLUDED.target, last_seen = now(),
       resolved_at = NULL,
-      notified_at = CASE WHEN alerts.resolved_at IS NOT NULL THEN NULL ELSE alerts.notified_at END
+      notified_at = CASE WHEN alerts.resolved_at IS NOT NULL THEN NULL ELSE alerts.notified_at END,
+      muted_at = CASE WHEN alerts.resolved_at IS NOT NULL THEN NULL ELSE alerts.muted_at END
   `;
   const ids = issues.map((i) => i.id);
   await sql`UPDATE alerts SET resolved_at = now() WHERE resolved_at IS NULL AND NOT (id = ANY(${ids}))`;
@@ -441,7 +443,7 @@ export async function runAudit({ summary = false } = {}) {
   const { ntfyTopic } = await getNotifyConfig();
   const pending = await sql`
     SELECT id, severity, title, detail FROM alerts
-    WHERE resolved_at IS NULL AND notified_at IS NULL
+    WHERE resolved_at IS NULL AND notified_at IS NULL AND muted_at IS NULL
     ORDER BY severity DESC, first_seen ASC
   `;
   if (ntfyTopic && pending.length) {
@@ -455,7 +457,11 @@ export async function runAudit({ summary = false } = {}) {
     await sql`UPDATE alerts SET notified_at = now() WHERE id = ANY(${pending.map((a) => a.id)})`;
   }
 
+  const mutedRows = await sql`SELECT id FROM alerts WHERE resolved_at IS NULL AND muted_at IS NOT NULL`;
+  const mutedIds = new Set(mutedRows.map((r) => r.id));
+  const visibles = issues.filter((i) => !mutedIds.has(i.id));
   if (summary && ntfyTopic) {
+    const issues = visibles;
     const active = issues.length;
     await sendNtfy(ntfyTopic, {
       title: active ? `Canelo web: ${active} alertas activas` : "Canelo web: todo en orden ✅",
@@ -467,7 +473,12 @@ export async function runAudit({ summary = false } = {}) {
     }).catch((err) => console.warn("[alerts/summary]", err));
   }
 
-  return { active: issues.length, notified: ntfyTopic ? pending.length : 0, ntfyConfigured: Boolean(ntfyTopic) };
+  return {
+    active: visibles.length,
+    red: visibles.filter((i) => i.severity === "red").length,
+    notified: ntfyTopic ? pending.length : 0,
+    ntfyConfigured: Boolean(ntfyTopic),
+  };
 }
 
 export async function listAlerts() {
@@ -488,5 +499,13 @@ export async function listAlerts() {
     target: r.target ?? null,
     firstSeen: r.first_seen,
     resolvedAt: r.resolved_at,
+    mutedAt: r.muted_at ?? null,
   }));
+}
+
+// 🔕 Silenciar: la alerta queda guardada pero no cuenta ni avisa al celular (vuelve sola si se resuelve y reaparece)
+export async function muteAlert(id, muted = true) {
+  const sql = getSql();
+  await ensureTable(sql);
+  await sql`UPDATE alerts SET muted_at = ${muted ? new Date().toISOString() : null} WHERE id = ${String(id)}`;
 }

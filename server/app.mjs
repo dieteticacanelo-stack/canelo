@@ -74,7 +74,7 @@ import {
   savePosUser,
   verifyPosToken,
 } from "./pos.mjs";
-import { getSyncStatus, listAlerts, recordLegacySyncAttempt, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
+import { getSyncStatus, listAlerts, muteAlert, recordLegacySyncAttempt, recordSyncHeartbeat, runAudit } from "./alerts.mjs";
 
 // Control automático después de un cambio. Si falla, no frena lo que se estaba haciendo.
 // Las revisiones automáticas (cada vez que el sistema manda datos) van como máximo cada 5 minutos,
@@ -461,6 +461,42 @@ app.get("/api/admin/alerts", requireAdminAuth, async (_req, res) => {
   } catch (err) {
     console.error("[api/admin/alerts]", err);
     sendApiError(res, err, "db_error", "No se pudieron leer las alertas.");
+  }
+});
+
+app.post("/api/admin/alerts/mute", requireAdminAuth, async (req, res) => {
+  try {
+    const id = String(req.body?.id ?? "");
+    if (!id) return res.status(400).json({ error: { code: "invalid_alert", message: "Falta la alerta." } });
+    await muteAlert(id, req.body?.muted !== false);
+    const [alerts, sync] = await Promise.all([listAlerts(), getSyncStatus().catch(() => null)]);
+    res.json({ alerts, sync });
+  } catch (err) {
+    console.error("[api/admin/alerts/mute]", err);
+    sendApiError(res, err, "db_error", "No se pudo silenciar la alerta.");
+  }
+});
+
+// Vigilancia: una tarea programada la llama cada hora en horario del local. Revisa todo
+// (como mucho una vez cada 5 minutos) y, si hay algo nuevo, avisa al celular por ntfy.
+// Solo devuelve cantidades: no expone datos del negocio.
+app.get("/api/cron/tick", async (_req, res) => {
+  try {
+    const sql = getSql();
+    const [row] = await sql`
+      INSERT INTO app_settings (key, value, updated_at) VALUES ('last_tick_audit', 'true'::jsonb, now())
+      ON CONFLICT (key) DO UPDATE SET updated_at = now()
+      WHERE app_settings.updated_at < now() - interval '5 minutes'
+      RETURNING key
+    `;
+    const result = row ? await runAudit() : null;
+    const sync = await getSyncStatus().catch(() => null);
+    const minutes = sync?.lastAt ? Math.round((Date.now() - new Date(sync.lastAt).getTime()) / 60000) : null;
+    res.set("Cache-Control", "no-store");
+    res.json({ ok: true, checked: Boolean(row), active: result?.active ?? null, red: result?.red ?? null, ntfy: result?.ntfyConfigured ?? null, syncMinutesAgo: minutes });
+  } catch (err) {
+    console.error("[api/cron/tick]", err);
+    res.status(500).json({ ok: false, error: "tick_failed" });
   }
 });
 

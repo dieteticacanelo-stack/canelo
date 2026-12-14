@@ -27,7 +27,7 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
   const apply = useCallback(
     (list) => {
       setAlerts(list);
-      onCountChange?.(list.filter((a) => !a.resolvedAt).length);
+      onCountChange?.(list.filter((a) => !a.resolvedAt && !a.mutedAt).length);
     },
     [onCountChange]
   );
@@ -53,6 +53,20 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
       clearInterval(interval);
     };
   }, [apply, refreshKey]);
+
+  const mute = async (a, muted) => {
+    setFixing(a.id);
+    setError("");
+    try {
+      const p = await call("/api/admin/alerts/mute", "POST", { id: a.id, muted });
+      apply(p.alerts ?? []);
+      setInfo(muted ? "Alerta silenciada: no se cuenta ni te avisa al celular. La podés reactivar abajo." : "La alerta vuelve a avisar.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setFixing("");
+    }
+  };
 
   const runNow = async () => {
     setLoading(true);
@@ -135,7 +149,8 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
     }
   };
 
-  const active = alerts.filter((a) => !a.resolvedAt);
+  const active = alerts.filter((a) => !a.resolvedAt && !a.mutedAt);
+  const muted = alerts.filter((a) => !a.resolvedAt && a.mutedAt);
   const resolved = alerts.filter((a) => a.resolvedAt);
 
   return (
@@ -210,6 +225,11 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
                         Ver pedidos
                       </button>
                     )}
+                    {a.severity !== "red" && (
+                      <button type="button" className="button" disabled={fixing === a.id} onClick={() => mute(a, true)} title="Dejar de avisar esta alerta (por ejemplo, un producto que sacaste del sistema a propósito)">
+                        🔕 Silenciar
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="button alert-done"
@@ -230,6 +250,26 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
             </li>
           ))}
         </ul>
+        {muted.length > 0 && (
+          <details className="alerts-resolved">
+            <summary>🔕 Silenciadas ({muted.length})</summary>
+            <ul className="alerts-list">
+              {muted.map((a) => (
+                <li key={a.id} className="alert-item alert-resolved">
+                  <span className="alert-icon" aria-hidden="true">🔕</span>
+                  <div>
+                    <strong>{a.title}</strong>
+                    <div className="alert-actions">
+                      <button type="button" className="button" disabled={fixing === a.id} onClick={() => mute(a, false)}>
+                        Volver a avisar
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {resolved.length > 0 && (
           <details className="alerts-resolved">
             <summary>Resueltas en los últimos 2 días ({resolved.length})</summary>
