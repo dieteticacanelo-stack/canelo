@@ -178,7 +178,7 @@ export default function SecurityPanel({ onLoggedOut }) {
                 <li key={i} className={ev.ok ? "ok" : "bad"}>
                   <span>{ev.ok ? "✅" : "❌"}</span>
                   <span>{fecha(ev.at)}</span>
-                  <span>{ev.kind === "admin" ? "Gestión" : "Sistema"}</span>
+                  <span>{ev.kind === "admin" ? "Gestión" : ev.kind === "recover" ? "Recuperar" : "Sistema"}</span>
                   <span className="security-log-detail">{ev.detail}</span>
                 </li>
               ))}

@@ -12,6 +12,9 @@ import {
   revokeAdminSessions,
   SecurityError,
   setMaintenance,
+  startRecovery,
+  finishRecovery,
+  recoveryChannels,
 } from "./security.mjs";
 import { getActivePaymentPromos, getRecargos, savePaymentPromos, saveRecargos } from "./paymentPromos.mjs";
 import { getBrandOverrides, getProductInfo, saveProductInfo } from "./productInfo.mjs";
@@ -508,6 +511,36 @@ function sendSecurityError(res, err, message) {
   console.error("[security]", err);
   sendApiError(res, err, "db_error", message);
 }
+
+// ¿Olvidaste la clave? → código al celular (ntfy) y al mail (si está configurado)
+app.post("/api/admin/recover/start", async (req, res) => {
+  try {
+    const allowed = await checkLoginAllowed("recover", clientIpOf(req));
+    if (!allowed.ok) {
+      res.status(429).json({ error: { code: "too_many_attempts", message: `Demasiados intentos. Esperá ${allowed.minutes} minutos.` } });
+      return;
+    }
+    await startRecovery(req.body?.user, req);
+    const { mail } = recoveryChannels();
+    res.json({ ok: true, message: `Si el usuario es correcto, te mandamos un código al celular (ntfy)${mail ? " y al mail" : ""}. Vale 10 minutos.` });
+  } catch (err) {
+    sendSecurityError(res, err, "No se pudo mandar el código.");
+  }
+});
+
+app.post("/api/admin/recover/finish", async (req, res) => {
+  try {
+    const allowed = await checkLoginAllowed("recover", clientIpOf(req));
+    if (!allowed.ok) {
+      res.status(429).json({ error: { code: "too_many_attempts", message: `Demasiados intentos. Esperá ${allowed.minutes} minutos.` } });
+      return;
+    }
+    await finishRecovery(req.body?.user, req.body?.code, req.body?.next, req);
+    res.json({ ok: true });
+  } catch (err) {
+    sendSecurityError(res, err, "No se pudo cambiar la clave.");
+  }
+});
 
 app.get("/api/admin/security", requireAdminAuth, async (_req, res) => {
   try {

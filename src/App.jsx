@@ -27,6 +27,7 @@ import FlavorLineCard from "./components/FlavorLineCard";
 import FlavorPickerPanel from "./components/FlavorPickerPanel";
 import SystemSyncPanel from "./components/SystemSyncPanel";
 import SecurityPanel from "./components/SecurityPanel";
+import AdminRecovery from "./components/AdminRecovery";
 import AnnouncementBar from "./components/AnnouncementBar";
 import AnnouncementsEditor from "./components/AnnouncementsEditor";
 import SiteNav from "./components/SiteNav";
@@ -335,6 +336,8 @@ export default function App() {
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [adminUserInput, setAdminUserInput] = useState("");
+  const [adminRecovering, setAdminRecovering] = useState(false);
+  const [adminInfo, setAdminInfo] = useState("");
   const [adminError, setAdminError] = useState("");
   const [isAdminLoginPending, setIsAdminLoginPending] = useState(false);
   const [isAdmin, setIsAdmin] = useState(() =>
@@ -2491,7 +2494,21 @@ export default function App() {
             aria-label="Cerrar modal de administrador"
           />
           <div className="modal-card admin-modal">
+            {adminRecovering ? (
+              <AdminRecovery
+                initialUser={adminUserInput}
+                onBack={() => setAdminRecovering(false)}
+                onDone={(m) => {
+                  setAdminRecovering(false);
+                  setAdminPasswordInput("");
+                  setAdminError("");
+                  setAdminInfo(m);
+                }}
+              />
+            ) : (
+            <>
             <h2>Ingreso administrador</h2>
+            {adminInfo && <p className="system-sync-notice">{adminInfo}</p>}
             <form className="admin-login-form" onSubmit={handleAdminLogin}>
               <label className="field-label" htmlFor="admin-user">
                 Usuario
@@ -2531,7 +2548,12 @@ export default function App() {
                   {isAdminLoginPending ? "Ingresando…" : "Ingresar"}
                 </button>
               </div>
+              <button type="button" className="admin-forgot" onClick={() => { setAdminError(""); setAdminInfo(""); setAdminRecovering(true); }}>
+                ¿Olvidaste la clave?
+              </button>
             </form>
+            </>
+            )}
           </div>
         </>
       )}

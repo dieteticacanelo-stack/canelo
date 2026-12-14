@@ -4866,3 +4866,5 @@ html {
 .store-closed p { max-width: 520px; margin: 0; color: #3b4a40; font-size: 1.05rem; line-height: 1.5; }
 .store-closed .store-closed-addr { font-size: 0.9rem; color: #6b776f; }
 .store-closed-admin { margin-top: 24px; background: none; border: 0; color: #9aa59d; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
+.admin-forgot { display: block; margin: 10px auto 0; background: none; border: 0; color: #0c5921; text-decoration: underline; cursor: pointer; font-size: 0.9rem; }
+.admin-recovery h2 { margin-top: 0; }

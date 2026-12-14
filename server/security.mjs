@@ -101,7 +101,7 @@ async function checkLoginAllowedRaw(kind, ip) {
   return { ok: true };
 }
 
-const LABEL = { admin: "Gestión", pos: "el sistema" };
+const LABEL = { admin: "Gestión", pos: "el sistema", recover: "recuperar la clave" };
 
 export async function recordLogin(kind, req, ok, user = "") {
   const sql = getSql();
@@ -244,4 +244,85 @@ export async function setMaintenance({ on, message }) {
     [value.on ? "rotating_light" : "white_check_mark"]
   );
   return { on: value.on, message: value.message };
+}
+
+// --- Recuperar la clave (código por ntfy y por mail) --------------------
+
+const RECOVERY_MINUTES = 10;
+const RECOVERY_MAX_TRIES = 5;
+
+function recoveryEmail() {
+  const explicit = process.env.RECOVERY_EMAIL?.trim();
+  if (explicit) return explicit;
+  const user = process.env.ADMIN_USER?.trim() ?? "";
+  return user.includes("@") ? user : "";
+}
+
+async function sendRecoveryMail(code) {
+  const key = process.env.RESEND_API_KEY?.trim();
+  const to = recoveryEmail();
+  if (!key || !to) return false;
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.RECOVERY_FROM?.trim() || "Canelo <onboarding@resend.dev>",
+        to: [to],
+        subject: `Código para cambiar la clave de Gestión: ${code}`,
+        text: `Tu código es: ${code}\n\nVale ${RECOVERY_MINUTES} minutos. Escribilo en la página, en "¿Olvidaste la clave?".\n\nSi no lo pediste vos, no hagas nada: tu clave sigue igual.`,
+      }),
+    });
+    if (!r.ok) console.warn("[security/resend]", r.status, await r.text().catch(() => ""));
+    return r.ok;
+  } catch (err) {
+    console.warn("[security/resend]", err?.message ?? err);
+    return false;
+  }
+}
+
+export function recoveryChannels() {
+  return { mail: Boolean(process.env.RESEND_API_KEY?.trim() && recoveryEmail()) };
+}
+
+// Siempre responde lo mismo, sea o no el usuario correcto (para no dar pistas)
+export async function startRecovery(user, req) {
+  const envUser = process.env.ADMIN_USER?.trim().toLowerCase() || "";
+  if (!envUser || String(user ?? "").trim().toLowerCase() !== envUser) {
+    await recordLogin("recover", req, false, user).catch(() => {});
+    return;
+  }
+  const prev = (await readSetting("admin_recovery")) ?? {};
+  if (prev.sentAt && Date.now() - new Date(prev.sentAt).getTime() < 60000) return; // uno por minuto
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  await writeSetting("admin_recovery", {
+    hash: hashPassword(code),
+    expiresAt: new Date(Date.now() + RECOVERY_MINUTES * 60000).toISOString(),
+    sentAt: new Date().toISOString(),
+    tries: 0,
+  });
+  await notify("🔑 Código para cambiar la clave de Gestión", `Tu código es: ${code}\nVale ${RECOVERY_MINUTES} minutos. Si no lo pediste vos, no hagas nada: la clave sigue igual.`, 5, ["key"]);
+  await sendRecoveryMail(code);
+}
+
+export async function finishRecovery(user, code, next, req) {
+  const envUser = process.env.ADMIN_USER?.trim().toLowerCase() || "";
+  const rec = (await readSetting("admin_recovery")) ?? {};
+  const bad = () => new SecurityError("invalid_code", "El código no es correcto o ya venció. Pedí uno nuevo.", 400);
+  if (!envUser || String(user ?? "").trim().toLowerCase() !== envUser || !rec.hash) throw bad();
+  if (new Date(rec.expiresAt).getTime() < Date.now() || (rec.tries ?? 0) >= RECOVERY_MAX_TRIES) throw bad();
+  if (!checkHash(String(code ?? "").trim(), rec.hash)) {
+    await writeSetting("admin_recovery", { ...rec, tries: (rec.tries ?? 0) + 1 });
+    await recordLogin("recover", req, false, "código incorrecto").catch(() => {});
+    throw bad();
+  }
+  const nueva = String(next ?? "");
+  if (nueva.length < MIN_PASSWORD_LENGTH) throw new SecurityError("weak_password", `La clave nueva tiene que tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+  if (!/[a-zA-ZñÑ]/.test(nueva) || !/\d/.test(nueva)) throw new SecurityError("weak_password", "La clave nueva tiene que tener letras y números.");
+  const now = new Date().toISOString();
+  await writeSetting("admin_password", { hash: hashPassword(nueva), changedAt: now });
+  await writeSetting("admin_recovery", {});
+  await revokeAdminSessions(now);
+  await recordLogin("recover", req, true, "clave cambiada con código").catch(() => {});
+  await notify("🔑 Se cambió la clave de Gestión con un código", "Se cerraron todas las sesiones abiertas. Si no fuiste vos, avisá enseguida.", 5, ["key"]);
 }
