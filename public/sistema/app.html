@@ -11095,7 +11095,10 @@ function webSyncCfg(){
     const c = JSON.parse(localStorage.getItem(WEBSYNC_KEY) || '{}');
     let url = (c.url || WEBSYNC_URL_DEFAULT).trim();
     if (/canelotiendasaludable\.vercel\.app/i.test(url)) url = WEBSYNC_URL_DEFAULT; // dirección vieja
-    return { url, key: c.key || '', on: !!c.on, lastHash: c.lastHash || '', lastOk: c.lastOk || '' };
+    // sistema en internet: con la sesión abierta no hace falta la clave, y arranca conectado en cada PC
+    const nube = !!localStorage.getItem('canelo_pos_token');
+    const key = c.key || '';
+    return { url, key, ok: !!(key || nube), on: c.on === undefined ? nube : !!c.on, lastHash: c.lastHash || '', lastOk: c.lastOk || '' };
   }catch(e){ return { url: WEBSYNC_URL_DEFAULT, key: '', on: false, lastHash: '', lastOk: '' }; }
 }
 function webSyncGuardarCfg(c){ try{ localStorage.setItem(WEBSYNC_KEY, JSON.stringify(c)); }catch(e){} }
@@ -11132,7 +11135,7 @@ function webSyncRecargos(){
 function webSyncHash(txt){ let h = 0; for (let i = 0; i < txt.length; i++){ h = (h * 31 + txt.charCodeAt(i)) | 0; } return String(h) + ':' + txt.length; }
 function webSyncHora(d){ return new Date(d || Date.now()).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); }
 function webSyncProgramar(demora){
-  const c = webSyncCfg(); if (!c.on || !c.key) return;
+  const c = webSyncCfg(); if (!c.on || !c.ok) return;
   clearTimeout(webSyncTimer);
   webSyncBadge('enviando', '🌐 Web: actualizando…');
   webSyncTimer = setTimeout(() => webSyncEnviar(false), demora === undefined ? 3000 : demora);
@@ -11140,7 +11143,7 @@ function webSyncProgramar(demora){
 async function webSyncEnviar(forzar){
   const c = webSyncCfg();
   if (!c.on){ webSyncBadge('off', '🌐 Web desconectada'); return; }
-  if (!c.key){ webSyncMsg('⚠ Falta la clave de conexión.'); webSyncBadge('error', '🌐 Web: falta la clave'); return; }
+  if (!c.ok){ webSyncMsg('⚠ Falta la clave de conexión.'); webSyncBadge('error', '🌐 Web: falta la clave'); return; }
   if (webSyncEnCurso){ webSyncPendiente = true; return; }
   const lista = webSyncPayload();
   const promosWeb = webSyncPromos(), recargosWeb = webSyncRecargos();
@@ -11150,7 +11153,7 @@ async function webSyncEnviar(forzar){
   try{
     // texto plano + clave en el cuerpo: así el navegador no hace la consulta previa (CORS) que a veces se bloquea
     const r = await fetch(c.url.replace(/\/+$/, '') + '/api/sync/items', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ key: c.key, posToken: localStorage.getItem('canelo_pos_token') || undefined, items: lista, promos: promosWeb, recargos: recargosWeb, version: webSyncVersion(), hash }) });
+      body: JSON.stringify({ key: c.key || undefined, posToken: localStorage.getItem('canelo_pos_token') || undefined, items: lista, promos: promosWeb, recargos: recargosWeb, version: webSyncVersion(), hash }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((d && d.error && d.error.message) || ('Error ' + r.status));
     const n = webSyncCfg(); n.lastHash = hash; n.lastOk = new Date().toISOString(); webSyncGuardarCfg(n);
@@ -11178,11 +11181,11 @@ function webSyncEnHorario(){
   return tramos.some(([a, b]) => min >= a && min < b);
 }
 async function webSyncPing(){
-  const c = webSyncCfg(); if (!c.on || !c.key || webSyncEnCurso) return;
+  const c = webSyncCfg(); if (!c.on || !c.ok || webSyncEnCurso) return;
   if (!webSyncEnHorario() && Date.now() - webSyncUltimaActividad > 15 * 60 * 1000) return;
   try{
     const r = await fetch(c.url.replace(/\/+$/, '') + '/api/sync/ping', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ key: c.key, posToken: localStorage.getItem('canelo_pos_token') || undefined, version: webSyncVersion(), hash: c.lastHash }) });
+      body: JSON.stringify({ key: c.key || undefined, posToken: localStorage.getItem('canelo_pos_token') || undefined, version: webSyncVersion(), hash: c.lastHash }) });
     if (r.status === 404) return; // la web todavía no tiene la señal de vida
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((d && d.error && d.error.message) || ('Error ' + r.status));
@@ -11207,7 +11210,7 @@ function webSyncPrecioDe(it){
 }
 function webSyncGuardarVistos(){ if (webSyncVistos) try{ localStorage.setItem(WEBSYNC_PRECIOS_KEY, JSON.stringify(webSyncVistos)); }catch(e){} }
 function webSyncVigilarPrecios(){
-  const c = webSyncCfg(); if (!c.on || !c.key || !Array.isArray(items)) return;
+  const c = webSyncCfg(); if (!c.on || !c.ok || !Array.isArray(items)) return;
   if (!webSyncVistos){
     try{ webSyncVistos = JSON.parse(localStorage.getItem(WEBSYNC_PRECIOS_KEY) || 'null'); }catch(e){}
     if (!webSyncVistos){ webSyncVistos = {}; items.forEach(it => { if (it && it.id) webSyncVistos[it.id] = webSyncPrecioDe(it); }); webSyncGuardarVistos(); return; }
@@ -11234,7 +11237,7 @@ function webSyncFmt(n){ return '$' + Math.round(Number(n) || 0).toLocaleString('
 async function webSyncPost(ruta, datos){
   const c = webSyncCfg();
   const r = await fetch(c.url.replace(/\/+$/, '') + ruta, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify(Object.assign({ key: c.key, posToken: localStorage.getItem('canelo_pos_token') || undefined }, datos)) });
+    body: JSON.stringify(Object.assign({ key: c.key || undefined, posToken: localStorage.getItem('canelo_pos_token') || undefined }, datos)) });
   if (r.status === 404) return null; // la web todavía no tiene esta función
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((d && d.error && d.error.message) || ('Error ' + r.status));
@@ -11290,7 +11293,7 @@ async function webSyncPreguntarPrecios(){
     [u, k, on].forEach(e => e.addEventListener('change', () => { guardar(); if (on.checked) webSyncEnviar(true); else { webSyncMsg('Desconectado: la web no se actualiza.'); webSyncBadge('off', '🌐 Web desconectada'); } }));
     document.getElementById('webSyncAhoraBtn').addEventListener('click', () => { guardar(); webSyncEnviar(true); });
   }
-  if (c.on && c.key){
+  if (c.on && c.ok){
     webSyncMsg(c.lastOk ? 'Última actualización: ' + new Date(c.lastOk).toLocaleString('es-AR') : 'Conectado.');
     webSyncBadge('enviando', '🌐 Web: conectando…');
     // al abrir una versión nueva del sistema se manda todo de nuevo (por si hubo cambios mientras estuvo cerrado)
