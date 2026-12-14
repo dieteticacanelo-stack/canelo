@@ -3,7 +3,7 @@ import { resolvePresentationPricing } from "../utils/presentationPricing";
 
 export default function ProductPresentationPrice({ presentation, className = "product-price" }) {
   const pricing = resolvePresentationPricing(presentation);
-  const lowStock = Number(presentation?.lowStock) > 0 && !presentation?.outOfStock
+  const lowStock = Number(presentation?.lowStock) > 0 && !presentation?.outOfStock && presentation?.lowStockBadge !== false
     ? Number(presentation.lowStock)
     : 0;
 

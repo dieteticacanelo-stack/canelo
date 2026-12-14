@@ -9,6 +9,16 @@
 
 export const LOW_STOCK_THRESHOLD = 2;
 
+// "¡Últimas unidades!" se muestra solo en lo que se vende por unidad. En los fraccionados
+// (varios tamaños por peso o volumen: 250gr / 500gr / 1kg) cada tamaño tiene pocas bolsas armadas
+// pero hay más a granel, así que el cartel confunde. El tope del carrito se mantiene igual.
+const WEIGHT_LABEL = /^\s*[\d.,]+\s*(g|gr|grs|kg|kgs|cc|ml|l|lt|lts|lb|lbs)\.?\s*$/i;
+const BULK_KILO = /^\s*1\s*kg\.?\s*$/i; // lo que se vende "x 1kg" sale del granel
+export function isSoldByWeight(product) {
+  const labels = (product?.presentations ?? []).map((p) => String(p?.label ?? ""));
+  return labels.filter((l) => WEIGHT_LABEL.test(l)).length >= 2 || labels.some((l) => BULK_KILO.test(l));
+}
+
 const MEDIO_LABELS = {
   efectivo: "efectivo",
   transferencia: "transferencia",
@@ -183,6 +193,7 @@ export function applySyncState(products, links) {
 
     // --- presentaciones (tamaños)
     const presentations = [];
+    const quietLowStock = isSoldByWeight(product);
     for (const presentation of product.presentations ?? []) {
       const own = productLinks.filter(
         (l) => l.presentationLabel && l.presentationLabel === presentation.label && !l.variantId
@@ -213,6 +224,7 @@ export function applySyncState(products, links) {
         ...withoutManualDiscount(presentation),
         outOfStock: agg.outOfStock,
         ...(agg.lowStock ? { lowStock: agg.lowStock } : {}),
+        ...(agg.lowStock && quietLowStock ? { lowStockBadge: false } : {}),
         ...offersToPresentationFields(agg.ofertas, presentation.price),
         ...(agg.isNew ? { isNew: true } : {}),
       });

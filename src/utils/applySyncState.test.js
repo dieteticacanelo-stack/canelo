@@ -198,3 +198,22 @@ describe("descuento manual en productos vinculados", () => {
     expect(conOferta.presentations[0].discountPercent).toBe(15);
   });
 });
+
+describe("cartel de últimas unidades solo por unidad", () => {
+  it("los fraccionados no muestran el cartel pero mantienen el tope", async () => {
+    const { applySyncState, isSoldByWeight } = await import("./applySyncState.js");
+    const garbanzos = { id: "g", name: "Garbanzos", productType: "simple", presentations: [{ label: "500gr", price: 1 }, { label: "1kg", price: 2 }], variants: [] };
+    const cafe = { id: "c", name: "Café", productType: "simple", presentations: [{ label: "250gr", price: 1 }], variants: [] };
+    const barra = { id: "b", name: "Barra", productType: "simple", presentations: [{ label: "1u", price: 1 }, { label: "10u", price: 9 }], variants: [] };
+    expect(isSoldByWeight(garbanzos)).toBe(true);
+    expect(isSoldByWeight(cafe)).toBe(false);
+    expect(isSoldByWeight(barra)).toBe(false);
+    const link = (productId, presentationLabel) => ({ productId, presentationLabel, variantId: null, visible: true, outOfStock: false, stockLeft: 2, isNew: false, ofertas: [] });
+    const out = applySyncState([garbanzos, cafe, barra], [link("g", "500gr"), link("g", "1kg"), link("c", "250gr"), link("b", "1u"), link("b", "10u")]);
+    const g = out.find((p) => p.id === "g").presentations[0];
+    expect(g.lowStock).toBe(2);
+    expect(g.lowStockBadge).toBe(false);
+    expect(out.find((p) => p.id === "c").presentations[0].lowStockBadge).toBeUndefined();
+    expect(out.find((p) => p.id === "b").presentations[0].lowStockBadge).toBeUndefined();
+  });
+});
