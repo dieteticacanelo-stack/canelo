@@ -50,7 +50,7 @@ export function planPriceUpdates(systemItems, products, ids) {
 async function loadPlan(ids, prices = {}) {
   const sql = getSql();
   const list = (ids ?? []).map(String).slice(0, 500);
-  if (!list.length) return { plan: [], products: [] };
+  if (!list.length) return { plan: [], products: [], linked: [] };
   await ensureRemovedColumn(sql);
   const [rows, products] = await Promise.all([
     sql`SELECT id, nombre, precio, product_id, presentation_label, variant_id, ignored FROM system_items WHERE id = ANY(${list}) AND removed_at IS NULL`,
@@ -60,12 +60,22 @@ async function loadPlan(ids, prices = {}) {
     const fresh = Math.round(Number(prices?.[row.id]));
     return Number.isFinite(fresh) && fresh > 0 ? { ...row, precio: fresh } : row;
   });
-  return { plan: planPriceUpdates(items, products, list), products };
+  // vinculados a un tamaño de la web (para saber si el precio "está al día" o si no está en la web)
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const linked = items
+    .filter((it) => it.product_id && !it.ignored && byId.get(it.product_id) && webTarget(it, byId.get(it.product_id)))
+    .map((it) => String(it.id));
+  return { plan: planPriceUpdates(items, products, list), products, linked };
 }
 
 export async function checkPriceUpdates(ids, prices) {
   const { plan } = await loadPlan(ids, prices);
   return plan;
+}
+
+export async function checkPriceStatus(ids, prices) {
+  const { plan, linked } = await loadPlan(ids, prices);
+  return { changes: plan, linked };
 }
 
 export async function applyPriceUpdates(ids, prices) {

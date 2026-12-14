@@ -53,7 +53,7 @@ import {
   verifySyncKey,
 } from "./sync.mjs";
 import { getAnnouncements, getSite, saveAnnouncements, saveSite } from "./settings.mjs";
-import { applyPriceUpdates, checkPriceUpdates } from "./priceSync.mjs";
+import { applyPriceUpdates, checkPriceStatus } from "./priceSync.mjs";
 import { getQzCertificate, signQzRequest } from "./qzSign.mjs";
 import { ArrepentimientoError, marcarAtendido, registrarArrepentimiento } from "./arrepentimiento.mjs";
 import {
@@ -814,8 +814,13 @@ for (const [path, apply] of [["/api/sync/price-check", false], ["/api/sync/price
     try {
       const ids = Array.isArray(body?.ids) ? body.ids : [];
       const prices = body?.prices && typeof body.prices === "object" ? body.prices : {};
-      const changes = apply ? await applyPriceUpdates(ids, prices) : await checkPriceUpdates(ids, prices);
-      if (apply && changes.length) await auditQuietly("price-apply");
+      if (!apply) {
+        const { changes, linked } = await checkPriceStatus(ids, prices);
+        res.json({ ok: true, changes, linked });
+        return;
+      }
+      const changes = await applyPriceUpdates(ids, prices);
+      if (changes.length) await auditQuietly("price-apply");
       res.json({ ok: true, changes });
     } catch (err) {
       console.error(`[${path}]`, err);
