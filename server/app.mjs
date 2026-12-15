@@ -1031,6 +1031,52 @@ app.post("/api/pos/product-save", requirePos, requirePosOwner, async (req, res) 
   }
 });
 
+// Al borrar un producto de la lista del sistema: ¿qué pasaría en la web? (y borrarlo si dice que sí)
+async function planWebRemoval(itemId) {
+  const all = await listSystemItemsForAdmin();
+  const item = all.find((x) => String(x.id) === String(itemId));
+  if (!item?.productId) return { linked: false };
+  const product = await getProductById(item.productId);
+  if (!product) return { linked: false };
+  const others = all.filter((x) => String(x.id) !== String(itemId) && x.productId === product.id);
+  const variant = item.variantId ? (product.variants ?? []).find((v) => v.id === item.variantId) : null;
+  const label = [product.name, variant?.label, product.presentations.length > 1 ? item.presentationLabel : null].filter(Boolean).join(" · ");
+  if (!others.length) return { linked: true, item, product, label, action: "product", text: `Borrar «${product.name}» de la web` };
+  // quedan otros tamaños o sabores vinculados: se saca solo lo que ya no tiene ningún producto del sistema
+  const dropVariant = variant && !others.some((x) => x.variantId === variant.id) && (product.variants ?? []).length > 1;
+  const sizeLabel = item.presentationLabel;
+  const dropSize = sizeLabel && product.presentations.length > 1 && !others.some((x) => (x.presentationLabel ?? "") === sizeLabel);
+  if (!dropVariant && !dropSize) return { linked: true, item, product, label, action: "unlink", text: "Quitarle el vínculo (el producto de la web sigue, con los otros tamaños o sabores)" };
+  const parts = [dropVariant ? `el sabor «${variant.label}»` : null, dropSize ? `el tamaño «${sizeLabel}»` : null].filter(Boolean).join(" y ");
+  return { linked: true, item, product, label, action: "trim", dropVariant: dropVariant ? variant.id : null, dropSize: dropSize ? sizeLabel : null, text: `Sacar ${parts} de «${product.name}» en la web` };
+}
+
+app.post("/api/pos/product-remove", requirePos, requirePosOwner, async (req, res) => {
+  try {
+    const itemId = String(req.body?.itemId ?? "");
+    const plan = await planWebRemoval(itemId);
+    if (!plan.linked) return res.json({ ok: true, linked: false });
+    if (!req.body?.apply) return res.json({ ok: true, linked: true, label: plan.label, action: plan.action, text: plan.text });
+    if (plan.action === "product") {
+      await deleteProduct(plan.product.id);
+    } else if (plan.action === "trim") {
+      const input = {};
+      if (plan.dropSize) input.presentations = plan.product.presentations.filter((p) => p.label !== plan.dropSize);
+      if (plan.dropVariant) input.variants = (plan.product.variants ?? []).filter((v) => v.id !== plan.dropVariant);
+      await updateProduct(plan.product.id, input);
+    }
+    await updateSystemItemLink(itemId, {}).catch(() => {});
+    await auditQuietly("product-remove");
+    res.json({ ok: true, linked: true, done: plan.action, text: plan.text });
+  } catch (err) {
+    if (err instanceof CatalogError || err instanceof SyncError) {
+      res.status(400).json({ error: { code: err.code, message: err.message } });
+      return;
+    }
+    sendPosError(res, err, "No se pudo borrar de la web.");
+  }
+});
+
 app.get("/api/pos/backup", requirePos, requirePosOwner, async (_req, res) => {
   try {
     const fecha = new Date().toISOString().slice(0, 10);

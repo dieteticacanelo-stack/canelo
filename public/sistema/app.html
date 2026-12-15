@@ -3045,6 +3045,8 @@ function render(){
       items = items.filter(x => x.id !== it.id);
       scheduleSave();
       render();
+      // si está en la web, pregunta si también se borra de ahí
+      try{ if (typeof apPreguntarBorrarWeb === 'function') apPreguntarBorrarWeb(it); }catch(e){}
     });
     tdDel.appendChild(btnDel);
     tr.appendChild(tdDel);
@@ -12176,6 +12178,34 @@ async function apAbrir(itemBase){
     }catch(err){
       bOk.disabled = false; bOk.textContent = prod ? '✔ Guardar cambios' : '✔ Agregar producto';
       msg('Se guardó en el sistema, pero no en la web: ' + (err && err.message ? err.message : err) + '. Corregí y tocá de nuevo.', true);
+    }
+  };
+}
+// ¿Borrar también de la web? (después de borrar un producto de la lista)
+async function apPreguntarBorrarWeb(it){
+  if (!it || !it.id || !localStorage.getItem('canelo_pos_token') || (localStorage.getItem('canelo_pos_role') || 'dueno') !== 'dueno') return;
+  let d;
+  try{ d = await nubeFetch('/api/pos/product-remove', { method: 'POST', body: JSON.stringify({ itemId: it.id }) }); }catch(e){ return; }
+  if (!d || !d.linked) return;
+  const ov = document.createElement('div'); ov.className = 'ap-ov'; ov.style.alignItems = 'center';
+  const w = document.createElement('div'); w.className = 'ap-w'; w.style.width = 'min(560px,100%)'; ov.appendChild(w);
+  w.innerHTML = '<div class="ap-h" style="background:#7A1F3D;"><b>🗑 ¿Borrar también de la web?</b></div>' +
+    '<div class="ap-s"><p style="margin:0 0 8px;font-size:15px;">Borraste <b>' + apEsc(it.nombre || '') + '</b> de la lista de precios.</p>' +
+    '<p style="margin:0;font-size:14px;color:#555;">En la web está como <b>' + apEsc(d.label || '') + '</b>.</p></div>' +
+    '<div class="ap-f"><div class="ap-msg"></div><div><button type="button" class="ap-btn ap-no">Dejar la web como está</button> <button type="button" class="ap-btn ok ap-si" style="background:#7A1F3D;border-color:#7A1F3D;"></button></div></div>';
+  w.querySelector('.ap-si').textContent = d.text || 'Borrar de la web';
+  document.body.appendChild(ov);
+  w.querySelector('.ap-no').onclick = () => ov.remove();
+  w.querySelector('.ap-si').onclick = async e => {
+    e.target.disabled = true; e.target.textContent = 'Borrando…';
+    try{
+      const r = await nubeFetch('/api/pos/product-remove', { method: 'POST', body: JSON.stringify({ itemId: it.id, apply: true }) });
+      ov.remove();
+      toastMsg('🗑 Listo en la web', r && r.text ? r.text.replace(/^Borrar/, 'Se borró').replace(/^Sacar/, 'Se sacó').replace(/^Quitarle el vínculo.*/, 'Se quitó el vínculo') : '', 3500);
+      try{ if (typeof lpwProgramar === 'function') lpwProgramar(1500); }catch(x){}
+    }catch(err){
+      const m = w.querySelector('.ap-msg'); m.className = 'ap-msg err'; m.textContent = 'No se pudo: ' + (err && err.message ? err.message : err);
+      e.target.disabled = false; e.target.textContent = 'Reintentar';
     }
   };
 }
