@@ -2144,6 +2144,8 @@ function toastMsg(titulo, detalle, ms, error){
   d.style.opacity = '1'; clearTimeout(d._t); d._t = setTimeout(function(){ d.style.opacity = '0'; }, ms || 3800);
 }
 function avisoDeshacer(t){ toastMsg(t, '', 2500); }
+// El producto "vivo": si mientras tanto la lista se volvió a cargar (nube), se usa el de ahora y no una copia vieja
+function itemVivo(it){ if (!it) return it; const v = Array.isArray(items) ? items.find(x => x && x.id === it.id) : null; return v || it; }
 
 function undoDescribir(cur, prev){
   var L = [];
@@ -2878,10 +2880,12 @@ function render(){
         const t = document.createElement('span'); t.style.cssText = 'font-size:11px;font-weight:800;color:' + col + ';'; t.title = 'Cambió en el PDF (' + (mc.lista || '') + '): ' + fmt(mc.de) + ' → ' + fmt(mc.a);
         t.textContent = (sube ? '▲ ' : '▼ ') + (sube ? '+' : '−') + formatEsAR(Math.abs(mc.pct)) + '% (era ' + fmt(mc.de) + ')';
         const ok = document.createElement('button'); ok.className = 'btn-ghost'; ok.style.cssText = 'padding:1px 6px;font-size:11px;'; ok.textContent = '✔ Visto'; ok.title = 'Ya lo revisé: sacar la marca';
-        ok.addEventListener('click', () => { snapshot(); delete it.mayCambio; scheduleSave(); render(); });
+        ok.addEventListener('mousedown', e => e.preventDefault());
+        ok.addEventListener('click', () => { const iv = itemVivo(it); snapshot(); delete iv.mayCambio; if (iv !== it) delete it.mayCambio; scheduleSave(); render(); toastMsg('✔ Visto', iv.nombre || '', 1800); });
         bx.appendChild(t); bx.appendChild(ok);
       }
       const ln = document.createElement('button'); ln.className = 'btn-ghost'; ln.style.cssText = 'padding:1px 5px;font-size:11px;opacity:.7;'; ln.textContent = '📄'; ln.title = 'Vincular con el PDF del mayorista';
+      ln.addEventListener('mousedown', e => e.preventDefault());
       ln.addEventListener('click', () => lpAbrirVinculo(it)); if (hayPdf) bx.appendChild(ln);
       tdMay.appendChild(bx);
     })();
@@ -8789,7 +8793,19 @@ function lpAbrirVinculo(it){
   if (!fcPdf){ alert('Primero cargá el PDF del mayorista (en Fraccionamiento o Mix, botón "Cargar PDF del mayorista").'); return; }
   const may = parsePrice(it.mayorista);
   pdfElegirFila({ titulo: it.nombre, sub: 'Tu mayorista hoy: ' + (may > 0 ? fmt(may) : '—'), nombre: it.nombre, sel: it.pdfSel, esp: r => lpEsperado(it, r),
-    onPick: key => { snapshot(); if (key === undefined){ delete it.pdfSel; } else it.pdfSel = key; try{ lpAplicarUno(it); }catch(e){} scheduleSave(); render(); } });
+    onPick: key => {
+      const iv = itemVivo(it);   // por si la lista se recargó mientras elegías
+      snapshot();
+      const antes = parsePrice(iv.mayorista);
+      if (key === undefined){ delete iv.pdfSel; } else iv.pdfSel = key;
+      try{ lpCache = new Map(); lpAplicarUno(iv); }catch(e){}
+      scheduleSave(); render();
+      const ahora = parsePrice(iv.mayorista);
+      if (key === '-') toastMsg('Marcado sin precio en el PDF', iv.nombre || '', 2500);
+      else if (key === undefined) toastMsg('Vínculo automático', iv.nombre || '', 2500);
+      else if (ahora > 0 && (isNaN(antes) || Math.abs(ahora - antes) > 0.009)) toastMsg('📄 Vinculado · mayorista ' + fmt(ahora), (iv.nombre || '') + (antes > 0 ? ' (antes ' + fmt(antes) + ')' : ''), 3500);
+      else toastMsg('📄 Vinculado', (iv.nombre || '') + (ahora > 0 ? ' · el mayorista ya era ' + fmt(ahora) : ''), 3000);
+    } });
 }
 function fcPdfCands(p, todas, texto){
   if (!fcPdf) return [];
@@ -11788,6 +11804,25 @@ async function lpwAbrir(ids, btn){
 </script>
 <!-- ===== FIN CONEXIÓN CON LA PÁGINA WEB ===== -->
 
+<!-- ===== AVISO: SISTEMA ABIERTO EN 2 PESTAÑAS (NO BORRAR) ===== -->
+<script>
+// Si el sistema está abierto en dos pestañas o ventanas de la misma PC, una puede pisar lo que hace la otra.
+(function(){
+  if (typeof BroadcastChannel !== 'function') return;
+  const yo = Math.random().toString(36).slice(2), ch = new BroadcastChannel('canelo_sistema_pestanas');
+  let avisado = false;
+  const avisar = () => {
+    if (avisado) return; avisado = true;
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:100002;background:#C0392B;color:#fff;padding:10px 16px;font:700 14px -apple-system,Segoe UI,sans-serif;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,.25);';
+    d.innerHTML = '⚠ El sistema está abierto en otra pestaña o ventana de esta PC. Cerrá una de las dos: si quedan las dos abiertas, una puede deshacer lo que hacés en la otra. <button type="button" style="margin-left:10px;border:0;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer;">Entendido</button>';
+    d.querySelector('button').onclick = () => d.remove();
+    document.body.appendChild(d);
+  };
+  ch.onmessage = e => { const m = e.data || {}; if (m.yo === yo) return; if (m.t === 'hola'){ ch.postMessage({ t: 'aca', yo }); avisar(); } else if (m.t === 'aca') avisar(); };
+  ch.postMessage({ t: 'hola', yo });
+})();
+</script>
 <!-- ===== CANELO NUBE (NO BORRAR) ===== -->
 <div id="nubeBadge" title="Datos en la nube: tocá para actualizar ahora"
   style="position:fixed;left:12px;bottom:52px;z-index:99999;padding:7px 12px;border-radius:999px;font:600 13px -apple-system,'Segoe UI',sans-serif;
