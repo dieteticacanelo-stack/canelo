@@ -296,7 +296,15 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
             </button>
           </div>
           {Number.isFinite(room) && room > 0 && qty >= room && !unavailable && (
-            <p className="pp-stock-note">{room === 1 ? "Podés sumar 1 unidad más." : `Podés sumar hasta ${room} unidades.`}</p>
+            <p className="pp-stock-note">
+              {(() => {
+                // de qué se habla: del tamaño elegido, del sabor o del producto
+                const de =
+                  (product.presentations?.length ?? 0) > 1 ? " de este tamaño" : (product.variants?.length ?? 0) > 1 ? " de este sabor" : "";
+                if (inCart > 0) return room === 1 ? `Queda 1 más${de} (ya tenés ${inCart} en el carrito).` : `Quedan ${room} más${de} (ya tenés ${inCart} en el carrito).`;
+                return room === 1 ? `¡Última unidad${de}!` : `¡Últimas ${room} unidades${de}!`;
+              })()}
+            </p>
           )}
 
           {(description || variantDescription) && (
