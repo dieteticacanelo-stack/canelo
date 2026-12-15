@@ -1,7 +1,7 @@
 import { formatPrice } from "../utils/whatsapp";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
 
-export default function ProductPresentationPrice({ presentation, className = "product-price" }) {
+export default function ProductPresentationPrice({ presentation, className = "product-price", afterPrice = null, belowPrice = null }) {
   const pricing = resolvePresentationPricing(presentation);
   const lowStock = Number(presentation?.lowStock) > 0 && !presentation?.outOfStock && presentation?.lowStockBadge !== false
     ? Number(presentation.lowStock)
@@ -29,21 +29,26 @@ export default function ProductPresentationPrice({ presentation, className = "pr
     </>
   );
 
-  if (!pricing.hasDiscount) {
-    return (
-      <>
-        <p className={className}>{formatPrice(pricing.salePrice)}</p>
-        {extras}
-      </>
-    );
-  }
+  const priceEl = !pricing.hasDiscount ? (
+    <p className={className}>{formatPrice(pricing.salePrice)}</p>
+  ) : (
+    <p className={`${className} product-price-promo`.trim()}>
+      <span className="product-price-list">{formatPrice(pricing.listPrice)}</span>{" "}
+      <span className="product-price-sale">{formatPrice(pricing.salePrice)}</span>
+    </p>
+  );
 
   return (
     <>
-      <p className={`${className} product-price-promo`.trim()}>
-        <span className="product-price-list">{formatPrice(pricing.listPrice)}</span>{" "}
-        <span className="product-price-sale">{formatPrice(pricing.salePrice)}</span>
-      </p>
+      {afterPrice ? (
+        <div className="product-price-row">
+          {priceEl}
+          {afterPrice}
+        </div>
+      ) : (
+        priceEl
+      )}
+      {belowPrice}
       {extras}
     </>
   );

@@ -4,7 +4,8 @@ import ProductPromoBadge from "./ProductPromoBadge";
 import ProductNewBadge from "./ProductNewBadge";
 import GiftTag from "./GiftTag";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
-import { isMeasureLabel } from "../utils/sizeLabel";
+import { formatPrice } from "../utils/whatsapp";
+import { isMeasureLabel, unitPriceFromLabel } from "../utils/sizeLabel";
 import { normalizeProductName } from "../utils/productName";
 import { productHref, productNeedsChoice } from "../utils/productPage";
 
@@ -36,19 +37,30 @@ export default function ProductTile({ product, onAddToCart, onOpen }) {
           <GiftTag text={product.giftTag} />
         </div>
         <div className="product-content">
-          {product.brand && <p className="product-tile-brand">{product.brand}</p>}
+          {/* marca, nombre e insignias ocupan siempre el mismo alto: así el precio queda alineado entre tarjetas */}
+          <p className="product-tile-brand">{product.brand || "\u00a0"}</p>
           <h3 className="product-tile-name">{name}</h3>
-          <ProductNutritionBadges isVegan={product.isVegan} isKeto={product.isKeto} isGlutenFree={product.isGlutenFree} />
-          {presentation && <ProductPresentationPrice presentation={presentation} />}
+          <div className="product-tile-badges">
+            <ProductNutritionBadges isVegan={product.isVegan} isKeto={product.isKeto} isGlutenFree={product.isGlutenFree} />
+          </div>
+          {presentation && (
+            <ProductPresentationPrice
+              presentation={presentation}
+              afterPrice={sizes.length <= 1 && isMeasureLabel(presentation.label) ? <span className="product-size-tag">{presentation.label}</span> : null}
+              belowPrice={
+                sizes.length <= 1 && unitPriceFromLabel(presentation.label, pricing?.salePrice) ? (
+                  <p className="product-unit-price">
+                    {formatPrice(unitPriceFromLabel(presentation.label, pricing.salePrice).price)} el{" "}
+                    {unitPriceFromLabel(presentation.label, pricing.salePrice).unit}
+                  </p>
+                ) : null
+              }
+            />
+          )}
           {sizes.length > 1 ? (
             <p className="product-tile-sizes">{sizes.length} tamaños: {sizes.join(" · ")}</p>
           ) : (product.variants?.length ?? 0) > 1 ? (
-            <p className="product-tile-sizes">
-              {isMeasureLabel(presentation?.label) ? `${presentation.label} · ` : ""}
-              {product.variants.filter((v) => !v.outOfStock).length} sabores
-            </p>
-          ) : isMeasureLabel(presentation?.label) ? (
-            <p className="product-tile-sizes">{presentation.label}</p>
+            <p className="product-tile-sizes">{product.variants.filter((v) => !v.outOfStock).length} sabores</p>
           ) : null}
         </div>
       </a>
