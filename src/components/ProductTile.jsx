@@ -4,8 +4,7 @@ import ProductPromoBadge from "./ProductPromoBadge";
 import ProductNewBadge from "./ProductNewBadge";
 import GiftTag from "./GiftTag";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
-import { formatPrice } from "../utils/whatsapp";
-import { isMeasureLabel, unitPriceFromLabel } from "../utils/sizeLabel";
+import { isMeasureLabel } from "../utils/sizeLabel";
 import { normalizeProductName } from "../utils/productName";
 import { productHref, productNeedsChoice } from "../utils/productPage";
 
@@ -47,14 +46,6 @@ export default function ProductTile({ product, onAddToCart, onOpen }) {
             <ProductPresentationPrice
               presentation={presentation}
               afterPrice={sizes.length <= 1 && isMeasureLabel(presentation.label) ? <span className="product-size-tag">{presentation.label}</span> : null}
-              belowPrice={
-                sizes.length <= 1 && unitPriceFromLabel(presentation.label, pricing?.salePrice) ? (
-                  <p className="product-unit-price">
-                    {formatPrice(unitPriceFromLabel(presentation.label, pricing.salePrice).price)} el{" "}
-                    {unitPriceFromLabel(presentation.label, pricing.salePrice).unit}
-                  </p>
-                ) : null
-              }
             />
           )}
           {sizes.length > 1 ? (
