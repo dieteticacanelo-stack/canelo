@@ -938,7 +938,7 @@ app.get("/api/pos/catalog", requirePos, requirePosOwner, async (_req, res) => {
         isVegan: p.isVegan,
         isKeto: p.isKeto,
         presentations: p.presentations,
-        variants: (p.variants ?? []).map((v) => ({ id: v.id, label: v.label, prices: v.prices, outOfStock: v.outOfStock })),
+        variants: (p.variants ?? []).map((v) => ({ id: v.id, label: v.label, prices: v.prices, outOfStock: v.outOfStock, image: v.image })),
         brand: brands?.[p.id] ?? "",
       })),
       links: links
@@ -967,8 +967,9 @@ app.post("/api/pos/product-save", requirePos, requirePosOwner, async (req, res) 
 
     // con sabores: si algún sabor tiene precio propio → línea de sabores (cada sabor con su precio)
     const anyOwnPrice = flavors.some((v) => v?.prices && Object.keys(v.prices).length);
+    const anyOwnImage = flavors.some((v) => typeof v?.image === "string" && v.image.startsWith("data:"));
     let productType = "simple";
-    if (flavors.length) productType = anyOwnPrice || current?.productType === "flavor-line" ? "flavor-line" : "flavored";
+    if (flavors.length) productType = anyOwnPrice || anyOwnImage || current?.productType === "flavor-line" ? "flavor-line" : "flavored";
     const prevVariants = new Map((current?.variants ?? []).map((v) => [String(v.id), v]));
     const variants = flavors.map((v, i) => {
       const prev = v.id ? prevVariants.get(String(v.id)) : null;
@@ -976,6 +977,8 @@ app.post("/api/pos/product-save", requirePos, requirePosOwner, async (req, res) 
       if (!out.id) out.id = `sabor-${Date.now().toString(36)}-${i}`;
       if (v.prices && Object.keys(v.prices).length) out.prices = v.prices;
       else delete out.prices;
+      // foto propia del sabor (nueva, elegida en el sistema)
+      if (typeof v.image === "string" && v.image.startsWith("data:")) out.image = v.image;
       return out;
     });
     const input = {

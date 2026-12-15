@@ -59,7 +59,9 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
     setQuote(null);
     let cancelled = false;
     setDescription("");
-    fetchProductDescription(product.id).then((t) => !cancelled && setDescription(t));
+    // vista previa desde el sistema: la descripción viene con el producto (todavía no está guardada)
+    if (product.previewDescription !== undefined) setDescription(String(product.previewDescription ?? ""));
+    else fetchProductDescription(product.id).then((t) => !cancelled && setDescription(t));
     return () => {
       cancelled = true;
     };

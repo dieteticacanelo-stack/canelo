@@ -2118,6 +2118,37 @@ export default function App() {
           <ContentPage page={site.pages[route.slug]} storePhone={whatsappPhone} />
         )}
 
+        {activeView === "catalogo" && route.kind === "preview" && (() => {
+          // Vista previa del producto que se está cargando en el sistema (ventana "Agregar producto")
+          let data = null;
+          try {
+            data = JSON.parse(window.localStorage.getItem("canelo_vista_previa") || "null");
+          } catch {
+            data = null;
+          }
+          const p = data?.product;
+          if (!p || !Array.isArray(p.presentations) || !p.presentations.length) {
+            return (
+              <section className="product-page-missing">
+                <p>No hay ninguna vista previa para mostrar. Abrila desde el sistema (Agregar producto → Vista previa).</p>
+              </section>
+            );
+          }
+          const preview = { ...p, id: "vista-previa", brand: data.brand ?? "", previewDescription: data.description ?? "" };
+          const noop = () => {};
+          return (
+            <section className="vista-previa">
+              <p className="vista-previa-aviso">👀 Vista previa: así se va a ver en la página. Todavía no está guardado.</p>
+              <h3 className="vista-previa-titulo">En el catálogo</h3>
+              <div className="product-grid vista-previa-grid">
+                <ProductTile product={preview} onAddToCart={noop} onOpen={noop} />
+              </div>
+              <h3 className="vista-previa-titulo">Página del producto</h3>
+              <ProductPage product={preview} products={[preview]} items={[]} onAddToCart={noop} onAddFlavor={noop} onOpenProduct={noop} onBrandClick={noop} />
+            </section>
+          );
+        })()}
+
         {activeView === "catalogo" && route.kind === "order" && (
           <OrderStatusPage orderId={route.orderId} onPaid={clearCart} />
         )}
@@ -2160,7 +2191,7 @@ export default function App() {
           </section>
         )}
 
-        {activeView === "catalogo" && route.kind !== "page" && route.kind !== "order" && route.kind !== "arrepentimiento" && route.kind !== "product" && (
+        {activeView === "catalogo" && route.kind !== "page" && route.kind !== "order" && route.kind !== "arrepentimiento" && route.kind !== "product" && route.kind !== "preview" && (
           <>
             {catalogLoadStatus === "offline" && products.length > 0 && (
               <div className="catalog-offline-banner" role="status">

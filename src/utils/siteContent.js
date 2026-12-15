@@ -204,6 +204,7 @@ export function parseRoute(hash) {
   if (path.startsWith("categoria/")) return { kind: "category", category: path.slice("categoria/".length) };
   if (path.startsWith("pedido/")) return { kind: "order", orderId: path.slice("pedido/".length).split("?")[0] };
   if (path === "arrepentimiento") return { kind: "arrepentimiento" };
+  if (path === "vista-previa") return { kind: "preview" };
   return { kind: "page", slug: slugify(path) };
 }
 

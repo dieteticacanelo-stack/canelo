@@ -4891,3 +4891,17 @@ html {
   padding: 4px 8px;
   font-size: 0.85rem;
 }
+
+/* Vista previa de un producto que se está cargando en el sistema */
+.vista-previa { padding: 12px 0 40px; }
+.vista-previa-aviso {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff6e0;
+  border: 1px solid #f0d48a;
+  color: #6b4b00;
+  font-weight: 700;
+}
+.vista-previa-titulo { margin: 18px 0 10px; font-size: 1rem; color: #0c5921; }
+.vista-previa-grid { max-width: 260px; }

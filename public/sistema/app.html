@@ -11827,6 +11827,7 @@ async function lpwAbrir(ids, btn){
   .ap-chk{ display:inline-flex; gap:6px; align-items:center; margin:8px 16px 0 0; font-size:14px; cursor:pointer; }
   .ap-chips{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
   .ap-chip{ border:1.5px solid #0C5921; color:#0C5921; border-radius:999px; padding:4px 6px 4px 12px; font-weight:700; font-size:13px; display:inline-flex; gap:6px; align-items:center; }
+  .ap-chip-foto{ width:26px; height:26px; border-radius:6px; background:#f3efe7 center/cover no-repeat; border:1.5px dashed #b9ae99; display:inline-flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer; margin-left:-6px; }
   .ap-chip button{ border:0; background:#e8f1ea; color:#0C5921; border-radius:999px; width:20px; height:20px; min-width:0; padding:0; margin:0; cursor:pointer; font-weight:800; font-size:11px; line-height:1; display:inline-flex; align-items:center; justify-content:center; box-shadow:none; }
   .ap-chips input{ width:120px !important; padding:5px 8px !important; border-radius:999px !important; }
   .ap-tab{ width:100%; border-collapse:collapse; font-size:13px; }
@@ -11909,7 +11910,7 @@ async function apAbrir(itemBase){
     sinTacc: prod ? !!prod.isGlutenFree : false, vegano: prod ? !!prod.isVegan : false, keto: prod ? !!prod.isKeto : false,
     soloSistema: false,
     tamanos: prod ? (prod.presentations || []).map(p => p.label) : [],
-    sabores: prod ? (prod.variants || []).map(v => ({ id: v.id, label: v.label })) : [],
+    sabores: prod ? (prod.variants || []).map(v => ({ id: v.id, label: v.label, fotoUrl: (v.image && v.image !== prod.image) ? v.image : '' })) : [],
     filas: {}, // clave "sabor|tamaño" -> fila
     linkeadosAntes: []
   };
@@ -11948,10 +11949,10 @@ async function apAbrir(itemBase){
     '</div></div></div>' +
     '<div class="ap-s"><div class="ap-t">2 · Tamaños y sabores</div><div style="display:flex;gap:40px;flex-wrap:wrap;">' +
       '<div><label class="l">Tamaños (ej: 250gr, 1kg, 500cc, 1u)</label><div class="ap-chips ap-tams"></div></div>' +
-      '<div><label class="l">Sabores (si tiene)</label><div class="ap-chips ap-sabs"></div></div></div></div>' +
+      '<div><label class="l">Sabores (si tiene) · tocá 📷 para la foto de cada sabor</label><div class="ap-chips ap-sabs"></div></div></div></div>' +
     '<div class="ap-s"><div class="ap-t">3 · Precio, stock y código de cada uno</div><div style="overflow:auto"><table class="ap-tab"><thead><tr><th>En el sistema</th><th>Código de barras</th><th>Mayorista</th><th>Precio venta</th><th>Ganancia</th><th>Stock</th><th>PDF</th><th>Estado</th><th>Web</th></tr></thead><tbody class="ap-filas"></tbody></table></div>' +
       '<div class="ap-nota">El nombre del sistema se arma solo (lo podés cambiar). Si dejás el precio vacío, ese tamaño/sabor no se carga en el sistema. 🌐 azul = en la web está igual · rojo = al guardar se corrige · gris = nuevo.</div></div>' +
-    '<div class="ap-f"><div class="ap-msg"></div><div><button type="button" class="ap-btn ap-cancel">Cancelar</button> <button type="button" class="ap-btn ok ap-ok">' + (prod ? '✔ Guardar cambios' : '✔ Agregar producto') + '</button></div></div>';
+    '<div class="ap-f"><div class="ap-msg"></div><div><button type="button" class="ap-btn ap-prev">👀 Vista previa</button> <button type="button" class="ap-btn ap-cancel">Cancelar</button> <button type="button" class="ap-btn ok ap-ok">' + (prod ? '✔ Guardar cambios' : '✔ Agregar producto') + '</button></div></div>';
   document.body.appendChild(ov);
   const $ = s => w.querySelector(s);
   const msg = (t, err) => { const m = $('.ap-msg'); m.textContent = t || ''; m.className = 'ap-msg' + (err ? ' err' : ''); };
@@ -11973,13 +11974,23 @@ async function apAbrir(itemBase){
   const chips = (cont, lista, etiqueta, ph, alCambiar) => {
     cont.innerHTML = '';
     lista.forEach((x, i) => {
-      const c = document.createElement('span'); c.className = 'ap-chip'; c.textContent = etiqueta(x);
+      const c = document.createElement('span'); c.className = 'ap-chip';
+      if (typeof x === 'object'){
+        // foto del sabor (opcional): si no tiene, usa la foto principal
+        const ph = document.createElement('span'); ph.className = 'ap-chip-foto'; ph.title = 'Foto de este sabor (opcional)';
+        const u = x.foto || x.fotoUrl; if (u) ph.style.backgroundImage = 'url("' + u + '")'; else ph.textContent = '📷';
+        const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.style.display = 'none';
+        ph.onclick = () => fi.click();
+        fi.onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try{ x.foto = await apFotoAchicar(f); alCambiar(); }catch(err){ msg(err.message, true); } };
+        c.appendChild(ph); c.appendChild(fi);
+      }
+      c.appendChild(document.createTextNode(etiqueta(x)));
       const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.title = 'Quitar';
       b.onclick = () => { lista.splice(i, 1); alCambiar(); };
       c.appendChild(b); cont.appendChild(c);
     });
     const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = ph;
-    const agregar = () => { const v = inp.value.trim(); if (!v) return; if (lista.some(x => etiqueta(x).toLowerCase() === v.toLowerCase())){ inp.value = ''; return; } lista.push(typeof lista[0] === 'object' || cont.classList.contains('ap-sabs') ? { id: null, label: v } : v); inp.value = ''; alCambiar(); setTimeout(() => { const n = cont.querySelector('input'); if (n) n.focus(); }, 0); };
+    const agregar = () => { const v = inp.value.trim(); if (!v) return; if (lista.some(x => etiqueta(x).toLowerCase() === v.toLowerCase())){ inp.value = ''; return; } lista.push(typeof lista[0] === 'object' || cont.classList.contains('ap-sabs') ? { id: null, label: v } : v); inp.value = ''; alCambiar(); setTimeout(() => { const n = cont.querySelector('input[type=text]'); if (n) n.focus(); }, 0); };
     inp.onkeydown = e => { if (e.key === 'Enter' || e.key === ','){ e.preventDefault(); agregar(); } };
     inp.onblur = agregar;
     cont.appendChild(inp);
@@ -12039,7 +12050,7 @@ async function apAbrir(itemBase){
       const gan = () => { const m = apNum(f.mayorista), v = apNum(f.venta), g = q('.gan'); if (!(m > 0) || !(v > 0)){ g.textContent = '—'; g.className = 'gan'; return; } const d = v - m; g.textContent = (d < 0 ? '−' : '') + fmt(Math.abs(Math.round(d))) + ' (' + Math.round(d / m * 100) + '%)'; g.className = 'gan ' + (d < 0 ? 'neg' : 'pos'); };
       const np = () => { const b = q('.ap-np'); b.textContent = f.np ? '✔ En venta' : 'NP'; b.className = 'ap-np' + (f.np ? ' on' : ''); b.title = f.np ? 'En venta: se ve en la web. Tocá para dejarlo en NP.' : 'NP: no se ve en la web todavía. Tocá cuando esté a la venta.'; };
       const web = () => { const [c, tt] = estadoWeb(f), b = q('.ap-web'); b.className = 'ap-web' + (c ? ' ' + c : ''); b.title = tt; b.style.display = st.soloSistema ? 'none' : ''; };
-      const pdf = () => { const b = q('.ap-pdf'); let r = null; try{ r = fcPdf && f.pdfSel && f.pdfSel !== '-' ? fcPdf.rows.find(x => fcPdfClave(x) === f.pdfSel) : null; }catch(e){} b.textContent = r ? '📄 ' + fmt(r.efvo) : (f.pdfSel === '-' ? '📄 sin PDF' : '📄 Vincular'); b.className = 'ap-pdf' + (r ? ' ok' : ''); };
+      const pdf = () => { const b = q('.ap-pdf'); let r = null; try{ r = fcPdf && f.pdfSel && f.pdfSel !== '-' ? fcPdf.rows.find(x => fcPdfClave(x) === f.pdfSel) : null; }catch(e){} b.textContent = r ? '📄 ✓ Vinculado' : (f.pdfSel === '-' ? '📄 sin PDF' : '📄 Vincular'); b.className = 'ap-pdf' + (r ? ' ok' : ''); b.title = r ? 'PDF: ' + r.nombre + ' (' + fmt(r.efvo) + '). El mayorista se actualiza solo con cada lista nueva.' : 'Vincular el mayorista con la lista (PDF) del mayorista'; };
       gan(); np(); web(); pdf();
       q('.f-nom').oninput = e => { f.nombre = e.target.value; f.nombreAuto = false; };
       q('.f-cod').oninput = e => { f.codigo = e.target.value.trim(); };
@@ -12055,7 +12066,8 @@ async function apAbrir(itemBase){
       q('.ap-pdf').onclick = () => {
         if (typeof fcPdf === 'undefined' || !fcPdf){ msg('Primero cargá el PDF del mayorista (menú → 📄 Cargar PDF del mayorista).', true); return; }
         const tmp = { nombre: f.nombre, tipoVenta: 'unidad' };
-        pdfElegirFila({ titulo: f.nombre, sub: 'Elegí la fila del PDF para este producto', nombre: f.nombre, sel: f.pdfSel, esp: r => lpEsperado(tmp, r),
+        setTimeout(() => { const ovs = document.querySelectorAll('.cod-overlay'); if (ovs.length) ovs[ovs.length - 1].style.zIndex = '100010'; }, 0); // arriba de esta ventana
+        pdfElegirFila({ titulo: f.nombre, sub: 'Elegí la fila del PDF: el mayorista queda vinculado y se actualiza solo cada vez que cargás la lista nueva', nombre: f.nombre, sel: f.pdfSel, esp: r => lpEsperado(tmp, r),
           onPick: key => { f.pdfSel = key; if (key && key !== '-'){ const r = fcPdf.rows.find(x => fcPdfClave(x) === key); if (r){ let e = lpEsperado(tmp, r); if (e === null) e = r.efvo; f.mayorista = e; q('.f-may').value = formatEsAR(e); gan(); } } pdf(); } });
       };
       tb.appendChild(tr);
@@ -12065,9 +12077,46 @@ async function apAbrir(itemBase){
   const cerrar = () => ov.remove();
   $('.ap-x').onclick = cerrar; $('.ap-cancel').onclick = cerrar;
 
+  // tamaños (precio del primer sabor) y sabores (precio propio si es distinto, y su foto)
+  function armarWeb(cs){
+    const sizes = st.tamanos.map(t => { const fs = cs.filter(f => f._tam === t); return { label: t, price: fs.length ? Math.round(apNum(fs[0].venta)) : 0 }; }).filter(x => x.price > 0);
+    const variants = st.sabores.map(s => {
+      const prices = {};
+      sizes.forEach(z => { const f = st.filas[clave(s.label, z.label)]; const p = f ? Math.round(apNum(f.venta)) : NaN; if (p > 0 && p !== z.price) prices[z.label] = p; });
+      const vend = cs.filter(f => f._sab === s.label);
+      return { id: s.id, label: s.label, prices, outOfStock: !vend.length, image: s.foto || undefined };
+    });
+    return { sizes, variants };
+  }
+  $('.ap-prev').onclick = () => {
+    w.querySelectorAll('.ap-chips input[type=text]').forEach(i => { if (i.value.trim() && i.onblur) i.onblur(); });
+    st.categoria = $('.ap-cat').value; st.descripcion = $('.ap-desc').value;
+    const cs = combos().map(([s, t]) => fila(s, t)).filter(f => apNum(f.venta) > 0);
+    const { sizes, variants } = armarWeb(cs);
+    if (!sizes.length) return msg('Para ver la vista previa poné al menos un tamaño con precio.', true);
+    const img = st.foto || st.fotoUrl || '/images/products/almendra.svg';
+    const conPrecioOFoto = variants.some(v => Object.keys(v.prices).length || v.image);
+    const tipo = variants.length ? ((conPrecioOFoto || (prod && prod.productType === 'flavor-line')) ? 'flavor-line' : 'flavored') : 'simple';
+    const product = {
+      name: st.nombre.trim() || 'Producto sin nombre', category: st.categoria || 'Almacén', image: img, productType: tipo,
+      isGlutenFree: $('.ap-tacc').checked, isVegan: $('.ap-veg').checked, isKeto: $('.ap-keto').checked,
+      presentations: sizes,
+      variants: variants.map((v, i) => { const sab = st.sabores[i]; return { id: v.id || ('sabor-' + (i + 1)), label: v.label, prices: Object.keys(v.prices).length ? v.prices : undefined, outOfStock: v.outOfStock, image: v.image || (sab && sab.fotoUrl) || img }; })
+    };
+    try{ localStorage.setItem('canelo_vista_previa', JSON.stringify({ product, brand: st.marca.trim(), description: st.descripcion })); }
+    catch(e){ return msg('No se pudo armar la vista previa (las fotos pesan mucho).', true); }
+    const pv = document.createElement('div');
+    pv.style.cssText = 'position:fixed;inset:0;z-index:100020;background:rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;padding:14px;';
+    pv.innerHTML = '<div style="width:min(1200px,100%);display:flex;align-items:center;gap:10px;margin-bottom:8px;"><b style="color:#fff;font:700 16px -apple-system,Segoe UI,sans-serif;flex:1;">👀 Vista previa: así se va a ver en la página</b>' +
+      '<button type="button" style="border:0;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer;">✕ Cerrar vista previa</button></div>' +
+      '<iframe src="/?vp=' + Date.now() + '#/vista-previa" style="width:min(1200px,100%);flex:1;border:0;border-radius:12px;background:#fff;"></iframe>';
+    pv.querySelector('button').onclick = () => { pv.remove(); try{ localStorage.removeItem('canelo_vista_previa'); }catch(e){} };
+    document.body.appendChild(pv);
+  };
+
   $('.ap-ok').onclick = async () => {
     // agrega lo que quedó escrito en los casilleros de tamaño/sabor
-    w.querySelectorAll('.ap-chips input').forEach(i => { if (i.value.trim()) i.onblur(); });
+    w.querySelectorAll('.ap-chips input[type=text]').forEach(i => { if (i.value.trim() && i.onblur) i.onblur(); });
     st.categoria = $('.ap-cat').value; st.descripcion = $('.ap-desc').value;
     st.sinTacc = $('.ap-tacc').checked; st.vegano = $('.ap-veg').checked; st.keto = $('.ap-keto').checked;
     const cs = combos().map(([s, t]) => fila(s, t)).filter(f => apNum(f.venta) > 0);
@@ -12099,13 +12148,7 @@ async function apAbrir(itemBase){
     scheduleSave(); try{ render(); }catch(e){}
     if (st.soloSistema){ toastMsg('✔ Guardado en el sistema', st.nombre || '', 2500); cerrar(); return; }
     // 2) web: producto + vínculos
-    const sizes = st.tamanos.map(t => { const fs = cs.filter(f => f._tam === t); return { label: t, price: fs.length ? Math.round(apNum(fs[0].venta)) : 0 }; }).filter(x => x.price > 0);
-    const variants = st.sabores.map(s => {
-      const prices = {};
-      sizes.forEach(z => { const f = st.filas[clave(s.label, z.label)]; const p = f ? Math.round(apNum(f.venta)) : NaN; if (p > 0 && p !== z.price) prices[z.label] = p; });
-      const vend = cs.filter(f => f._sab === s.label);
-      return { id: s.id, label: s.label, prices, outOfStock: !vend.length };
-    });
+    const { sizes, variants } = armarWeb(cs);
     const unlink = st.linkeadosAntes.filter(id => !cs.some(f => String(f.itemId) === id));
     try{
       const d = await nubeFetch('/api/pos/product-save', { method: 'POST', body: JSON.stringify({
