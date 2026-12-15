@@ -1049,6 +1049,17 @@
   .mixto-box .mx-solo{ font-size:12px; color:#8a6b77; }
   .mixto-box .mx-nota{ font-size:12px; color:#6b5560; }
   .mixto-box .mx-nota.err{ color:#C0392B; font-weight:700; }
+  .lpw-btn{ margin-left:6px; border:2px solid #C8C2B4; background:#fff; border-radius:8px; padding:3px 7px; cursor:pointer; font-size:14px; line-height:1.2; vertical-align:middle; }
+  .lpw-btn.ok{ background:#0b4fa3; border-color:#0b4fa3; }
+  .lpw-btn.mal{ background:#C0392B; border-color:#C0392B; animation:lpwLat 1.6s ease-in-out infinite; }
+  .lpw-btn.sin{ display:none; }
+  @keyframes lpwLat{ 50%{ box-shadow:0 0 0 4px rgba(192,57,43,.25); } }
+  #lpWebPend{ background:#C0392B; color:#fff; border-color:#C0392B; font-weight:800; }
+  .lpw-tab{ width:100%; border-collapse:collapse; font-size:14px; margin:8px 0; }
+  .lpw-tab th{ text-align:left; font-size:11px; color:#777; text-transform:uppercase; letter-spacing:.04em; padding:4px 6px; border-bottom:1px solid #ddd; }
+  .lpw-tab td{ padding:7px 6px; border-bottom:1px solid #eee; vertical-align:top; }
+  .lpw-tab .old{ color:#888; } .lpw-tab .new{ color:#1e7a34; font-weight:800; }
+  .lpw-tab .g{ font-size:12px; color:#666; display:block; } .lpw-tab .g.neg{ color:#C0392B; font-weight:700; }
   .mixto-box .mx-rec{ display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:700; color:#B3541E; background:#fff; border:1.5px solid #e6c9b8; border-radius:7px; padding:3px 8px; cursor:pointer; }
   .mixto-box .mx-rec input{ width:auto; padding:0; margin:0; }
   #promoNota{ flex-basis:100%; font-size:12px; font-weight:700; color:#8A5A00; }
@@ -1288,6 +1299,7 @@
     <button class="btn-ghost chip" id="sortByPct">📊 Ordenar por % Ganancia</button>
     <button class="btn-ghost chip" id="filterLoss">🔻 Ver con pérdida</button>
     <button class="btn-ghost chip" id="filterPdf" style="display:none;">📄 Cambios del mayorista</button>
+    <button class="btn-ghost chip" id="lpWebPend" style="display:none;" title="Productos con un precio distinto en la web: tocá para revisarlos y actualizarlos">🌐 Distintos en la web</button>
     <button class="btn-ghost chip" id="pdfBuscarBtn" title="Buscar un producto en el PDF del mayorista">🔎 Buscar en PDF mayorista</button>
     <label id="pdfUmbralBox" class="chip" style="display:none;font-size:12px;">mostrar solo cambios de al menos <input type="number" id="pdfUmbral" min="0" step="0.5" value="0.5" style="width:52px;"> %</label>
     <button class="btn-ghost chip" id="pdfAplicarTodos" style="display:none;">✔ Aplicar todos</button>
@@ -2902,6 +2914,7 @@ function render(){
       e.target.value = isNaN(n) ? '' : formatEsAR(n);
       resizeInput(inpMin);
       scheduleSave();
+      try{ lpwProgramar(1200); }catch(x){}
     });
     inpMin.addEventListener('input', e => {
       it.minorista = e.target.value;
@@ -2921,6 +2934,15 @@ function render(){
     boxMin.appendChild(curMin);
     boxMin.appendChild(inpMin);
     tdMin.appendChild(boxMin);
+    // 🌐 precio en la web: azul = igual, rojo = distinto (tocá para comparar y actualizar)
+    if (it.id){
+      const bw = document.createElement('button'); bw.type = 'button'; bw.className = 'lpw-btn'; bw.textContent = '🌐'; bw.dataset.id = String(it.id);
+      try{ lpwPintarBtn(bw); }catch(e){}
+      bw.addEventListener('mousedown', e => e.preventDefault()); // no le saca el foco al precio antes de tiempo
+      bw.addEventListener('click', () => { try{ if (document.activeElement === inpMin) inpMin.blur(); }catch(e){} setTimeout(() => lpwAbrir([String(it.id)], bw), 50); });
+      boxMin.style.display = 'inline-flex'; tdMin.style.whiteSpace = 'nowrap';
+      tdMin.appendChild(bw);
+    }
     tr.appendChild(tdMin);
 
     const tdDiff = document.createElement('td');
@@ -11580,6 +11602,9 @@ function webSyncVigilarPrecios(){
     if (!webSyncVistos){ webSyncVistos = {}; items.forEach(it => { if (it && it.id) webSyncVistos[it.id] = webSyncPrecioDe(it); }); webSyncGuardarVistos(); return; }
   }
   const ahora = Date.now(); let nuevos = false;
+  // si todavía estás escribiendo un precio (el casillero tiene el cursor), espera a que termines
+  let escribiendo = false;
+  try{ const ae = document.activeElement; escribiendo = !!(ae && ae.tagName === 'INPUT' && ae.matches('input.cell, input.num-input, #tbody input')); }catch(e){}
   items.forEach(it => {
     if (!it || !it.id) return;
     const id = String(it.id), p = webSyncPrecioDe(it);
@@ -11587,7 +11612,8 @@ function webSyncVigilarPrecios(){
     if (p === webSyncVistos[id] || p === ''){ delete webSyncCandidatos[id]; return; }
     const cand = webSyncCandidatos[id];
     if (!cand || cand.p !== p){ webSyncCandidatos[id] = { p, t: ahora }; return; } // todavía escribiendo
-    if (ahora - cand.t >= 1000){ webSyncVistos[id] = p; delete webSyncCandidatos[id]; webSyncPreciosPend.add(id); nuevos = true; }
+    if (escribiendo){ cand.t = ahora; return; }
+    if (ahora - cand.t >= 1500){ webSyncVistos[id] = p; delete webSyncCandidatos[id]; webSyncPreciosPend.add(id); nuevos = true; }
   });
   if (nuevos){ webSyncGuardarVistos(); if (!webSyncPreciosAbierto) webSyncPreguntarPrecios(); }
 }
@@ -11617,35 +11643,127 @@ async function webSyncPreguntarPrecios(){
     cambios = (d && d.changes) || [];
   }catch(e){ webSyncPreciosAbierto = false; return; }
   if (!cambios.length){ webSyncPreciosAbierto = false; if (webSyncPreciosPend.size) webSyncPreguntarPrecios(); return; }
-  const fondo = document.createElement('div');
-  fondo.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100000;display:flex;align-items:center;justify-content:center;font-family:-apple-system,Segoe UI,sans-serif;';
-  const caja = document.createElement('div');
-  caja.style.cssText = 'background:#fff;border-radius:14px;padding:20px 22px;max-width:520px;width:calc(100% - 40px);box-shadow:0 10px 40px rgba(0,0,0,.3);';
-  const filas = cambios.map(c => '<li style="margin:6px 0;"><b>' + c.web.replace(/</g, '&lt;') + '</b><br><span style="color:#888;text-decoration:line-through;">' + webSyncFmt(c.webPrice) + '</span> → <b style="color:#1e7a34;">' + webSyncFmt(c.systemPrice) + '</b></li>').join('');
-  caja.innerHTML = '<div style="font-size:18px;font-weight:700;margin-bottom:6px;">🌐 ¿Actualizar también en la web?</div>' +
-    '<div style="color:#555;font-size:14px;">Cambiaste ' + (cambios.length === 1 ? 'este precio' : 'estos ' + cambios.length + ' precios') + ':</div>' +
-    '<ul style="padding-left:18px;max-height:260px;overflow:auto;font-size:14px;">' + filas + '</ul>' +
-    '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">' +
-    '<button type="button" data-r="no" style="padding:9px 14px;border-radius:9px;border:1px solid #bbb;background:#fff;cursor:pointer;font-size:14px;">No, dejar la web como está</button>' +
-    '<button type="button" data-r="si" style="padding:9px 14px;border-radius:9px;border:0;background:#1e7a34;color:#fff;font-weight:700;cursor:pointer;font-size:14px;">Sí, actualizar en la web</button></div>' +
-    '<div data-r="msg" style="margin-top:8px;font-size:13px;color:#555;"></div>';
-  fondo.appendChild(caja); document.body.appendChild(fondo);
-  const cerrar = () => { fondo.remove(); webSyncPreciosAbierto = false; if (webSyncPreciosPend.size) setTimeout(webSyncPreguntarPrecios, 300); if (typeof fcWebEstadoProgramar === 'function') fcWebEstadoProgramar(1500); };
-  caja.querySelector('[data-r="no"]').onclick = () => { webSyncMsg('Precios sin cambiar en la web: te queda el aviso en Gestión → Alertas.'); cerrar(); };
-  caja.querySelector('[data-r="si"]').onclick = async (ev) => {
-    ev.target.disabled = true; ev.target.textContent = 'Actualizando…';
-    try{
-      const idsSi = cambios.map(c => c.id);
-      const d = await webSyncPost('/api/sync/price-apply', { ids: idsSi, prices: webSyncPreciosDe(idsSi) });
-      const n = (d && d.changes) ? d.changes.length : 0;
-      webSyncMsg('✅ ' + n + (n === 1 ? ' precio actualizado' : ' precios actualizados') + ' en la web ' + webSyncHora() + '.');
-      cerrar();
-    }catch(err){
-      caja.querySelector('[data-r="msg"]').textContent = '⚠ No se pudo actualizar la web (' + (err && err.message ? err.message : err) + '). Te queda el aviso en Gestión → Alertas.';
-      ev.target.disabled = false; ev.target.textContent = 'Reintentar';
-    }
-  };
+  await lpwModal(cambios, { auto: true });
+  webSyncPreciosAbierto = false;
+  if (webSyncPreciosPend.size) setTimeout(webSyncPreguntarPrecios, 300);
+  if (typeof fcWebEstadoProgramar === 'function') fcWebEstadoProgramar(1500);
 }
+// ===== 🌐 Precio en la web desde la lista de precios (NO BORRAR) =====
+// Cada producto vinculado con la web tiene un botón 🌐: azul = el precio de la web es igual, rojo = es distinto.
+// Al tocarlo compara precio y ganancia de hoy en la web con el precio nuevo, y se actualiza solo si decís que sí.
+let lpwEstado = { linked: new Set(), cambios: new Map(), listo: false }, lpwTimer = null, lpwCorriendo = false;
+function lpwEsc(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function lpwIds(){ return (Array.isArray(items) ? items : []).filter(it => it && it.id && parsePrice(it.minorista) > 0).map(it => String(it.id)); }
+function lpwPintarBtn(b){
+  const id = b.dataset.id, c = webSyncCfg();
+  let est = '';
+  if (!c.on || !c.ok) est = 'off';
+  else if (!lpwEstado.listo) est = '';
+  else if (lpwEstado.cambios.has(id)) est = 'mal';
+  else if (lpwEstado.linked.has(id)) est = 'ok';
+  else est = 'sin';
+  b.className = 'lpw-btn' + (est ? ' ' + est : '');
+  b.title = { ok: 'Precio igual en la web', mal: 'El precio de la web es distinto: tocá para comparar y actualizar', sin: 'No está vinculado con la web', off: 'La conexión con la web está apagada', '': 'Revisando el precio de la web…' }[est];
+}
+function lpwPintarTodo(){
+  document.querySelectorAll('.lpw-btn').forEach(lpwPintarBtn);
+  const b = document.getElementById('lpWebPend'); if (!b) return;
+  const n = lpwEstado.cambios.size;
+  b.style.display = n ? '' : 'none';
+  b.textContent = '🌐 ' + n + (n === 1 ? ' precio distinto en la web' : ' precios distintos en la web');
+}
+function lpwProgramar(ms){ clearTimeout(lpwTimer); lpwTimer = setTimeout(lpwRefrescar, ms === undefined ? 500 : ms); }
+async function lpwRefrescar(){
+  const c = webSyncCfg(); if (!c.on || !c.ok){ lpwPintarTodo(); return; }
+  if (lpwCorriendo){ lpwProgramar(1500); return; }
+  const ids = lpwIds(); if (!ids.length) return;
+  lpwCorriendo = true;
+  const linked = new Set(), cambios = new Map(); let ok = true;
+  try{
+    for (let i = 0; i < ids.length; i += 400){
+      const parte = ids.slice(i, i + 400);
+      const d = await webSyncPost('/api/sync/price-check', { ids: parte, prices: webSyncPreciosDe(parte) });
+      if (!d){ ok = false; break; }
+      (d.linked || []).forEach(x => linked.add(String(x)));
+      (d.changes || []).forEach(x => { const k = String(x.id); if (!cambios.has(k)) cambios.set(k, []); cambios.get(k).push(x); });
+    }
+  }catch(e){ ok = false; }
+  lpwCorriendo = false;
+  if (!ok) return;
+  lpwEstado = { linked, cambios, listo: true };
+  lpwPintarTodo();
+}
+function lpwGan(it, precio){
+  const may = parsePrice(it && it.mayorista);
+  if (isNaN(may) || !(may > 0) || !(precio > 0)) return null;
+  const g = precio - may; return { g, p: g / may * 100 };
+}
+function lpwGanHtml(x){
+  if (!x) return '<span class="g">ganancia —</span>';
+  return '<span class="g' + (x.g < 0 ? ' neg' : '') + '">ganancia ' + (x.g < 0 ? '−' : '') + fmt(Math.abs(Math.round(x.g))) + ' (' + formatEsAR(Math.round(x.p * 10) / 10) + '%)</span>';
+}
+// Ventana para comparar y actualizar (la usan el botón 🌐 y la pregunta que aparece al cambiar un precio)
+function lpwModal(cambios, opts){
+  opts = opts || {};
+  return new Promise(res => {
+    const fondo = document.createElement('div');
+    fondo.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100000;display:flex;align-items:center;justify-content:center;font-family:-apple-system,Segoe UI,sans-serif;';
+    const caja = document.createElement('div');
+    caja.style.cssText = 'background:#fff;border-radius:14px;padding:20px 22px;max-width:640px;width:calc(100% - 40px);max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3);';
+    const filas = cambios.map(c => {
+      const it = items.find(x => x && String(x.id) === String(c.id));
+      return '<tr><td><b>' + lpwEsc(c.web) + '</b>' + (it && it.nombre ? '<span class="g">Sistema: ' + lpwEsc(it.nombre) + '</span>' : '') + '</td>' +
+        '<td class="old">' + webSyncFmt(c.webPrice) + lpwGanHtml(lpwGan(it, c.webPrice)) + '</td>' +
+        '<td class="new">' + webSyncFmt(c.systemPrice) + lpwGanHtml(lpwGan(it, c.systemPrice)) + '</td></tr>';
+    }).join('');
+    caja.innerHTML = '<div style="font-size:18px;font-weight:700;margin-bottom:4px;">🌐 ' + (opts.auto ? '¿Actualizar también en la web?' : 'Precio en la web') + '</div>' +
+      '<div style="color:#555;font-size:14px;">' + (cambios.length === 1 ? 'Este precio es distinto en la web:' : 'Estos ' + cambios.length + ' precios son distintos en la web:') + '</div>' +
+      '<table class="lpw-tab"><thead><tr><th>Producto en la web</th><th>Hoy en la web</th><th>Precio nuevo</th></tr></thead><tbody>' + filas + '</tbody></table>' +
+      '<div style="font-size:12px;color:#777;">La ganancia se calcula con el precio mayorista de la lista.</div>' +
+      '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;">' +
+      '<button type="button" data-r="no" style="padding:10px 16px;border-radius:9px;border:1px solid #bbb;background:#fff;cursor:pointer;font-size:14px;">Cancelar</button>' +
+      '<button type="button" data-r="si" style="padding:10px 16px;border-radius:9px;border:0;background:#1e7a34;color:#fff;font-weight:700;cursor:pointer;font-size:14px;">✔ Actualizar precio' + (cambios.length === 1 ? '' : 's') + ' en la web</button></div>' +
+      '<div data-r="msg" style="margin-top:8px;font-size:13px;color:#555;"></div>';
+    fondo.appendChild(caja); document.body.appendChild(fondo);
+    const fin = r => { fondo.remove(); lpwProgramar(800); res(r); };
+    caja.querySelector('[data-r="no"]').onclick = () => { webSyncMsg('Precios sin cambiar en la web: te queda el aviso en Gestión → Alertas.'); fin('no'); };
+    caja.querySelector('[data-r="si"]').onclick = async (ev) => {
+      ev.target.disabled = true; ev.target.textContent = 'Actualizando…';
+      try{
+        const idsSi = [...new Set(cambios.map(c => String(c.id)))];
+        const d = await webSyncPost('/api/sync/price-apply', { ids: idsSi, prices: webSyncPreciosDe(idsSi) });
+        const n = (d && d.changes) ? d.changes.length : 0;
+        webSyncMsg('✅ ' + n + (n === 1 ? ' precio actualizado' : ' precios actualizados') + ' en la web ' + webSyncHora() + '.');
+        caja.querySelector('[data-r="msg"]').textContent = '✅ Listo: ' + (n === 1 ? 'precio actualizado' : n + ' precios actualizados') + ' en la web.';
+        setTimeout(() => fin('si'), 700);
+      }catch(err){
+        caja.querySelector('[data-r="msg"]').textContent = '⚠ No se pudo actualizar la web (' + (err && err.message ? err.message : err) + '). Probá de nuevo.';
+        ev.target.disabled = false; ev.target.textContent = 'Reintentar';
+      }
+    };
+  });
+}
+async function lpwAbrir(ids, btn){
+  const c = webSyncCfg();
+  const aviso = (t, col) => { try{ fcAviso(btn, t, col); }catch(e){ alert(t); } };
+  if (!c.on || !c.ok){ aviso('La conexión con la web está apagada. Prendela en el menú → 🌐 Conexión con la web.', '#C0392B'); return; }
+  let d = null;
+  try{ d = await webSyncPost('/api/sync/price-check', { ids, prices: webSyncPreciosDe(ids) }); }catch(e){ d = null; }
+  if (!d){ aviso('No se pudo consultar la web. Probá de nuevo en un rato.', '#C0392B'); return; }
+  const cambios = d.changes || [];
+  if (!cambios.length){
+    if ((d.linked || []).length) aviso('✅ Está actualizado en la web', '#0b4fa3');
+    else aviso('Este producto no está vinculado con la web (Gestión → Sistema del local).', '#5A6472');
+    lpwProgramar(0); return;
+  }
+  await lpwModal(cambios);
+}
+(function(){
+  const b = document.getElementById('lpWebPend');
+  if (b) b.addEventListener('click', () => { const ids = [...lpwEstado.cambios.keys()]; if (ids.length) lpwAbrir(ids, b); });
+  setTimeout(() => lpwProgramar(0), 4000);
+  setInterval(() => { if (!document.hidden) lpwProgramar(0); }, 60000);
+})();
 (function(){
   const c = webSyncCfg();
   const u = document.getElementById('webSyncUrl'), k = document.getElementById('webSyncKey'), on = document.getElementById('webSyncOn');
