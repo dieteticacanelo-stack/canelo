@@ -1197,6 +1197,8 @@
   .sec-lock{ position:absolute; top:6px; right:8px; font-size:14px; line-height:1; padding:3px 5px; border-radius:6px; background:rgba(255,255,255,0.22); cursor:pointer; opacity:.75; }
   .sec-lock:hover{ opacity:1; background:rgba(255,255,255,0.4); }
   .sec-lock.on{ opacity:1; background:rgba(0,0,0,0.28); }
+  /* claves que se ven como puntitos pero no son "contraseña" para el navegador (así Chrome no pregunta si guardarlas) */
+  .clave-oculta{ -webkit-text-security:disc; text-security:disc; }
   .cod-overlay{ position:fixed; inset:0; background:rgba(20,24,30,0.55); z-index:1000; display:flex; align-items:center; justify-content:center; padding:16px; }
   .cod-modal{ background:#fff; border-radius:14px; padding:22px 24px; width:100%; max-width:380px; box-shadow:0 12px 40px rgba(0,0,0,0.3); font-family:-apple-system,'Segoe UI',sans-serif; }
   .cod-modal h3{ margin:0 0 6px; font-size:18px; }
@@ -1957,7 +1959,7 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <label for="webSyncKey">Clave de conexión</label>
-          <input type="password" id="webSyncKey" placeholder="La misma que SYNC_API_KEY en Vercel" style="min-width:260px;" autocomplete="off">
+          <input type="text" id="webSyncKey" class="clave-oculta" placeholder="La misma que SYNC_API_KEY en Vercel" style="min-width:260px;" autocomplete="off" data-lpignore="true" data-1p-ignore spellcheck="false">
           <label><input type="checkbox" id="webSyncOn"> Conectado</label>
           <button class="btn-ghost" id="webSyncAhoraBtn" type="button">🔄 Sincronizar ahora</button>
         </div>
@@ -7895,7 +7897,7 @@ function modalCodigo(cfg){
     const m = document.createElement('div'); m.className = 'cod-modal';
     m.innerHTML = '<h3></h3><p></p>';
     m.querySelector('h3').textContent = cfg.titulo; m.querySelector('p').textContent = cfg.texto || '';
-    const inputs = cfg.campos.map(ph => { const i = document.createElement('input'); i.type = 'password'; i.placeholder = ph; i.autocomplete = 'off'; i.inputMode = 'text'; m.appendChild(i); return i; });
+    const inputs = cfg.campos.map(ph => { const i = document.createElement('input'); i.type = 'text'; i.className = 'clave-oculta'; i.placeholder = ph; i.autocomplete = 'off'; i.inputMode = 'text'; i.spellcheck = false; i.setAttribute('data-lpignore', 'true'); m.appendChild(i); return i; });
     const err = document.createElement('div'); err.className = 'cod-err'; m.appendChild(err);
     const bt = document.createElement('div'); bt.className = 'cod-btns'; m.appendChild(bt);
     const cerrar = v => { ov.remove(); resolve(v); };
