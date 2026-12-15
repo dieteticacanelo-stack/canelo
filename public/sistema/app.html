@@ -11895,13 +11895,15 @@ function apPrecioWeb(prod, size, flavorId){
   return own > 0 ? own : Number(pr.price);
 }
 
-async function apAbrir(itemBase){
+async function apAbrir(itemBase, opts){
+  opts = opts || {};
   let cat;
   try{ cat = await apTraerCatalogo(); }
   catch(e){ toastMsg('No se pudo abrir la ventana', 'No hay conexión con la web: ' + (e && e.message ? e.message : e), 4500, true); return; }
   // ¿editar un producto que ya está en la web?
   let prod = null, linkBase = null;
-  if (itemBase){
+  if (opts.productId) prod = (cat.products || []).find(p => p.id === opts.productId) || null;
+  else if (itemBase){
     linkBase = (cat.links || []).find(l => String(l.id) === String(itemBase.id) && l.productId);
     if (linkBase) prod = (cat.products || []).find(p => p.id === linkBase.productId) || null;
   }
@@ -11931,6 +11933,15 @@ async function apAbrir(itemBase){
       if (st.filas[k]) return;
       st.filas[k] = { itemId: it.id, nombre: it.nombre || '', nombreAuto: false, codigo: it.codigoBarra || '', mayorista: it.mayorista, venta: it.minorista, stock: it.stockQty || 0, np: !!it.enVenta, pdfSel: it.pdfSel };
     });
+    // abierto desde un producto del sistema que todavía no estaba vinculado: se suma como fila
+    if (itemBase && !st.linkeadosAntes.includes(String(itemBase.id))){
+      const t = (typeof lpTam === 'function') ? lpTam(itemBase.nombre) : null;
+      const sabs = st.sabores.length ? st.sabores.map(x => x.label) : [''];
+      let k = null;
+      st.tamanos.forEach(tm => { if (k) return; const tt = (typeof lpTam === 'function') ? lpTam(tm) : null; if (t && tt && t.t === tt.t && Math.abs(t.v - tt.v) < 0.01){ const sb = sabs.find(sb => !st.filas[clave(sb, tm)]); if (sb !== undefined) k = clave(sb, tm); } });
+      if (!k){ for (const tm of st.tamanos){ const sb = sabs.find(sb => !st.filas[clave(sb, tm)]); if (sb !== undefined){ k = clave(sb, tm); break; } } }
+      if (k) st.filas[k] = { itemId: itemBase.id, nombre: itemBase.nombre || '', nombreAuto: false, codigo: itemBase.codigoBarra || '', mayorista: itemBase.mayorista, venta: itemBase.minorista, stock: itemBase.stockQty || 0, np: !!itemBase.enVenta, pdfSel: itemBase.pdfSel };
+    }
     try{ const r = await fetch('/api/product-info/' + encodeURIComponent(prod.id)); const d = await r.json(); st.descripcion = (d && d.description) || ''; }catch(e){}
     st.descCargada = true;
   } else if (itemBase){
@@ -11944,6 +11955,7 @@ async function apAbrir(itemBase){
   const w = document.createElement('div'); w.className = 'ap-w'; ov.appendChild(w);
   w.innerHTML =
     '<div class="ap-h"><b>' + (prod ? '✏️ Editar producto' : '➕ Agregar producto') + '</b><small>se guarda en el sistema y en la web, ya vinculado</small><button type="button" class="ap-min" title="Minimizar: seguís usando el sistema y volvés cuando quieras">—</button><button type="button" class="ap-x" title="Cerrar">✕</button></div>' +
+    (prod ? '' : '<div class="ap-s" style="background:#f6f9f5;"><label class="l">🔎 ¿Ya está en la web? Buscalo y abrilo para editarlo, vincularlo o borrarlo</label><input type="text" class="ap-buscaweb" list="apWebList" placeholder="Escribí el nombre del producto de la web…" style="width:100%;box-sizing:border-box;border:1.5px solid #9cc3a4;border-radius:8px;padding:8px 10px;font-size:14px;"><datalist id="apWebList"></datalist></div>') +
     '<div class="ap-s"><div class="ap-t">1 · El producto</div><div class="ap-foto"><div class="ap-ph" title="Tocá para elegir la foto">📷<br>Elegir foto</div><input type="file" accept="image/*" class="ap-file" style="display:none"><div style="flex:1">' +
       '<div class="ap-g"><div><label class="l">Nombre en la web</label><input type="text" class="ap-nombre" placeholder="Ej: Salsa de soja Tradicional"></div>' +
       '<div><label class="l">Marca</label><input type="text" class="ap-marca" placeholder="Ej: Bitarwan"></div>' +
@@ -11957,7 +11969,7 @@ async function apAbrir(itemBase){
       '<div><label class="l">Sabores (si tiene) · tocá 📷 para la foto de cada sabor</label><div class="ap-chips ap-sabs"></div></div></div></div>' +
     '<div class="ap-s"><div class="ap-t">3 · Precio, stock y código de cada uno</div><div style="overflow:auto"><table class="ap-tab"><thead><tr><th>En el sistema</th><th>Código de barras</th><th>Mayorista</th><th>Precio venta</th><th>Ganancia</th><th>Stock</th><th>PDF</th><th>Estado</th><th>Web</th></tr></thead><tbody class="ap-filas"></tbody></table></div>' +
       '<div class="ap-nota">El nombre del sistema se arma solo (lo podés cambiar). Si dejás el precio vacío, ese tamaño/sabor no se carga en el sistema. 🌐 azul = en la web está igual · rojo = al guardar se corrige · gris = nuevo.</div></div>' +
-    '<div class="ap-f"><div class="ap-msg"></div><div><button type="button" class="ap-btn ap-prev">👀 Vista previa</button> <button type="button" class="ap-btn ap-cancel">Cancelar</button> <button type="button" class="ap-btn ok ap-ok">' + (prod ? '✔ Guardar cambios' : '✔ Agregar producto') + '</button></div></div>';
+    '<div class="ap-f">' + (prod ? '<button type="button" class="ap-btn ap-del" style="color:#B3261E;border-color:#e3b5b1;">🗑 Borrar de la web</button>' : '') + '<div class="ap-msg"></div><div><button type="button" class="ap-btn ap-prev">👀 Vista previa</button> <button type="button" class="ap-btn ap-cancel">Cancelar</button> <button type="button" class="ap-btn ok ap-ok">' + (prod ? '✔ Guardar cambios' : '✔ Agregar producto') + '</button></div></div>';
   document.body.appendChild(ov);
   const $ = s => w.querySelector(s);
   const msg = (t, err) => { const m = $('.ap-msg'); m.textContent = t || ''; m.className = 'ap-msg' + (err ? ' err' : ''); };
@@ -12080,8 +12092,35 @@ async function apAbrir(itemBase){
   }
   pintarChips(); pintarFilas();
   let pill = null;
-  const cerrar = () => { ov.remove(); if (pill) pill.remove(); };
+  let cerrada = false;
+  const cerrar = () => { if (cerrada) return; cerrada = true; try{ ov.remove(); }catch(e){} if (pill) pill.remove(); };
   $('.ap-x').onclick = cerrar; $('.ap-cancel').onclick = cerrar;
+  // buscar un producto que ya está en la web
+  const bw = $('.ap-buscaweb');
+  if (bw){
+    const dl = w.querySelector('#apWebList');
+    dl.innerHTML = (cat.products || []).map(p => '<option value="' + apEsc(p.name) + '">' + apEsc(p.category || '') + '</option>').join('');
+    bw.onchange = () => {
+      const v = bw.value.trim().toLowerCase(); const p = (cat.products || []).find(x => x.name.trim().toLowerCase() === v);
+      if (!p || cerrada) return;
+      cerrar(); apAbrir(itemBase, { productId: p.id });
+    };
+  }
+  // borrar el producto de la web (en el sistema queda; se le quita el vínculo)
+  const bd = $('.ap-del');
+  if (bd){
+    let seguro = false;
+    bd.onclick = async () => {
+      if (!seguro){ seguro = true; bd.textContent = '¿Seguro? Tocá de nuevo para borrarlo de la web'; bd.style.background = '#B3261E'; bd.style.color = '#fff'; setTimeout(() => { if (seguro && bd.isConnected){ seguro = false; bd.textContent = '🗑 Borrar de la web'; bd.style.background = '#fff'; bd.style.color = '#B3261E'; } }, 6000); return; }
+      bd.disabled = true; bd.textContent = 'Borrando…';
+      try{
+        await nubeFetch('/api/pos/product-delete', { method: 'POST', body: JSON.stringify({ productId: prod.id }) });
+        toastMsg('🗑 Borrado de la web', '«' + prod.name + '». En la lista de precios del sistema no se tocó nada.', 4000);
+        try{ if (typeof lpwProgramar === 'function') lpwProgramar(1500); }catch(e){}
+        cerrar();
+      }catch(err){ bd.disabled = false; bd.textContent = '🗑 Borrar de la web'; msg('No se pudo borrar: ' + (err && err.message ? err.message : err), true); }
+    };
+  }
   // minimizar: la ventana queda guardada tal cual, abajo a la derecha, y se vuelve a abrir con un toque
   $('.ap-min').onclick = () => {
     ov.style.display = 'none';

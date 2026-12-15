@@ -1057,6 +1057,25 @@ async function planWebRemoval(itemId) {
   return { linked: true, item, product, label, action: "trim", dropVariant: dropVariant ? variant.id : null, dropSize: dropSize ? sizeLabel : null, text: `Sacar ${parts} de «${product.name}» en la web` };
 }
 
+app.post("/api/pos/product-delete", requirePos, requirePosOwner, async (req, res) => {
+  try {
+    const productId = String(req.body?.productId ?? "");
+    const all = await listSystemItemsForAdmin();
+    await deleteProduct(productId);
+    for (const it of all.filter((x) => x.productId === productId)) {
+      await updateSystemItemLink(String(it.id), {}).catch(() => {});
+    }
+    await auditQuietly("product-delete");
+    res.json({ ok: true });
+  } catch (err) {
+    if (err instanceof CatalogError) {
+      res.status(400).json({ error: { code: err.code, message: err.message } });
+      return;
+    }
+    sendPosError(res, err, "No se pudo borrar el producto de la web.");
+  }
+});
+
 app.post("/api/pos/product-remove", requirePos, requirePosOwner, async (req, res) => {
   try {
     const itemId = String(req.body?.itemId ?? "");
