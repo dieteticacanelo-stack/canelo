@@ -4923,6 +4923,7 @@ html {
 .product-price-row .product-price { margin: 0; }
 .product-size-tag {
   display: inline-block;
+  vertical-align: 2px;
   padding: 0.1rem 0.45rem;
   border-radius: 6px;
   background: #eef6f0;
@@ -4938,7 +4939,7 @@ html {
 }
 @media (max-width: 600px) {
   /* en el celular los nombres ocupan más renglones: se reservan 3 para que el precio quede parejo */
-  .product-tile .product-tile-name { min-height: 3.9em; }
+  .product-tile .product-tile-name { min-height: 5.2em; }
   .product-unit-price { font-size: 0.72rem; }
   .product-size-tag { font-size: 0.78rem; }
 }

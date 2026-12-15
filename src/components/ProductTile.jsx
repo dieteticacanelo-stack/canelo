@@ -18,6 +18,15 @@ export default function ProductTile({ product, onAddToCart, onOpen }) {
   const href = productHref(product.id);
   const needsChoice = productNeedsChoice(product);
   const sizes = (product.presentations ?? []).filter((p) => !p.outOfStock).map((p) => p.label);
+  // etiqueta del peso al lado del nombre: solo con un único tamaño (los fraccionados, con varios tamaños, no la llevan)
+  // y si el nombre no lo dice ya (ej. "Premezcla 500gr")
+  const compact = (t) => String(t ?? "").toLowerCase().replace(/\s+/g, "");
+  const sizeTag =
+    (product.presentations ?? []).length === 1 &&
+    isMeasureLabel(presentation?.label) &&
+    !compact(name).includes(compact(presentation.label))
+      ? presentation.label
+      : null;
   const unavailable = Boolean(product.outOfStock || !presentation || presentation.outOfStock);
 
   const handleButton = () => {
@@ -38,14 +47,21 @@ export default function ProductTile({ product, onAddToCart, onOpen }) {
         <div className="product-content">
           {/* marca, nombre e insignias ocupan siempre el mismo alto: así el precio queda alineado entre tarjetas */}
           <p className="product-tile-brand">{product.brand || "\u00a0"}</p>
-          <h3 className="product-tile-name">{name}</h3>
+          <h3 className="product-tile-name">
+            {name}
+            {sizeTag && (
+              <>
+                {" "}
+                <span className="product-size-tag">{sizeTag}</span>
+              </>
+            )}
+          </h3>
           <div className="product-tile-badges">
             <ProductNutritionBadges isVegan={product.isVegan} isKeto={product.isKeto} isGlutenFree={product.isGlutenFree} />
           </div>
           {presentation && (
             <ProductPresentationPrice
               presentation={presentation}
-              afterPrice={sizes.length <= 1 && isMeasureLabel(presentation.label) ? <span className="product-size-tag">{presentation.label}</span> : null}
             />
           )}
           {sizes.length > 1 ? (
