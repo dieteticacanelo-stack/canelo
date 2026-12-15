@@ -2822,6 +2822,11 @@ function render(){
     tdName.appendChild(inpExtra);
     tdName.appendChild(msgExtra);
     tdName.appendChild(warnCodigo);
+    if (it.id && localStorage.getItem('canelo_pos_token') && (localStorage.getItem('canelo_pos_role') || 'dueno') === 'dueno'){
+      const bEd = document.createElement('button'); bEd.type = 'button'; bEd.className = 'ap-edit-btn'; bEd.textContent = '✏️ Editar todo'; bEd.title = 'Editar nombre, foto, tamaños, sabores, precio, stock, código y web en una sola ventana';
+      bEd.addEventListener('click', () => apAbrir(itemVivo(it)));
+      tdName.appendChild(bEd);
+    }
     tr.appendChild(tdName);
 
     const tdMay = document.createElement('td');
@@ -6836,7 +6841,7 @@ function addProducts10(){
   render();
 }
 
-document.getElementById('addRow').addEventListener('click', addProduct);
+document.getElementById('addRow').addEventListener('click', () => { if (typeof apAbrir === 'function' && localStorage.getItem('canelo_pos_token') && (localStorage.getItem('canelo_pos_role') || 'dueno') === 'dueno') apAbrir(null); else addProduct(); });
 document.getElementById('addRowBottom').addEventListener('click', addProduct);
 document.getElementById('addRow10').addEventListener('click', addProducts10);
 document.getElementById('addRowBottom10').addEventListener('click', addProducts10);
@@ -11804,6 +11809,323 @@ async function lpwAbrir(ids, btn){
 </script>
 <!-- ===== FIN CONEXIÓN CON LA PÁGINA WEB ===== -->
 
+<!-- ===== ALTA / EDICIÓN DE PRODUCTOS EN UNA SOLA VENTANA (NO BORRAR) ===== -->
+<style>
+  .ap-ov{ position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:100000; display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:24px 10px; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; }
+  .ap-w{ background:#fff; width:min(1120px,100%); border-radius:16px; box-shadow:0 12px 44px rgba(0,0,0,.3); overflow:hidden; color:#222; }
+  .ap-h{ background:#0C5921; color:#fff; padding:14px 20px; display:flex; align-items:center; gap:12px; }
+  .ap-h b{ font-size:20px; flex:1; } .ap-h small{ opacity:.85; }
+  .ap-h .ap-x{ background:transparent; border:0; color:#fff; font-size:22px; cursor:pointer; }
+  .ap-s{ padding:12px 20px; border-bottom:1px solid #eee; }
+  .ap-t{ font-size:12px; font-weight:800; color:#0C5921; letter-spacing:.06em; text-transform:uppercase; margin-bottom:8px; }
+  .ap-g{ display:grid; grid-template-columns:2fr 1.2fr 1.2fr; gap:10px; }
+  .ap-s label.l{ font-size:12px; color:#666; display:block; margin-bottom:3px; }
+  .ap-s input[type=text], .ap-s select, .ap-s textarea{ width:100%; box-sizing:border-box; border:1.5px solid #cfc7b8; border-radius:8px; padding:8px 10px; font-size:14px; font-family:inherit; letter-spacing:normal; background:#fff; }
+  .ap-s textarea{ min-height:44px; resize:vertical; }
+  .ap-foto{ display:flex; gap:14px; align-items:flex-start; }
+  .ap-ph{ width:104px; height:104px; flex:none; border-radius:12px; background:#f3efe7 center/contain no-repeat; border:2px dashed #c9bfae; display:flex; align-items:center; justify-content:center; font-size:12px; color:#8a7f6c; cursor:pointer; text-align:center; }
+  .ap-chk{ display:inline-flex; gap:6px; align-items:center; margin:8px 16px 0 0; font-size:14px; cursor:pointer; }
+  .ap-chips{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .ap-chip{ border:1.5px solid #0C5921; color:#0C5921; border-radius:999px; padding:4px 6px 4px 12px; font-weight:700; font-size:13px; display:inline-flex; gap:6px; align-items:center; }
+  .ap-chip button{ border:0; background:#e8f1ea; color:#0C5921; border-radius:999px; width:20px; height:20px; min-width:0; padding:0; margin:0; cursor:pointer; font-weight:800; font-size:11px; line-height:1; display:inline-flex; align-items:center; justify-content:center; box-shadow:none; }
+  .ap-chips input{ width:120px !important; padding:5px 8px !important; border-radius:999px !important; }
+  .ap-tab{ width:100%; border-collapse:collapse; font-size:13px; }
+  .ap-tab th{ text-align:left; font-size:11px; color:#777; text-transform:uppercase; padding:6px 5px; border-bottom:2px solid #0C5921; white-space:nowrap; }
+  .ap-tab td{ padding:5px; border-bottom:1px solid #eee; vertical-align:middle; }
+  .ap-tab input{ width:100%; box-sizing:border-box; border:1.5px solid #cfc7b8; border-radius:7px; padding:6px 7px; font-size:13px; letter-spacing:normal; }
+  .ap-tab td.nom input{ font-weight:700; text-transform:uppercase; font-size:12px; }
+  .ap-tab .gan{ font-weight:800; white-space:nowrap; } .ap-tab .gan.neg{ color:#C0392B; } .ap-tab .gan.pos{ color:#1E7B3A; }
+  .ap-np{ border-radius:999px; padding:5px 10px; font-weight:800; font-size:12px; cursor:pointer; border:2px solid #2f6fd6; background:#2f6fd6; color:#fff; white-space:nowrap; }
+  .ap-np.on{ background:#1E7B3A; border-color:#1E7B3A; }
+  .ap-pdf{ border:1.5px solid #0b4fa3; color:#0b4fa3; background:#fff; border-radius:7px; padding:4px 7px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .ap-pdf.ok{ background:#eaf1fb; }
+  .ap-w .ap-web{ border:2px solid #C8C2B4; background:#fff; border-radius:8px; padding:3px 6px; font-size:14px; cursor:help; }
+  .ap-w .ap-web.ok{ background:#0b4fa3; border-color:#0b4fa3; } .ap-w .ap-web.mal{ background:#C0392B; border-color:#C0392B; } .ap-w .ap-web.nuevo{ opacity:.45; }
+  .ap-f{ padding:14px 20px; display:flex; gap:12px; justify-content:space-between; align-items:center; background:#faf8f3; flex-wrap:wrap; }
+  .ap-btn{ border-radius:10px; padding:11px 18px; font-weight:800; font-size:15px; cursor:pointer; border:1.5px solid #bbb; background:#fff; }
+  .ap-btn.ok{ background:#0C5921; border-color:#0C5921; color:#fff; } .ap-btn:disabled{ opacity:.6; cursor:wait; }
+  .ap-msg{ font-size:13px; color:#555; flex:1; min-width:240px; } .ap-msg.err{ color:#C0392B; font-weight:700; }
+  .ap-nota{ font-size:12px; color:#777; margin-top:6px; }
+  .ap-edit-btn{ border:1.5px solid #cfc7b8; background:#fff; border-radius:7px; padding:1px 7px; font-size:11px; cursor:pointer; margin-left:4px; color:#555; }
+  .ap-edit-btn:hover{ border-color:#0C5921; color:#0C5921; }
+</style>
+<script>
+// ===== Alta / edición de productos en una sola ventana (NO BORRAR) =====
+// Nombre, foto, categoría, tamaños, sabores, precio, mayorista, stock, código, NP y PDF.
+// Al guardar: se crea/actualiza en la lista de precios, en la web y quedan vinculados.
+let apCat = null; // { categories, products, links } de la web
+async function apTraerCatalogo(){
+  apCat = await nubeFetch('/api/pos/catalog');
+  return apCat;
+}
+function apEsc(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function apNum(v){ const n = parsePrice(v); return isNaN(n) ? NaN : n; }
+function apFotoAchicar(file){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onerror = () => rej(new Error('No se pudo leer la foto'));
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => rej(new Error('Ese archivo no es una foto'));
+      img.onload = () => {
+        const max = 900, k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        let out = c.toDataURL('image/webp', 0.82);
+        if (!/^data:image\/webp/.test(out) || out.length > 160000) out = c.toDataURL('image/jpeg', 0.8);
+        res(out);
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+// precio de la web para un tamaño y sabor
+function apPrecioWeb(prod, size, flavorId){
+  if (!prod) return null;
+  const pr = (prod.presentations || []).find(x => x.label === size); if (!pr) return null;
+  const v = flavorId ? (prod.variants || []).find(x => x.id === flavorId) : null;
+  const own = v && v.prices ? Number(v.prices[size]) : NaN;
+  return own > 0 ? own : Number(pr.price);
+}
+
+async function apAbrir(itemBase){
+  let cat;
+  try{ cat = await apTraerCatalogo(); }
+  catch(e){ toastMsg('No se pudo abrir la ventana', 'No hay conexión con la web: ' + (e && e.message ? e.message : e), 4500, true); return; }
+  // ¿editar un producto que ya está en la web?
+  let prod = null, linkBase = null;
+  if (itemBase){
+    linkBase = (cat.links || []).find(l => String(l.id) === String(itemBase.id) && l.productId);
+    if (linkBase) prod = (cat.products || []).find(p => p.id === linkBase.productId) || null;
+  }
+  const st = {
+    productId: prod ? prod.id : null,
+    nombre: prod ? prod.name : (itemBase ? String(itemBase.nombre || '') : ''),
+    marca: prod ? (prod.brand || '') : '',
+    categoria: prod ? prod.category : '',
+    descripcion: '', descCargada: !prod,
+    foto: null, fotoUrl: prod ? prod.image : '',
+    sinTacc: prod ? !!prod.isGlutenFree : false, vegano: prod ? !!prod.isVegan : false, keto: prod ? !!prod.isKeto : false,
+    soloSistema: false,
+    tamanos: prod ? (prod.presentations || []).map(p => p.label) : [],
+    sabores: prod ? (prod.variants || []).map(v => ({ id: v.id, label: v.label })) : [],
+    filas: {}, // clave "sabor|tamaño" -> fila
+    linkeadosAntes: []
+  };
+  const clave = (sab, tam) => (sab || '') + '|' + (tam || '');
+  if (prod){
+    // filas desde los productos del sistema vinculados a este producto de la web
+    (cat.links || []).filter(l => l.productId === prod.id).forEach(l => {
+      const it = items.find(x => String(x.id) === String(l.id)); if (!it) return;
+      const sab = l.variantId ? ((prod.variants || []).find(v => v.id === l.variantId) || {}).label || '' : '';
+      const tam = l.presentationLabel || (prod.presentations.length === 1 ? prod.presentations[0].label : '');
+      const k = clave(sab, tam);
+      st.linkeadosAntes.push(String(it.id));
+      if (st.filas[k]) return;
+      st.filas[k] = { itemId: it.id, nombre: it.nombre || '', nombreAuto: false, codigo: it.codigoBarra || '', mayorista: it.mayorista, venta: it.minorista, stock: it.stockQty || 0, np: !!it.enVenta, pdfSel: it.pdfSel };
+    });
+    try{ const r = await fetch('/api/product-info/' + encodeURIComponent(prod.id)); const d = await r.json(); st.descripcion = (d && d.description) || ''; }catch(e){}
+    st.descCargada = true;
+  } else if (itemBase){
+    const t = (typeof lpTam === 'function') ? lpTam(itemBase.nombre) : null;
+    const tam = t ? (t.t === 'g' ? (t.v >= 1000 ? (t.v / 1000) + 'kg' : t.v + 'gr') : t.t === 'ml' ? (t.v >= 1000 ? (t.v / 1000) + 'L' : t.v + 'cc') : t.v + 'u') : '1u';
+    st.tamanos = [tam];
+    st.filas[clave('', tam)] = { itemId: itemBase.id, nombre: itemBase.nombre || '', nombreAuto: false, codigo: itemBase.codigoBarra || '', mayorista: itemBase.mayorista, venta: itemBase.minorista, stock: itemBase.stockQty || 0, np: !!itemBase.enVenta, pdfSel: itemBase.pdfSel };
+  }
+
+  const ov = document.createElement('div'); ov.className = 'ap-ov';
+  const w = document.createElement('div'); w.className = 'ap-w'; ov.appendChild(w);
+  w.innerHTML =
+    '<div class="ap-h"><b>' + (prod ? '✏️ Editar producto' : '➕ Agregar producto') + '</b><small>se guarda en el sistema y en la web, ya vinculado</small><button type="button" class="ap-x" title="Cerrar">✕</button></div>' +
+    '<div class="ap-s"><div class="ap-t">1 · El producto</div><div class="ap-foto"><div class="ap-ph" title="Tocá para elegir la foto">📷<br>Elegir foto</div><input type="file" accept="image/*" class="ap-file" style="display:none"><div style="flex:1">' +
+      '<div class="ap-g"><div><label class="l">Nombre en la web</label><input type="text" class="ap-nombre" placeholder="Ej: Salsa de soja Tradicional"></div>' +
+      '<div><label class="l">Marca</label><input type="text" class="ap-marca" placeholder="Ej: Bitarwan"></div>' +
+      '<div><label class="l">Categoría en la web</label><select class="ap-cat"></select></div></div>' +
+      '<div style="margin-top:8px"><label class="l">Descripción (opcional)</label><textarea class="ap-desc" placeholder="Para qué sirve, cómo se usa, ingredientes, si es apto celíacos…"></textarea></div>' +
+      '<label class="ap-chk"><input type="checkbox" class="ap-tacc"> Sin TACC</label><label class="ap-chk"><input type="checkbox" class="ap-veg"> Vegano</label><label class="ap-chk"><input type="checkbox" class="ap-keto"> Keto</label>' +
+      '<label class="ap-chk" style="margin-left:auto;color:#8a4b00;"><input type="checkbox" class="ap-solo"> Solo en el sistema (no va a la web)</label>' +
+    '</div></div></div>' +
+    '<div class="ap-s"><div class="ap-t">2 · Tamaños y sabores</div><div style="display:flex;gap:40px;flex-wrap:wrap;">' +
+      '<div><label class="l">Tamaños (ej: 250gr, 1kg, 500cc, 1u)</label><div class="ap-chips ap-tams"></div></div>' +
+      '<div><label class="l">Sabores (si tiene)</label><div class="ap-chips ap-sabs"></div></div></div></div>' +
+    '<div class="ap-s"><div class="ap-t">3 · Precio, stock y código de cada uno</div><div style="overflow:auto"><table class="ap-tab"><thead><tr><th>En el sistema</th><th>Código de barras</th><th>Mayorista</th><th>Precio venta</th><th>Ganancia</th><th>Stock</th><th>PDF</th><th>Estado</th><th>Web</th></tr></thead><tbody class="ap-filas"></tbody></table></div>' +
+      '<div class="ap-nota">El nombre del sistema se arma solo (lo podés cambiar). Si dejás el precio vacío, ese tamaño/sabor no se carga en el sistema. 🌐 azul = en la web está igual · rojo = al guardar se corrige · gris = nuevo.</div></div>' +
+    '<div class="ap-f"><div class="ap-msg"></div><div><button type="button" class="ap-btn ap-cancel">Cancelar</button> <button type="button" class="ap-btn ok ap-ok">' + (prod ? '✔ Guardar cambios' : '✔ Agregar producto') + '</button></div></div>';
+  document.body.appendChild(ov);
+  const $ = s => w.querySelector(s);
+  const msg = (t, err) => { const m = $('.ap-msg'); m.textContent = t || ''; m.className = 'ap-msg' + (err ? ' err' : ''); };
+  // datos generales
+  $('.ap-nombre').value = st.nombre; $('.ap-marca').value = st.marca; $('.ap-desc').value = st.descripcion;
+  $('.ap-tacc').checked = st.sinTacc; $('.ap-veg').checked = st.vegano; $('.ap-keto').checked = st.keto;
+  const cats = (cat.categories || []).filter(c => !/^(todos|ofertas|nuevos)$/i.test(c));
+  $('.ap-cat').innerHTML = '<option value="">— Elegí la categoría —</option>' + cats.map(c => '<option>' + apEsc(c) + '</option>').join('');
+  $('.ap-cat').value = st.categoria || '';
+  const pintarFoto = () => { const ph = $('.ap-ph'); const u = st.foto || st.fotoUrl; ph.style.backgroundImage = u ? 'url("' + u + '")' : ''; ph.innerHTML = u ? '' : '📷<br>Elegir foto'; };
+  pintarFoto();
+  $('.ap-ph').onclick = () => $('.ap-file').click();
+  $('.ap-file').onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try{ st.foto = await apFotoAchicar(f); pintarFoto(); msg(''); }catch(err){ msg(err.message, true); } };
+  $('.ap-nombre').oninput = e => { st.nombre = e.target.value; nombresAuto(); };
+  $('.ap-marca').oninput = e => { st.marca = e.target.value; nombresAuto(); };
+  $('.ap-solo').onchange = e => { st.soloSistema = e.target.checked; pintarFilas(); };
+
+  // chips de tamaños y sabores
+  const chips = (cont, lista, etiqueta, ph, alCambiar) => {
+    cont.innerHTML = '';
+    lista.forEach((x, i) => {
+      const c = document.createElement('span'); c.className = 'ap-chip'; c.textContent = etiqueta(x);
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.title = 'Quitar';
+      b.onclick = () => { lista.splice(i, 1); alCambiar(); };
+      c.appendChild(b); cont.appendChild(c);
+    });
+    const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = ph;
+    const agregar = () => { const v = inp.value.trim(); if (!v) return; if (lista.some(x => etiqueta(x).toLowerCase() === v.toLowerCase())){ inp.value = ''; return; } lista.push(typeof lista[0] === 'object' || cont.classList.contains('ap-sabs') ? { id: null, label: v } : v); inp.value = ''; alCambiar(); setTimeout(() => { const n = cont.querySelector('input'); if (n) n.focus(); }, 0); };
+    inp.onkeydown = e => { if (e.key === 'Enter' || e.key === ','){ e.preventDefault(); agregar(); } };
+    inp.onblur = agregar;
+    cont.appendChild(inp);
+  };
+  const pintarChips = () => {
+    chips($('.ap-tams'), st.tamanos, x => x, '+ tamaño', () => { pintarChips(); pintarFilas(); });
+    chips($('.ap-sabs'), st.sabores, x => x.label, '+ sabor', () => { pintarChips(); pintarFilas(); });
+  };
+
+  const nombreAuto = (sab, tam) => [st.nombre, sab, tam].filter(Boolean).join(' ').toUpperCase() + (st.marca.trim() ? ' - ' + st.marca.trim().toUpperCase() : '');
+  const combos = () => {
+    const sabs = st.sabores.length ? st.sabores.map(s => s.label) : [''];
+    const tams = st.tamanos.length ? st.tamanos : [];
+    const out = []; sabs.forEach(s => tams.forEach(t => out.push([s, t]))); return out;
+  };
+  const fila = (s, t) => {
+    const k = clave(s, t);
+    if (!st.filas[k]){
+      // precio por defecto: el del mismo tamaño en otro sabor
+      const otro = Object.keys(st.filas).map(x => st.filas[x]).find(f => f._tam === t && apNum(f.venta) > 0);
+      st.filas[k] = { itemId: null, nombre: nombreAuto(s, t), nombreAuto: true, codigo: '', mayorista: otro ? otro.mayorista : '', venta: otro ? otro.venta : '', ventaAuto: !!otro, stock: 0, np: true, pdfSel: undefined };
+    }
+    st.filas[k]._sab = s; st.filas[k]._tam = t;
+    return st.filas[k];
+  };
+  function nombresAuto(){ combos().forEach(([s, t]) => { const f = fila(s, t); if (f.nombreAuto){ f.nombre = nombreAuto(s, t); const i = w.querySelector('tr[data-k="' + CSS.escape(clave(s, t)) + '"] td.nom input'); if (i) i.value = f.nombre; } }); }
+  const estadoWeb = (f) => {
+    if (st.soloSistema) return ['', 'No va a la web'];
+    if (!f.itemId || !prod) return ['nuevo', 'Nuevo: se crea y se vincula al guardar'];
+    const l = (cat.links || []).find(x => String(x.id) === String(f.itemId));
+    const sab = f._sab ? (prod.variants || []).find(v => v.label.toLowerCase() === f._sab.toLowerCase()) : null;
+    const dif = [];
+    if (!l || l.productId !== prod.id) dif.push('no está vinculado');
+    else {
+      if ((l.presentationLabel || '') !== f._tam && prod.presentations.length > 1) dif.push('vinculado a otro tamaño');
+      if (f._sab && (!sab || l.variantId !== sab.id)) dif.push('vinculado a otro sabor');
+    }
+    const pw = apPrecioWeb(prod, f._tam, sab ? sab.id : null), pv = Math.round(apNum(f.venta));
+    if (pw === null) dif.push('ese tamaño no está en la web');
+    else if (pv > 0 && pw !== pv) dif.push('precio en la web ' + fmt(pw) + ' (acá ' + fmt(pv) + ')');
+    if (l && !!l.enVenta !== !!f.np) dif.push(f.np ? 'en la web figura NP' : 'en la web figura en venta');
+    return dif.length ? ['mal', 'No coincide: ' + dif.join(' · ') + '. Al guardar se corrige.'] : ['ok', 'En la web está todo igual'];
+  };
+  function pintarFilas(){
+    const tb = $('.ap-filas'); tb.innerHTML = '';
+    const cs = combos();
+    if (!cs.length){ tb.innerHTML = '<tr><td colspan="9" style="color:#888;padding:14px;">Agregá al menos un tamaño (por ejemplo 1u, 500gr, 1kg).</td></tr>'; return; }
+    cs.forEach(([s, t]) => {
+      const f = fila(s, t), tr = document.createElement('tr'); tr.dataset.k = clave(s, t);
+      tr.innerHTML = '<td class="nom" style="min-width:340px"><input type="text" class="f-nom"></td><td style="width:128px"><input type="text" class="f-cod" placeholder="Escaneá o escribí"></td>' +
+        '<td style="width:95px"><input type="text" class="f-may" inputmode="decimal" placeholder="$"></td><td style="width:95px"><input type="text" class="f-ven" inputmode="decimal" placeholder="$"></td>' +
+        '<td class="gan"></td><td style="width:62px"><input type="text" class="f-stk" inputmode="decimal"></td><td><button type="button" class="ap-pdf">📄</button></td>' +
+        '<td><button type="button" class="ap-np"></button></td><td><span class="ap-web">🌐</span></td>';
+      const q = c => tr.querySelector(c);
+      q('.f-nom').value = f.nombre; q('.f-cod').value = f.codigo; q('.f-may').value = f.mayorista === '' || f.mayorista == null ? '' : formatEsAR(apNum(f.mayorista));
+      q('.f-ven').value = f.venta === '' || f.venta == null || isNaN(apNum(f.venta)) ? '' : formatEsAR(apNum(f.venta)); q('.f-stk').value = f.stock || 0;
+      const gan = () => { const m = apNum(f.mayorista), v = apNum(f.venta), g = q('.gan'); if (!(m > 0) || !(v > 0)){ g.textContent = '—'; g.className = 'gan'; return; } const d = v - m; g.textContent = (d < 0 ? '−' : '') + fmt(Math.abs(Math.round(d))) + ' (' + Math.round(d / m * 100) + '%)'; g.className = 'gan ' + (d < 0 ? 'neg' : 'pos'); };
+      const np = () => { const b = q('.ap-np'); b.textContent = f.np ? '✔ En venta' : 'NP'; b.className = 'ap-np' + (f.np ? ' on' : ''); b.title = f.np ? 'En venta: se ve en la web. Tocá para dejarlo en NP.' : 'NP: no se ve en la web todavía. Tocá cuando esté a la venta.'; };
+      const web = () => { const [c, tt] = estadoWeb(f), b = q('.ap-web'); b.className = 'ap-web' + (c ? ' ' + c : ''); b.title = tt; b.style.display = st.soloSistema ? 'none' : ''; };
+      const pdf = () => { const b = q('.ap-pdf'); let r = null; try{ r = fcPdf && f.pdfSel && f.pdfSel !== '-' ? fcPdf.rows.find(x => fcPdfClave(x) === f.pdfSel) : null; }catch(e){} b.textContent = r ? '📄 ' + fmt(r.efvo) : (f.pdfSel === '-' ? '📄 sin PDF' : '📄 Vincular'); b.className = 'ap-pdf' + (r ? ' ok' : ''); };
+      gan(); np(); web(); pdf();
+      q('.f-nom').oninput = e => { f.nombre = e.target.value; f.nombreAuto = false; };
+      q('.f-cod').oninput = e => { f.codigo = e.target.value.trim(); };
+      q('.f-cod').onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); const sig = tr.nextElementSibling && tr.nextElementSibling.querySelector('.f-cod'); if (sig) sig.focus(); } };
+      q('.f-may').oninput = e => { f.mayorista = e.target.value; gan(); };
+      q('.f-ven').oninput = e => {
+        f.venta = e.target.value; f.ventaAuto = false; gan(); web();
+        // mismo tamaño en otros sabores: se copia solo donde todavía no escribiste un precio
+        cs.forEach(([s2, t2]) => { if (t2 !== t || s2 === s) return; const o = fila(s2, t2); if (o.venta === '' || o.venta == null || o.ventaAuto){ o.venta = f.venta; o.ventaAuto = true; const tr2 = w.querySelector('tr[data-k="' + CSS.escape(clave(s2, t2)) + '"]'); if (tr2){ tr2.querySelector('.f-ven').value = f.venta; } } });
+      };
+      q('.f-stk').oninput = e => { const n = parseFloat(String(e.target.value).replace(',', '.')); f.stock = isNaN(n) ? 0 : n; };
+      q('.ap-np').onclick = () => { f.np = !f.np; np(); web(); };
+      q('.ap-pdf').onclick = () => {
+        if (typeof fcPdf === 'undefined' || !fcPdf){ msg('Primero cargá el PDF del mayorista (menú → 📄 Cargar PDF del mayorista).', true); return; }
+        const tmp = { nombre: f.nombre, tipoVenta: 'unidad' };
+        pdfElegirFila({ titulo: f.nombre, sub: 'Elegí la fila del PDF para este producto', nombre: f.nombre, sel: f.pdfSel, esp: r => lpEsperado(tmp, r),
+          onPick: key => { f.pdfSel = key; if (key && key !== '-'){ const r = fcPdf.rows.find(x => fcPdfClave(x) === key); if (r){ let e = lpEsperado(tmp, r); if (e === null) e = r.efvo; f.mayorista = e; q('.f-may').value = formatEsAR(e); gan(); } } pdf(); } });
+      };
+      tb.appendChild(tr);
+    });
+  }
+  pintarChips(); pintarFilas();
+  const cerrar = () => ov.remove();
+  $('.ap-x').onclick = cerrar; $('.ap-cancel').onclick = cerrar;
+
+  $('.ap-ok').onclick = async () => {
+    // agrega lo que quedó escrito en los casilleros de tamaño/sabor
+    w.querySelectorAll('.ap-chips input').forEach(i => { if (i.value.trim()) i.onblur(); });
+    st.categoria = $('.ap-cat').value; st.descripcion = $('.ap-desc').value;
+    st.sinTacc = $('.ap-tacc').checked; st.vegano = $('.ap-veg').checked; st.keto = $('.ap-keto').checked;
+    const cs = combos().map(([s, t]) => fila(s, t)).filter(f => apNum(f.venta) > 0);
+    if (!st.soloSistema){
+      if (!st.nombre.trim()) return msg('Falta el nombre del producto.', true);
+      if (!st.categoria) return msg('Elegí la categoría de la web.', true);
+    }
+    if (!st.tamanos.length) return msg('Agregá al menos un tamaño (por ejemplo 1u).', true);
+    if (!cs.length) return msg('Poné el precio de venta de al menos uno.', true);
+    if (cs.some(f => !f.nombre.trim())) return msg('Hay un producto sin nombre en el sistema.', true);
+    // código de barras repetido en otro producto
+    for (const f of cs){ if (!f.codigo) continue; const otro = items.find(x => x.id !== f.itemId && (typeof codigosDe === 'function' ? codigosDe(x) : [x.codigoBarra]).includes(f.codigo)); if (otro) return msg('El código ' + f.codigo + ' ya está en «' + otro.nombre + '».', true); }
+    const bOk = $('.ap-ok'); bOk.disabled = true; bOk.textContent = 'Guardando…'; msg('');
+    // 1) lista de precios del sistema
+    snapshot();
+    const enviar = [];
+    cs.forEach(f => {
+      let it = f.itemId ? items.find(x => x.id === f.itemId) : null;
+      if (!it){ it = { id: uid(), nombre: '', mayorista: '', minorista: '', sinStock: false, contador: 0, codigoBarra: '', codigosExtra: [], stockQty: 0, tipoVenta: 'unidad' }; items.push(it); try{ idsNuevosVisibles.add(it.id); }catch(e){} f.itemId = it.id; }
+      it.nombre = f.nombre.trim();
+      it.codigoBarra = f.codigo || it.codigoBarra || '';
+      const m = apNum(f.mayorista); it.mayorista = m > 0 ? m : '';
+      it.minorista = Math.round(apNum(f.venta) * 100) / 100;
+      it.stockQty = +f.stock || 0;
+      it.enVenta = !!f.np;
+      if (f.pdfSel !== undefined) it.pdfSel = f.pdfSel;
+      enviar.push({ id: it.id, nombre: it.nombre, minorista: it.minorista, stockQty: it.stockQty, enVenta: it.enVenta, sinStock: !!it.sinStock, presentationLabel: f._tam, variantLabel: f._sab || null });
+    });
+    scheduleSave(); try{ render(); }catch(e){}
+    if (st.soloSistema){ toastMsg('✔ Guardado en el sistema', st.nombre || '', 2500); cerrar(); return; }
+    // 2) web: producto + vínculos
+    const sizes = st.tamanos.map(t => { const fs = cs.filter(f => f._tam === t); return { label: t, price: fs.length ? Math.round(apNum(fs[0].venta)) : 0 }; }).filter(x => x.price > 0);
+    const variants = st.sabores.map(s => {
+      const prices = {};
+      sizes.forEach(z => { const f = st.filas[clave(s.label, z.label)]; const p = f ? Math.round(apNum(f.venta)) : NaN; if (p > 0 && p !== z.price) prices[z.label] = p; });
+      const vend = cs.filter(f => f._sab === s.label);
+      return { id: s.id, label: s.label, prices, outOfStock: !vend.length };
+    });
+    const unlink = st.linkeadosAntes.filter(id => !cs.some(f => String(f.itemId) === id));
+    try{
+      const d = await nubeFetch('/api/pos/product-save', { method: 'POST', body: JSON.stringify({
+        productId: st.productId,
+        product: { name: st.nombre.trim(), category: st.categoria, image: st.foto || undefined, isGlutenFree: st.sinTacc, isVegan: st.vegano, isKeto: st.keto, presentations: sizes, variants },
+        brand: st.marca.trim(), description: st.descripcion,
+        items: enviar, unlink
+      }) });
+      toastMsg(prod ? '✔ Cambios guardados en el sistema y en la web' : '✔ Producto agregado en el sistema y en la web', (st.nombre || '') + ' · ' + enviar.length + (enviar.length === 1 ? ' producto vinculado' : ' productos vinculados'), 4500);
+      try{ if (typeof webSyncEnviar === 'function') setTimeout(() => webSyncEnviar(true), 800); }catch(e){}
+      try{ if (typeof lpwProgramar === 'function') lpwProgramar(2500); }catch(e){}
+      cerrar();
+    }catch(err){
+      bOk.disabled = false; bOk.textContent = prod ? '✔ Guardar cambios' : '✔ Agregar producto';
+      msg('Se guardó en el sistema, pero no en la web: ' + (err && err.message ? err.message : err) + '. Corregí y tocá de nuevo.', true);
+    }
+  };
+}
+</script>
+<!-- ===== FIN ALTA / EDICIÓN DE PRODUCTOS ===== -->
 <!-- ===== AVISO: SISTEMA ABIERTO EN 2 PESTAÑAS (NO BORRAR) ===== -->
 <script>
 // Si el sistema está abierto en dos pestañas o ventanas de la misma PC, una puede pisar lo que hace la otra.

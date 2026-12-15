@@ -150,6 +150,7 @@ app.use("/api/admin/site", express.json({ limit: "400kb" }));
 // (el control real de peso está en catalog.mjs → findOversizedImage).
 app.use(["/api/products", "/api/admin/catalog/import/items"], express.json({ limit: "3mb" }));
 app.use(["/api/pos/push", "/api/pos/import"], express.json({ limit: "12mb" }));
+app.use("/api/pos/product-save", express.json({ limit: "4mb" }));
 app.use("/api/admin/banner-img", express.json({ limit: "1.5mb" }));
 app.use(express.json());
 
@@ -914,6 +915,119 @@ app.post("/api/pos/tickets", requirePos, async (req, res) => {
 });
 
 // Copias de seguridad (formato "Guardar archivo" del sistema)
+// ---------------------------------------------------------------------------
+// Alta y edición de productos desde el sistema: una sola ventana que carga el producto
+// en la web (Gestión) y deja vinculados los productos del sistema (precio, stock, NP).
+app.get("/api/pos/catalog", requirePos, requirePosOwner, async (_req, res) => {
+  try {
+    const [categories, products, links, brands] = await Promise.all([
+      listCategories(),
+      listProducts(),
+      listSystemItemsForAdmin(),
+      getBrandOverrides().catch(() => ({})),
+    ]);
+    res.json({
+      categories: categories.map((c) => c.name ?? c).filter(Boolean),
+      products: products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        image: p.image,
+        productType: p.productType,
+        isGlutenFree: p.isGlutenFree,
+        isVegan: p.isVegan,
+        isKeto: p.isKeto,
+        presentations: p.presentations,
+        variants: (p.variants ?? []).map((v) => ({ id: v.id, label: v.label, prices: v.prices, outOfStock: v.outOfStock })),
+        brand: brands?.[p.id] ?? "",
+      })),
+      links: links
+        .filter((l) => l.productId || l.ignored)
+        .map((l) => ({ id: l.id, productId: l.productId, presentationLabel: l.presentationLabel, variantId: l.variantId, ignored: l.ignored, precio: l.precio, enVenta: l.enVenta })),
+    });
+  } catch (err) {
+    sendPosError(res, err, "No se pudo leer el catálogo de la web.");
+  }
+});
+
+const normLabel = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
+app.post("/api/pos/product-save", requirePos, requirePosOwner, async (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const p = body.product ?? {};
+    const sizes = (Array.isArray(p.presentations) ? p.presentations : [])
+      .map((x) => ({ label: String(x?.label ?? "").trim(), price: Math.round(Number(x?.price)) }))
+      .filter((x) => x.label && x.price > 0);
+    if (!sizes.length) throw new CatalogError("invalid_presentations", "Cargá al menos un tamaño con precio.");
+    const flavors = (Array.isArray(p.variants) ? p.variants : []).filter((v) => String(v?.label ?? "").trim());
+    const productId = body.productId ? String(body.productId) : null;
+    const current = productId ? await getProductById(productId) : null;
+    if (productId && !current) throw new CatalogError("product_not_found", "Ese producto ya no existe en la web.");
+
+    // con sabores: si algún sabor tiene precio propio → línea de sabores (cada sabor con su precio)
+    const anyOwnPrice = flavors.some((v) => v?.prices && Object.keys(v.prices).length);
+    let productType = "simple";
+    if (flavors.length) productType = anyOwnPrice || current?.productType === "flavor-line" ? "flavor-line" : "flavored";
+    const prevVariants = new Map((current?.variants ?? []).map((v) => [String(v.id), v]));
+    const variants = flavors.map((v, i) => {
+      const prev = v.id ? prevVariants.get(String(v.id)) : null;
+      const out = { ...(prev ?? {}), id: prev ? prev.id : undefined, label: String(v.label).trim(), outOfStock: Boolean(v.outOfStock) };
+      if (!out.id) out.id = `sabor-${Date.now().toString(36)}-${i}`;
+      if (v.prices && Object.keys(v.prices).length) out.prices = v.prices;
+      else delete out.prices;
+      return out;
+    });
+    const input = {
+      name: p.name,
+      category: p.category,
+      productType,
+      isGlutenFree: Boolean(p.isGlutenFree),
+      isVegan: Boolean(p.isVegan),
+      isKeto: Boolean(p.isKeto),
+      presentations: sizes.map((s) => {
+        const prev = (current?.presentations ?? []).find((x) => x.label === s.label);
+        return prev ? { ...prev, label: s.label, price: s.price } : s;
+      }),
+      variants,
+    };
+    if (p.image) input.image = p.image;
+    const product = current ? await updateProduct(productId, input) : await createProduct(input);
+    if (body.brand !== undefined || body.description !== undefined) {
+      await saveProductInfo(product.id, {
+        ...(body.brand !== undefined ? { brand: String(body.brand ?? "").trim() || null } : {}),
+        ...(body.description !== undefined ? { description: String(body.description ?? "") } : {}),
+      });
+    }
+    // productos del sistema: se cargan ya (sin esperar la sincronización) y se vinculan
+    const items = (Array.isArray(body.items) ? body.items : []).filter((it) => it && it.id);
+    if (items.length) await upsertSystemItems(items);
+    const links = [];
+    for (const it of items) {
+      const sizeLabel = String(it.presentationLabel ?? "").trim();
+      const size = product.presentations.find((x) => x.label === sizeLabel) ?? (product.presentations.length === 1 ? product.presentations[0] : null);
+      const variant = it.variantLabel ? (product.variants ?? []).find((v) => normLabel(v.label) === normLabel(it.variantLabel)) : null;
+      const link = await updateSystemItemLink(String(it.id), {
+        productId: product.id,
+        presentationLabel: size ? size.label : null,
+        variantId: variant ? variant.id : null,
+      });
+      links.push({ id: link.id, productId: link.productId, presentationLabel: link.presentationLabel, variantId: link.variantId });
+    }
+    for (const id of Array.isArray(body.unlink) ? body.unlink : []) {
+      await updateSystemItemLink(String(id), {}).catch(() => {});
+    }
+    await auditQuietly("product-save");
+    res.json({ ok: true, product: withImageRefs(product), links });
+  } catch (err) {
+    if (err instanceof CatalogError || err instanceof SyncError) {
+      res.status(400).json({ error: { code: err.code, message: err.message } });
+      return;
+    }
+    sendPosError(res, err, "No se pudo guardar el producto en la web.");
+  }
+});
+
 app.get("/api/pos/backup", requirePos, requirePosOwner, async (_req, res) => {
   try {
     const fecha = new Date().toISOString().slice(0, 10);
