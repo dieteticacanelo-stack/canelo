@@ -12307,7 +12307,27 @@ function nubeEnHorario(fecha){
 let nubeOcupada = false, nubeTimer = null, nubeUltimoOk = 0, nubeError = '', nubePendienteAplicar = false;
 
 function nubeToken(){ return localStorage.getItem('canelo_pos_token') || ''; }
-function nubeLeerBase(){ try{ return JSON.parse(localStorage.getItem('canelo_pos_base') || '{}'); }catch(e){ return {}; } }
+// JSON con las claves ordenadas: la base de datos de la nube devuelve los campos en otro orden,
+// y comparando el texto tal cual el sistema creía que todo había cambiado (re-subía y redibujaba la pantalla cada pocos segundos).
+function nubeJson(x){
+  const ord = v => {
+    if (Array.isArray(v)) return v.map(ord);
+    if (v && typeof v === 'object'){ const o = {}; Object.keys(v).sort().forEach(k => { if (v[k] !== undefined) o[k] = ord(v[k]); }); return o; }
+    return v;
+  };
+  return JSON.stringify(ord(x));
+}
+function nubeLeerBase(){
+  let b; try{ b = JSON.parse(localStorage.getItem('canelo_pos_base') || '{}'); }catch(e){ return {}; }
+  // una sola vez: pasa la copia de referencia al formato ordenado
+  if (localStorage.getItem('canelo_pos_base_v') !== '2'){
+    try{
+      Object.keys(b).forEach(c => Object.keys(b[c] || {}).forEach(id => { try{ b[c][id] = nubeJson(JSON.parse(b[c][id])); }catch(e){} }));
+      localStorage.setItem('canelo_pos_base', JSON.stringify(b)); localStorage.setItem('canelo_pos_base_v', '2');
+    }catch(e){}
+  }
+  return b;
+}
 function nubeGuardarBase(b){ try{ localStorage.setItem('canelo_pos_base', JSON.stringify(b)); }catch(e){ nubeError = 'sin espacio para la copia local'; } }
 
 function nubeLeer(c){
@@ -12354,6 +12374,8 @@ async function nubeFetch(ruta, opciones){
 function nubeOcupadoEditando(){
   const a = document.activeElement;
   if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) return true;
+  // escribiendo dentro de la hoja de Pedidos mayorista (está en un marco aparte)
+  try{ if (a && a.tagName === 'IFRAME'){ const d = a.contentDocument, ai = d && d.activeElement; if (ai && (ai.tagName === 'INPUT' || ai.tagName === 'TEXTAREA' || ai.tagName === 'SELECT' || ai.isContentEditable)) return true; } }catch(e){}
   if (window.__nubeGuardadoPendiente) return true; // el sistema todavía no guardó el último cambio
   return false;
 }
@@ -12363,7 +12385,7 @@ async function nubeEnviar(){
   Object.keys(NUBE_COLS).forEach(c => {
     const regs = nubeRegistros(c, nubeLeer(c)), b = base[c] || {};
     Object.keys(regs).forEach(id => {
-      const s = JSON.stringify(regs[id]);
+      const s = nubeJson(regs[id]);
       if (b[id] !== s) cambios.push({ c, id, data: regs[id], prev: b[id] !== undefined ? JSON.parse(b[id]) : null });
     });
     Object.keys(b).forEach(id => { if (regs[id] === undefined && NUBE_COLS[c][1] !== 'single' && NUBE_COLS[c][1] !== 'counter') cambios.push({ c, id, deleted: true, prev: JSON.parse(b[id]) }); });
@@ -12379,9 +12401,9 @@ async function nubeEnviar(){
       const enviado = parte.find(x => x.c === r.c && x.id === r.id);
       if (r.deleted){ delete b2[r.c][r.id]; if (enviado && !enviado.deleted) aplicar = true; }
       else {
-        b2[r.c][r.id] = JSON.stringify(r.data);
+        b2[r.c][r.id] = nubeJson(r.data);
         // la base mezcló con lo de la otra PC: hay que traer el resultado
-        if (!enviado || JSON.stringify(enviado.data) !== b2[r.c][r.id]) aplicar = true;
+        if (!enviado || nubeJson(enviado.data) !== b2[r.c][r.id]) aplicar = true;
       }
     });
     nubeGuardarBase(b2);
@@ -12406,12 +12428,12 @@ async function nubeTraer(){
     if (!NUBE_COLS[r.c]) return;
     base[r.c] = base[r.c] || {};
     const regs = tocadas[r.c] || nubeRegistros(r.c, nubeLeer(r.c));
-    const local = regs[r.id] === undefined ? undefined : JSON.stringify(regs[r.id]);
+    const local = regs[r.id] === undefined ? undefined : nubeJson(regs[r.id]);
     const pendiente = local !== base[r.c][r.id]; // esta PC lo cambió y todavía no lo mandó
     if (pendiente) return; // se mezcla en el servidor cuando se mande
     if (r.deleted){ if (regs[r.id] !== undefined){ delete regs[r.id]; tocadas[r.c] = regs; } delete base[r.c][r.id]; }
     else {
-      const remoto = JSON.stringify(r.data);
+      const remoto = nubeJson(r.data);
       base[r.c][r.id] = remoto;
       if (local !== remoto){ regs[r.id] = r.data; tocadas[r.c] = regs; }
     }
@@ -12452,7 +12474,7 @@ async function nubeCiclo(){
       Object.keys(NUBE_COLS).forEach(c => {
         const regs = nubeRegistros(c, nubeLeer(c)), b = base[c] || {};
         let cambio = false;
-        Object.keys(b).forEach(id => { if (JSON.stringify(regs[id]) !== b[id]){ regs[id] = JSON.parse(b[id]); cambio = true; } });
+        Object.keys(b).forEach(id => { if (nubeJson(regs[id]) !== b[id]){ regs[id] = JSON.parse(b[id]); cambio = true; } });
         if (cambio){ nubeEscribir(c, regs); tocadas[c] = true; }
       });
       if (Object.keys(tocadas).length) nubeRefrescarPantalla(tocadas);
