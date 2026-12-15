@@ -12185,8 +12185,9 @@ async function apAbrir(itemBase){
 async function apPreguntarBorrarWeb(it){
   if (!it || !it.id || !localStorage.getItem('canelo_pos_token') || (localStorage.getItem('canelo_pos_role') || 'dueno') !== 'dueno') return;
   let d;
-  try{ d = await nubeFetch('/api/pos/product-remove', { method: 'POST', body: JSON.stringify({ itemId: it.id }) }); }catch(e){ return; }
-  if (!d || !d.linked) return;
+  try{ d = await nubeFetch('/api/pos/product-remove', { method: 'POST', body: JSON.stringify({ itemId: it.id }) }); }
+  catch(e){ toastMsg('No pude revisar la web', 'Si «' + (it.nombre || '') + '» estaba en la web, sacalo con ✏️ Editar todo o avisame. (' + (e && e.message ? e.message : e) + ')', 5000, true); return; }
+  if (!d || !d.linked){ toastMsg('🗑 Borrado del sistema', '«' + (it.nombre || '') + '» no estaba vinculado a ningún producto de la web.', 3500); return; }
   const ov = document.createElement('div'); ov.className = 'ap-ov'; ov.style.alignItems = 'center';
   const w = document.createElement('div'); w.className = 'ap-w'; w.style.width = 'min(560px,100%)'; ov.appendChild(w);
   w.innerHTML = '<div class="ap-h" style="background:#7A1F3D;"><b>🗑 ¿Borrar también de la web?</b></div>' +

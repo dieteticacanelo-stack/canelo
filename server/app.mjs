@@ -1034,7 +1034,13 @@ app.post("/api/pos/product-save", requirePos, requirePosOwner, async (req, res) 
 // Al borrar un producto de la lista del sistema: ¿qué pasaría en la web? (y borrarlo si dice que sí)
 async function planWebRemoval(itemId) {
   const all = await listSystemItemsForAdmin();
-  const item = all.find((x) => String(x.id) === String(itemId));
+  let item = all.find((x) => String(x.id) === String(itemId));
+  if (!item) {
+    // puede que la sincronización ya lo haya marcado como borrado: se busca igual
+    const sql = getSql();
+    const [row] = await sql`SELECT id, product_id, presentation_label, variant_id FROM system_items WHERE id = ${String(itemId)} LIMIT 1`;
+    if (row) item = { id: row.id, productId: row.product_id, presentationLabel: row.presentation_label, variantId: row.variant_id };
+  }
   if (!item?.productId) return { linked: false };
   const product = await getProductById(item.productId);
   if (!product) return { linked: false };
