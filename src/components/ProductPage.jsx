@@ -6,6 +6,7 @@ import ProductNewBadge from "./ProductNewBadge";
 import ProductTile from "./ProductTile";
 import { fetchCheckoutConfig } from "../api/checkout";
 import { fetchProductDescription } from "../api/productInfo";
+import { isMeasureLabel } from "../utils/sizeLabel";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
 import { normalizeProductName } from "../utils/productName";
 import { variantsForPresentation } from "../utils/applySyncState";
@@ -240,6 +241,14 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {(product.presentations?.length ?? 0) === 1 && isMeasureLabel(presentation?.label) && (
+            <div className="pp-option">
+              <p>
+                Tamaño: <b>{presentation.label}</b>
+              </p>
             </div>
           )}
 

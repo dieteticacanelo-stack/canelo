@@ -4,6 +4,7 @@ import ProductPromoBadge from "./ProductPromoBadge";
 import ProductNewBadge from "./ProductNewBadge";
 import GiftTag from "./GiftTag";
 import { resolvePresentationPricing } from "../utils/presentationPricing";
+import { isMeasureLabel } from "../utils/sizeLabel";
 import { normalizeProductName } from "../utils/productName";
 import { productHref, productNeedsChoice } from "../utils/productPage";
 
@@ -42,7 +43,12 @@ export default function ProductTile({ product, onAddToCart, onOpen }) {
           {sizes.length > 1 ? (
             <p className="product-tile-sizes">{sizes.length} tamaños: {sizes.join(" · ")}</p>
           ) : (product.variants?.length ?? 0) > 1 ? (
-            <p className="product-tile-sizes">{product.variants.filter((v) => !v.outOfStock).length} sabores</p>
+            <p className="product-tile-sizes">
+              {isMeasureLabel(presentation?.label) ? `${presentation.label} · ` : ""}
+              {product.variants.filter((v) => !v.outOfStock).length} sabores
+            </p>
+          ) : isMeasureLabel(presentation?.label) ? (
+            <p className="product-tile-sizes">{presentation.label}</p>
           ) : null}
         </div>
       </a>

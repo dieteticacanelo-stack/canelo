@@ -11816,6 +11816,9 @@ async function lpwAbrir(ids, btn){
   .ap-h{ background:#0C5921; color:#fff; padding:14px 20px; display:flex; align-items:center; gap:12px; }
   .ap-h b{ font-size:20px; flex:1; } .ap-h small{ opacity:.85; }
   .ap-h .ap-x{ background:transparent; border:0; color:#fff; font-size:22px; cursor:pointer; }
+  .ap-h .ap-min{ background:rgba(255,255,255,.15); border:0; color:#fff; font-size:20px; font-weight:900; width:34px; height:30px; border-radius:8px; cursor:pointer; line-height:1; }
+  .ap-h .ap-min:hover{ background:rgba(255,255,255,.3); }
+  .ap-pill{ position:fixed; right:18px; bottom:96px; z-index:100000; background:#0C5921; color:#fff; border:0; border-radius:999px; padding:11px 18px; font:800 14px -apple-system,'Segoe UI',sans-serif; box-shadow:0 6px 22px rgba(0,0,0,.3); cursor:pointer; max-width:min(420px,80vw); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .ap-s{ padding:12px 20px; border-bottom:1px solid #eee; }
   .ap-t{ font-size:12px; font-weight:800; color:#0C5921; letter-spacing:.06em; text-transform:uppercase; margin-bottom:8px; }
   .ap-g{ display:grid; grid-template-columns:2fr 1.2fr 1.2fr; gap:10px; }
@@ -11938,7 +11941,7 @@ async function apAbrir(itemBase){
   const ov = document.createElement('div'); ov.className = 'ap-ov';
   const w = document.createElement('div'); w.className = 'ap-w'; ov.appendChild(w);
   w.innerHTML =
-    '<div class="ap-h"><b>' + (prod ? '✏️ Editar producto' : '➕ Agregar producto') + '</b><small>se guarda en el sistema y en la web, ya vinculado</small><button type="button" class="ap-x" title="Cerrar">✕</button></div>' +
+    '<div class="ap-h"><b>' + (prod ? '✏️ Editar producto' : '➕ Agregar producto') + '</b><small>se guarda en el sistema y en la web, ya vinculado</small><button type="button" class="ap-min" title="Minimizar: seguís usando el sistema y volvés cuando quieras">—</button><button type="button" class="ap-x" title="Cerrar">✕</button></div>' +
     '<div class="ap-s"><div class="ap-t">1 · El producto</div><div class="ap-foto"><div class="ap-ph" title="Tocá para elegir la foto">📷<br>Elegir foto</div><input type="file" accept="image/*" class="ap-file" style="display:none"><div style="flex:1">' +
       '<div class="ap-g"><div><label class="l">Nombre en la web</label><input type="text" class="ap-nombre" placeholder="Ej: Salsa de soja Tradicional"></div>' +
       '<div><label class="l">Marca</label><input type="text" class="ap-marca" placeholder="Ej: Bitarwan"></div>' +
@@ -12074,8 +12077,17 @@ async function apAbrir(itemBase){
     });
   }
   pintarChips(); pintarFilas();
-  const cerrar = () => ov.remove();
+  let pill = null;
+  const cerrar = () => { ov.remove(); if (pill) pill.remove(); };
   $('.ap-x').onclick = cerrar; $('.ap-cancel').onclick = cerrar;
+  // minimizar: la ventana queda guardada tal cual, abajo a la derecha, y se vuelve a abrir con un toque
+  $('.ap-min').onclick = () => {
+    ov.style.display = 'none';
+    pill = document.createElement('button'); pill.type = 'button'; pill.className = 'ap-pill';
+    pill.textContent = (prod ? '✏️ ' : '➕ ') + (st.nombre.trim() || 'Producto nuevo') + ' · tocá para seguir';
+    pill.onclick = () => { ov.style.display = 'flex'; pill.remove(); pill = null; };
+    document.body.appendChild(pill);
+  };
 
   // tamaños (precio del primer sabor) y sabores (precio propio si es distinto, y su foto)
   function armarWeb(cs){
