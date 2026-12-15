@@ -4868,3 +4868,26 @@ html {
 .store-closed-admin { margin-top: 24px; background: none; border: 0; color: #9aa59d; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
 .admin-forgot { display: block; margin: 10px auto 0; background: none; border: 0; color: #0c5921; text-decoration: underline; cursor: pointer; font-size: 0.9rem; }
 .admin-recovery h2 { margin-top: 0; }
+
+/* Gestión → Productos: solo mover de categoría */
+.admin-products-note {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f3f7f2;
+  color: #2f4a35;
+  font-size: 0.9rem;
+}
+.admin-product-move {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #5b6b60;
+}
+.admin-product-move .select-field {
+  min-width: 150px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}

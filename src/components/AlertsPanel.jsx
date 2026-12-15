@@ -215,7 +215,7 @@ export default function AlertsPanel({ refreshKey = 0, onCountChange, onOpenSyste
                         Ver vínculo en el sistema
                       </button>
                     )}
-                    {a.target?.productId && (
+                    {a.target?.productId && onOpenProduct && (
                       <button type="button" className="button" onClick={() => onOpenProduct?.(a.target.productId)}>
                         Abrir producto
                       </button>

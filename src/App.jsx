@@ -1328,6 +1328,18 @@ export default function App() {
     });
   };
 
+  // Gestión → Productos: solo se mueven de categoría (el alta y la edición se hacen en el sistema)
+  const handleMoveProductCategory = async (product, category) => {
+    if (!ensureCatalogApiWritable()) return;
+    setProductAdminError("");
+    await withAdminPendingAction("move-product", async () => {
+      await updateProductApi(product.id, { category });
+      await refreshCatalogFromApi({ showRefreshing: true });
+    }).catch((err) => {
+      setProductAdminError(err?.message || "No se pudo mover el producto.");
+    });
+  };
+
   const handleSelectPromoProduct = (product) => {
     const nextState = getPromoStateForProduct(product, "");
     setPromoProductId(product.id);
@@ -2265,7 +2277,6 @@ export default function App() {
                 setSyncFocus({ ...request, nonce: Date.now() });
                 setGestionTab("sistema");
               }}
-              onOpenProduct={handleOpenProductFromAlert}
               onOpenOrders={handleOpenOrdersFromAlert}
               onCatalogChanged={() => refreshCatalogFromApi()}
             />
@@ -2413,6 +2424,7 @@ export default function App() {
             editingProductId={editingProductId}
             editingProductDraft={editingProductDraft}
             onStartEditProduct={handleStartEditProduct}
+            onMoveProduct={handleMoveProductCategory}
             onEditProductField={handleEditProductField}
             onEditProductPresentationField={handleEditProductPresentationField}
             onAddPresentationToDraft={handleAddPresentationToDraft}

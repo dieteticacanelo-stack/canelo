@@ -264,8 +264,8 @@ export default function SystemSyncPanel({ products, onLinksSaved, focus }) {
             {npSinVincular > 0 && (
               <p className="system-sync-alert">
                 ⚠ {npSinVincular} producto{npSinVincular === 1 ? "" : "s"} con NP activado todavía no
-                {npSinVincular === 1 ? " está" : " están"} en la web. Vinculalos a un producto existente o creá el
-                producto en “Agregar producto”.
+                {npSinVincular === 1 ? " está" : " están"} en la web. Vinculalos a un producto existente o, en el sistema, tocá
+                “✏️ Editar todo” en ese producto para cargarlo en la web.
               </p>
             )}
 

@@ -19,16 +19,14 @@ function OrderStatusBadge({ order }) {
 import CollapsibleSection from "./CollapsibleSection";
 import ProductEditModal from "./ProductEditModal";
 import ProductSyncLinks from "./ProductSyncLinks";
-import CatalogImportPanel from "./CatalogImportPanel";
 import AdminPresentationsFields from "./AdminPresentationsFields";
 import AdminVariantsFields from "./AdminVariantsFields";
 import { productHasFlavorVariants } from "../utils/sanitizeCatalog";
 import { formatAdminPresentationsSummary } from "../utils/adminPromo";
 import { formatPrice } from "../utils/whatsapp";
-import AdminPromoTools from "./AdminPromoTools";
 
 
-function ProductListItem({ product, onStartEditProduct, onDeleteProduct, isActionDisabled }) {
+function ProductListItem({ product, categoryOptions, onMoveProduct, isActionDisabled }) {
   return (
     <li className="admin-product-list-item">
       <div className="admin-product-list-row">
@@ -64,24 +62,23 @@ function ProductListItem({ product, onStartEditProduct, onDeleteProduct, isActio
           </span>
         </div>
         <div className="admin-product-list-actions">
-          <button
-            className="admin-icon-button"
-            type="button"
-            onClick={() => onStartEditProduct(product)}
-            aria-label={`Editar ${product.name}`}
-            disabled={isActionDisabled}
-          >
-            <Pencil aria-hidden="true" />
-          </button>
-          <button
-            className="admin-icon-button admin-icon-button-danger"
-            type="button"
-            onClick={() => onDeleteProduct(product.id)}
-            aria-label={`Eliminar ${product.name}`}
-            disabled={isActionDisabled}
-          >
-            <Trash2 aria-hidden="true" />
-          </button>
+          <label className="admin-product-move">
+            <span>Mover a</span>
+            <select
+              className="select-field"
+              value={product.category}
+              disabled={isActionDisabled}
+              onChange={(event) => {
+                if (event.target.value && event.target.value !== product.category) onMoveProduct?.(product, event.target.value);
+              }}
+            >
+              {(categoryOptions ?? []).map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
     </li>
@@ -298,6 +295,7 @@ export default function AdminPanel({
   onSaveEditedProduct,
   onCancelEditProduct,
   onDeleteProduct,
+  onMoveProduct,
   onLogout,
   normalizeCategoryName,
   onCatalogRefresh,
@@ -414,14 +412,6 @@ export default function AdminPanel({
 
       {part !== "hoy" && (
       <>
-      <CatalogImportPanel
-        isActionDisabled={isActionDisabled}
-        isCatalogApiAvailable={isCatalogApiAvailable}
-        productCategoryOptions={productCategoryOptions}
-        onCatalogRefresh={onCatalogRefresh}
-        adminPendingAction={adminPendingAction}
-        onPendingChange={onPendingChange}
-      />
 
       <CollapsibleSection
         title="Categorías"
@@ -479,169 +469,11 @@ export default function AdminPanel({
         </div>
       </CollapsibleSection>
 
-      <CollapsibleSection
-        title="Agregar producto"
-        isOpen={isAddProductOpen}
-        onToggle={onToggleAddProduct}
-      >
-        <form
-          className="product-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onAddProduct();
-          }}
-        >
-          <input
-            type="text"
-            value={newProductName}
-            onChange={(event) => onNewProductNameChange(event.target.value)}
-            placeholder="Nombre del producto"
-            disabled={isActionDisabled}
-          />
-          {newProductType === "simple" && (
-            <>
-              <label className="field-label" htmlFor="new-product-shelf-note">
-                Aclaración (opcional)
-              </label>
-              <input
-                id="new-product-shelf-note"
-                type="text"
-                value={newProductShelfNote}
-                onChange={(event) => onNewProductShelfNoteChange(event.target.value)}
-                placeholder="ej. sin piel, orgánico"
-                maxLength={50}
-                disabled={isActionDisabled}
-              />
-            </>
-          )}
-          <label className="field-label" htmlFor="new-product-type">
-            Tipo de producto
-          </label>
-          <select
-            id="new-product-type"
-            className="select-field"
-            value={newProductType}
-            onChange={(event) => onNewProductTypeChange(event.target.value)}
-            disabled={isActionDisabled}
-          >
-            <option value="simple">Producto simple</option>
-            <option value="flavor-line">Línea de producto (granola)</option>
-            <option value="flavored">Producto con sabores (maní)</option>
-          </select>
-          <select
-            className="select-field"
-            value={newProductCategory}
-            onChange={(event) => onNewProductCategoryChange(event.target.value)}
-            disabled={isActionDisabled}
-          >
-            {productCategoryOptions.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </select>
-          <AdminPresentationsFields
-            presentations={newProductPresentations}
-            onPresentationChange={onNewProductPresentationChange}
-            onAddPresentation={onAddNewProductPresentation}
-            onRemovePresentation={onRemoveNewProductPresentation}
-            disabled={isActionDisabled}
-            heading={
-              productHasFlavorVariants(newProductType)
-                ? "Presentaciones y precios (compartidas por sabores)"
-                : "Presentaciones y precios"
-            }
-          />
-          <p className="field-label">Foto de línea</p>
-          <input
-            type="text"
-            value={newProductImage}
-            onChange={(event) => onNewProductImageChange(event.target.value)}
-            placeholder="Ruta o URL de foto (opcional)"
-            disabled={isActionDisabled}
-          />
-          <input
-            type="file"
-            accept="image/*"
-            onChange={onNewProductImageFile}
-            disabled={isActionDisabled}
-          />
-          {productHasFlavorVariants(newProductType) && (
-            <AdminVariantsFields
-              variants={newProductVariants}
-              productType={newProductType}
-              lineImage={newProductImage}
-              onVariantChange={onNewProductVariantChange}
-              onVariantImageFile={onNewProductVariantImageFile}
-              onClearVariantImage={onClearNewProductVariantImage}
-              onAddVariant={onAddNewProductVariant}
-              onRemoveVariant={onRemoveNewProductVariant}
-              disabled={isActionDisabled}
-              presentations={newProductPresentations}
-            />
-          )}
-          <label className="stock-toggle">
-            <input
-              type="checkbox"
-              checked={newProductIsVegan}
-              onChange={(event) => onNewProductIsVeganChange(event.target.checked)}
-              disabled={isActionDisabled}
-            />
-            Producto vegano
-          </label>
-          <label className="stock-toggle">
-            <input
-              type="checkbox"
-              checked={newProductIsKeto}
-              onChange={(event) => onNewProductIsKetoChange(event.target.checked)}
-              disabled={isActionDisabled}
-            />
-            Producto apto keto
-          </label>
-          <label className="stock-toggle">
-            <input
-              type="checkbox"
-              checked={newProductIsGlutenFree}
-              onChange={(event) => onNewProductIsGlutenFreeChange(event.target.checked)}
-              disabled={isActionDisabled}
-            />
-            Producto sin TACC
-          </label>
-          <button className="button primary" type="submit" disabled={isActionDisabled}>
-            Agregar producto
-          </button>
-        </form>
-        {productAdminError && !editingProductDraft && (
-          <p className="admin-error">{productAdminError}</p>
-        )}
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        title="Aplicar descuento"
-        isOpen={isPromoToolsOpen}
-        onToggle={onTogglePromoTools}
-      >
-        <AdminPromoTools
-          promoProduct={promoProduct}
-          promoSearchValue={promoSearchValue}
-          onPromoSearchChange={onPromoSearchChange}
-          promoSearchOpen={promoSearchOpen}
-          onPromoSearchOpenChange={onPromoSearchOpenChange}
-          promoSearchProducts={promoSearchProducts}
-          promoSearchShowNoMatches={promoSearchShowNoMatches}
-          onSelectPromoProduct={onSelectPromoProduct}
-          promoPresentationLabel={promoPresentationLabel}
-          onPromoPresentationLabelChange={onPromoPresentationLabelChange}
-          promoDiscountValue={promoDiscountValue}
-          onPromoDiscountChange={onPromoDiscountChange}
-          promoAdminError={promoAdminError}
-          promoSuccessMessage={promoSuccessMessage}
-          onApplyPromo={onApplyPromo}
-          onRemovePromo={onRemovePromo}
-          isActionDisabled={isActionDisabled}
-        />
-      </CollapsibleSection>
+      <p className="admin-products-note">
+        Para agregar, editar o borrar productos usá el sistema del local: lista de precios → <b>+ Agregar producto</b> o{" "}
+        <b>✏️ Editar todo</b>. Acá solo se ordenan por categoría.
+      </p>
+      {productAdminError && !editingProductDraft && <p className="admin-error">{productAdminError}</p>}
 
       <section className="admin-products-section">
         <div className="admin-products-header">
@@ -702,8 +534,8 @@ export default function AdminPanel({
                       <ProductListItem
                         key={product.id}
                         product={product}
-                        onStartEditProduct={onStartEditProduct}
-                        onDeleteProduct={onDeleteProduct}
+                        categoryOptions={productCategoryOptions}
+                        onMoveProduct={onMoveProduct}
                         isActionDisabled={isActionDisabled}
                       />
                     ))}
