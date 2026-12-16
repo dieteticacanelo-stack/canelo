@@ -77,7 +77,8 @@ const COLS = {
   sponsors:     ['lista_precios_sponsors_v1', 'single'],
   bloqueos:     ['lista_precios_bloqueos_v1', 'single'],
   fraccion:     ['lista_precios_fracc_v1', 'single'],
-  pedidos:      ['pedidos-hojas', 'single']
+  pedidos:      ['pedidos-hojas', 'single'],
+  pedidoMa: ['canelo_pedido_ma_v1', 'single']
 };
 const $ = (id) => document.getElementById(id);
 const msg = (texto, tipo) => { $('msg').textContent = texto; $('msg').className = 'msg ' + (tipo || ''); };

@@ -29,6 +29,7 @@ export const POS_COLLECTIONS = {
   bloqueos: "single",
   fraccion: "single",
   pedidos: "single",
+  pedidoMa: "single",
 };
 
 // campos que se SUMAN cuando las dos PC los cambian (ventas en paralelo)

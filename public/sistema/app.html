@@ -1004,6 +1004,9 @@
     font-size: 14px;
   }
   #efectivoContadoInput:focus{ outline:none; border-color: var(--ink); }
+  .monto-pesos{ position:relative; display:inline-block; }
+  .monto-pesos::before{ content:'$'; position:absolute; left:10px; top:50%; transform:translateY(-50%); font-weight:700; color:var(--ink); pointer-events:none; z-index:1; }
+  .monto-pesos input.monto-vivo{ padding-left:24px !important; }
 
   /* Encabezado de columnas: crema con contorno verde (estilo C) */
   table thead th, table.ventas-table thead th{
@@ -1230,6 +1233,7 @@
   .pv-ok{ color:#1B7A33; font-weight:700; } .pv-bajo{ color:#B07800; font-weight:700; } .pv-mal{ color:#C0392B; font-weight:700; } .pv-nd{ color:#666; font-weight:700; }
   .pv-nota{ display:block; font-size:11px; font-weight:400; color:#555; margin-top:2px; }
   .pma-wrap{ margin:0 0 14px; font-family:-apple-system,'Segoe UI',sans-serif; }
+  .pma-btn.pdf-dia{ background:#E8760C; margin-left:8px; } .pma-btn.pdf-dia:hover{ background:#CF6505; }
   .pma-btn{ background:#0b4fa3; color:#fff; border:none; border-radius:8px; padding:9px 16px; font-weight:800; cursor:pointer; font-size:14px; }
   .pma-box{ margin-top:10px; background:#fff; border:2px solid #0b4fa3; border-radius:12px; padding:14px; }
   .pma-bar{ display:flex; gap:8px; position:relative; flex-wrap:wrap; }
@@ -1428,7 +1432,7 @@
       <div class="ventas-total" style="display:flex;flex-direction:column;align-items:flex-end;"><span class="lbl" style="font-size:11px;letter-spacing:0.06em;color:var(--ink-soft);font-family:-apple-system,'Segoe UI',sans-serif;text-transform:uppercase;">Historial de arqueos</span></div>
     </div>
     <div class="pma-wrap">
-      <button type="button" class="pma-btn" id="pmaBtn">🚚 Pedidos Ma</button>
+      <button type="button" class="pma-btn" id="pmaBtn">🚚 Pedidos Ma</button><button type="button" class="pma-btn pdf-dia" id="descargarPdfBtn" title="Resumen de las ventas del día que ves en el arqueo">📄 Descargar PDF del día</button>
       <div class="pma-box" id="pmaBox" style="display:none;">
         <div class="pma-bar">
           <input type="text" id="pmaBuscar" placeholder="Nombre o código de barras…" autocomplete="off">
@@ -1473,7 +1477,7 @@
         <div class="aq-cols">
           <div class="aq-card">
             <div class="aq-sub" style="margin-top:0;">💵 Efectivo en caja</div>
-            <div class="aq-fila"><label for="aqApertura"><b>Efectivo al abrir:</b></label><input type="text" inputmode="decimal" id="aqApertura" class="aq-monto" placeholder="0"><button type="button" class="btn-ghost" id="aqUsarCierre" style="display:none;"></button></div>
+            <div class="aq-fila"><label for="aqApertura"><b>Efectivo al abrir:</b></label><span class="monto-pesos"><input type="text" inputmode="decimal" id="aqApertura" class="aq-monto monto-vivo" placeholder="0" autocomplete="off"></span><button type="button" class="btn-ghost" id="aqUsarCierre" style="display:none;"></button></div>
             <div id="aqGastoForm">
               <div class="aq-fila" style="margin-bottom:4px;">
                 <input type="text" id="aqGDesc" placeholder="Detalle (ej: cambio del banco, Distribuidora X)" style="flex:1;min-width:150px;">
@@ -1503,7 +1507,7 @@
       <div id="arqueoAbierto" class="aq-cierre">
         <span class="aq-esp">Debería haber: <b id="arqueoEsperado">$0</b></span>
         <label for="efectivoContadoInput" class="aq-contado">Efectivo que queda en caja (contado):</label>
-        <input type="text" inputmode="decimal" id="efectivoContadoInput" placeholder="0" style="width:160px;">
+        <span class="monto-pesos"><input type="text" inputmode="decimal" id="efectivoContadoInput" class="monto-vivo" placeholder="0" autocomplete="off" style="width:160px;"></span>
         <button class="btn-add" id="cerrarCajaBtn" style="background:#1B2430;">🔒 Cerrar caja del día</button>
       </div>
       <div id="arqueoCerrado" class="aq-cierre aq-cerrada" style="display:none;">
@@ -1511,10 +1515,6 @@
         <span class="aq-esp">Diferencia: <b id="arqueoDiferencia">$0</b></span>
         <span id="arqueoEstadoTexto" style="font-family:-apple-system,sans-serif;font-size:13px;font-weight:700;"></span>
         <button class="btn-ghost" id="reabrirCajaBtn" style="margin-left:auto;">Reabrir caja</button>
-      </div>
-      <div class="aq-pdf">
-        <button class="btn-add" id="descargarPdfBtn" type="button">📄 Descargar PDF del día</button>
-        <span>Resumen de las ventas del día seleccionado (el que ves en el arqueo).</span>
       </div>
     </div>
     <div class="cj-filtros">
@@ -1986,7 +1986,7 @@
 
     <div class="vh-sec"><details class="vq-box" id="vqBox">
       <summary><span class="vh-tit" style="margin:0;">💵 Efectivo en caja</span> <span class="vq-res" id="vqRes"></span></summary>
-      <div class="aq-fila"><label for="vqApertura"><b>Efectivo al abrir:</b></label><input type="text" inputmode="decimal" id="vqApertura" class="aq-monto" placeholder="0"><button type="button" class="btn-ghost" id="vqUsar" style="display:none;"></button></div>
+      <div class="aq-fila"><label for="vqApertura"><b>Efectivo al abrir:</b></label><span class="monto-pesos"><input type="text" inputmode="decimal" id="vqApertura" class="aq-monto monto-vivo" placeholder="0" autocomplete="off"></span><button type="button" class="btn-ghost" id="vqUsar" style="display:none;"></button></div>
       <div id="vqForm">
         <div class="aq-fila" style="margin-bottom:4px;">
           <input type="text" id="vqDesc" placeholder="Detalle (ej: cambio del banco, Distribuidora X)" style="flex:1;min-width:150px;">
@@ -8094,6 +8094,36 @@ function cdDia(f, crear){
   if (!d.cobros || typeof d.cobros !== 'object') d.cobros = {};
   return d;
 }
+// montos de efectivo: se ven como 30.040,50 mientras se escribe (el $ queda fijo adelante)
+function montoVivoTxt(x){
+  if (x === null || x === undefined || String(x).trim() === '') return '';
+  const n = parsePrice(x); if (isNaN(n)) return '';
+  return n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
+}
+function montoVivoFormatear(v){
+  v = String(v).replace(/[^0-9,]/g, '');
+  const i = v.indexOf(',');
+  let ent = i >= 0 ? v.slice(0, i) : v, dec = i >= 0 ? v.slice(i + 1).replace(/,/g, '').slice(0, 2) : null;
+  ent = ent.replace(/^0+(?=\d)/, '');
+  if (ent === '' && dec !== null) ent = '0';
+  ent = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return dec !== null ? ent + ',' + dec : ent;
+}
+document.addEventListener('input', e => {
+  const el = e.target; if (!el || !el.classList || !el.classList.contains('monto-vivo')) return;
+  let v = el.value, pos = el.selectionStart == null ? v.length : el.selectionStart;
+  // el punto del teclado numérico se toma como coma decimal
+  const antes = el._mv != null ? el._mv : '';
+  if (pos > 0 && v[pos - 1] === '.' && v.slice(0, pos - 1) + v.slice(pos) === antes && !antes.includes(',')) v = v.slice(0, pos - 1) + ',' + v.slice(pos);
+  const cuenta = v.slice(0, pos).replace(/[^0-9,]/g, '').length;
+  const nuevo = montoVivoFormatear(v);
+  el._mv = nuevo;
+  if (nuevo === el.value) return;
+  el.value = nuevo;
+  let k = 0, p = 0; while (p < nuevo.length && k < cuenta){ if (/[0-9,]/.test(nuevo[p])) k++; p++; }
+  try{ el.setSelectionRange(p, p); }catch(_){}
+}, true);
+document.addEventListener('focus', e => { const el = e.target; if (el && el.classList && el.classList.contains('monto-vivo')) el._mv = el.value; }, true);
 function cdNum(x){ const n = parsePrice(x); return isNaN(n) ? 0 : n; }
 function cdResumen(f){
   const vs = ventasDelDia(f), d = cdDia(f, false);
@@ -8111,7 +8141,7 @@ function renderEfectivoDia(){
   const root = document.getElementById('aqEfvo'); if (!root) return;
   const f = fechaSeleccionada, r = cdResumen(f), d = r.d, cerrado = !!arqueos[f];
   const ap = document.getElementById('aqApertura');
-  if (document.activeElement !== ap) ap.value = d.apertura || '';
+  if (document.activeElement !== ap) ap.value = montoVivoTxt(d.apertura);
   ap.disabled = cerrado;
   // sugerir el efectivo con el que cerro el ultimo dia anterior
   const prev = Object.keys(arqueos).filter(k => k < f).sort().pop();
@@ -8186,7 +8216,7 @@ function vqLista(cont, arr, esIng, cerrado, d){
 }
 function renderEfectivoVentas(r, d, cerrado, prev){
   const ap = document.getElementById('vqApertura'); if (!ap) return;
-  if (document.activeElement !== ap) ap.value = d.apertura || '';
+  if (document.activeElement !== ap) ap.value = montoVivoTxt(d.apertura);
   ap.disabled = cerrado;
   const bu = document.getElementById('vqUsar');
   if (prev && !cerrado && !String(d.apertura || '').trim()){ bu.style.display = ''; bu.textContent = '↩ Usar lo que quedó el ' + prev.split('-').reverse().slice(0, 2).join('/') + ': ' + fmt(arqueos[prev].efectivoContado || 0); bu.dataset.v = String(arqueos[prev].efectivoContado || 0); }
@@ -11434,7 +11464,12 @@ document.getElementById('pedFile').addEventListener('change', e => {
 
 // ===== Caja: Pedidos Ma (pedido mayorista rapido: busca por nombre o codigo, cantidad, total) =====
 (function(){
+  // queda guardado (en esta PC y en la nube): es un registro personal que no se borra al salir
+  const PMA_KEY = 'canelo_pedido_ma_v1';
   let ped = []; // {id, cant}
+  function leer(){ try{ const v = JSON.parse(localStorage.getItem(PMA_KEY) || 'null'); const l = Array.isArray(v) ? v : (v && Array.isArray(v.lista) ? v.lista : []); ped = l.filter(x => x && x.id != null && x.cant > 0).map(x => ({ id: x.id, cant: +x.cant })); }catch(e){} }
+  function guardar(){ try{ localStorage.setItem(PMA_KEY, JSON.stringify({ lista: ped })); }catch(e){} if (typeof nubeProgramar === 'function') try{ nubeProgramar(1500); }catch(e){} }
+  leer();
   const $ = id => document.getElementById(id);
   const precio = it => { const n = parsePrice(it.mayorista); return isNaN(n) ? 0 : n; };
   const esc2 = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -11459,6 +11494,7 @@ document.getElementById('pedFile').addEventListener('change', e => {
     if (!precio(it)) msg('⚠ "' + it.nombre + '" no tiene precio mayorista cargado: se suma $0.'); else msg('');
     const f = ped.find(x => x.id === it.id);
     if (f) f.cant += c; else ped.push({ id: it.id, cant: c });
+    guardar();
     $('pmaBuscar').value = ''; $('pmaCant').value = 1; $('pmaSug').style.display = 'none'; $('pmaBuscar').focus(); render();
   }
   function agregarTexto(){
@@ -11468,24 +11504,24 @@ document.getElementById('pedFile').addEventListener('change', e => {
   }
   function render(){
     const tb = $('pmaBody'); tb.innerHTML = ''; let tot = 0;
-    ped = ped.filter(x => items.some(i => i.id === x.id));
+    if (items.length) ped = ped.filter(x => items.some(i => i.id === x.id));
     ped.forEach(x => {
       const it = items.find(i => i.id === x.id), sub = precio(it) * x.cant; tot += sub;
       const tr = document.createElement('tr');
       tr.innerHTML = '<td>' + esc2(it.nombre) + '</td><td><input type="number" min="0" step="any" value="' + x.cant + '"></td><td>' + (precio(it) ? fmt(precio(it)) : '—') + '</td><td><b>' + fmt(sub) + '</b></td><td><button type="button" title="Quitar">✕</button></td>';
-      tr.querySelector('input').addEventListener('change', e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (v > 0) x.cant = v; else ped = ped.filter(y => y !== x); render(); });
-      tr.querySelector('button').addEventListener('click', () => { ped = ped.filter(y => y !== x); render(); });
+      tr.querySelector('input').addEventListener('change', e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (v > 0) x.cant = v; else ped = ped.filter(y => y !== x); guardar(); render(); });
+      tr.querySelector('button').addEventListener('click', () => { ped = ped.filter(y => y !== x); guardar(); render(); });
       tb.appendChild(tr);
     });
     $('pmaVacio').style.display = ped.length ? 'none' : 'block';
     $('pmaTotal').textContent = fmt(tot);
   }
-  $('pmaBtn').addEventListener('click', () => { const b = $('pmaBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; if (b.style.display === 'block'){ render(); $('pmaBuscar').focus(); } });
+  $('pmaBtn').addEventListener('click', () => { const b = $('pmaBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; if (b.style.display === 'block'){ leer(); render(); $('pmaBuscar').focus(); } });
   $('pmaBuscar').addEventListener('input', sug);
   $('pmaBuscar').addEventListener('blur', () => setTimeout(() => { $('pmaSug').style.display = 'none'; }, 150));
   $('pmaBuscar').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); agregarTexto(); } });
   $('pmaAgregar').addEventListener('click', agregarTexto);
-  $('pmaVaciar').addEventListener('click', () => { if (!ped.length || confirm('¿Vaciar el pedido?')){ ped = []; msg(''); render(); } });
+  $('pmaVaciar').addEventListener('click', () => { if (!ped.length || confirm('¿Vaciar el pedido?')){ ped = []; guardar(); msg(''); render(); } });
 })();
 </script>
 
@@ -12293,7 +12329,8 @@ const NUBE_COLS = {
   sponsors:     ['lista_precios_sponsors_v1', 'single'],
   bloqueos:     ['lista_precios_bloqueos_v1', 'single'],
   fraccion:     ['lista_precios_fracc_v1', 'single'],
-  pedidos:      ['pedidos-hojas', 'single']
+  pedidos:      ['pedidos-hojas', 'single'],
+  pedidoMa:     ['canelo_pedido_ma_v1', 'single']
 };
 const NUBE_INTERVALO = 10000;
 const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
