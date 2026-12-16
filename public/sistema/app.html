@@ -2702,6 +2702,14 @@ function render(){
       warnName.style.display = isDup ? 'block' : 'none';
     }
 
+    inpName.addEventListener('focus', () => { inpName._nomAntes = it.nombre || ''; });
+    inpName.addEventListener('change', () => {
+      const antes = inpName._nomAntes, ahora = (it.nombre || '').trim();
+      inpName._nomAntes = it.nombre || '';
+      if (!antes || !ahora || items.some(o => o.id !== it.id && normalizeText((o.nombre || '').trim()) === normalizeText(antes.trim()))) return;
+      const n = mixRenombrarIngrediente(antes, ahora);
+      if (n){ scheduleSave(); try{ renderMixesGuardados(); mixCargarEnPantalla(); }catch(e){} toastMsg('🧮 También lo cambié en los mixes', n + ' ingrediente' + (n === 1 ? '' : 's') + ' ahora se llama' + (n === 1 ? '' : 'n') + ' «' + ahora + '».', 4500); }
+    });
     inpName.addEventListener('input', e => {
       it.nombre = e.target.value;
       inpName.title = e.target.value;
@@ -4308,7 +4316,67 @@ function refMinorista(nombre){
   const enLista = findProductoByNombre((nombre || '').trim());
   const r = mixRefs.find(x => normalizeText((x.nombre || '').trim()) === k);
   if (enLista){ const v = parsePrice(enLista.minorista); if (!isNaN(v) && v > 0){ if (r && String(r.minoristaKg) !== String(v)) r.minoristaKg = String(v); return v; } }
-  return r ? parsePrice(r.minoristaKg) : NaN;
+  const v2 = r ? parsePrice(r.minoristaKg) : NaN;
+  return v2 > 0 ? v2 : NaN;
+}
+// Cambia el nombre de un ingrediente en todos los mixes (y en el cuadro de referencia). Devuelve cuántos cambió.
+function mixRenombrarIngrediente(viejo, nuevo){
+  const k = normalizeText((viejo || '').trim()), nv = (nuevo || '').trim();
+  if (!k || !nv || normalizeText(nv) === k) return 0;
+  let n = 0;
+  mixes.concat(typeof mixActual !== 'undefined' && mixActual ? [mixActual] : []).forEach(m => (m.ingredientes || []).forEach(g => { if (normalizeText((g.nombre || '').trim()) === k){ g.nombre = nv; n++; } }));
+  (mixRefs || []).forEach(r => { if (normalizeText((r.nombre || '').trim()) === k) r.nombre = nv; });
+  return n;
+}
+// Ventana para elegir de la lista el producto que corresponde a un ingrediente del mix
+function mixElegirProducto(nom){
+  const ov = document.createElement('div'); ov.className = 'cod-overlay'; ov.style.zIndex = '100005';
+  const m = document.createElement('div'); m.className = 'cod-modal'; m.style.cssText = 'max-width:560px;width:94vw;text-align:left;';
+  m.innerHTML = '<h3 style="margin:0 0 6px;">🔗 ¿Cuál es este producto en tu lista?</h3><div style="font-size:13px;color:#555;margin-bottom:10px;">En los mixes figura <b>' + escHtml(nom) + '</b>, pero en la lista de precios no hay ningún producto con ese nombre (¿le cambiaste el nombre?). Elegí el producto correcto y el mix va a usar su precio.</div><input type="text" class="mep-q" placeholder="Buscá en la lista…" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #CFCABB;border-radius:8px;font-size:14px;"><div class="mep-l" style="max-height:46vh;overflow:auto;margin-top:8px;display:flex;flex-direction:column;gap:4px;"></div><div class="cod-btns" style="margin-top:12px;"><button class="btn-ghost mep-x">Cancelar</button></div>';
+  ov.appendChild(m); document.body.appendChild(ov);
+  const q = m.querySelector('.mep-q'), L = m.querySelector('.mep-l');
+  const cerrar = () => ov.remove();
+  const pintar = () => {
+    const t = q.value.trim();
+    let r = t ? items.filter(it => matchesSearch(it.nombre || '', t)).sort((a, b) => searchRelevance(a.nombre, t) - searchRelevance(b.nombre, t)) : items.filter(it => typeof fcGramos === 'function' && fcGramos(it.nombre) === 1000);
+    r = r.filter(it => (it.nombre || '').trim()).slice(0, 40);
+    L.innerHTML = '';
+    if (!r.length){ L.innerHTML = '<div style="color:#888;font-size:13px;padding:6px;">No encontré nada con eso.</div>'; return; }
+    r.forEach(it => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-ghost';
+      b.style.cssText = 'display:flex;justify-content:space-between;gap:10px;text-align:left;padding:8px 10px;';
+      const pm = parsePrice(it.minorista);
+      b.innerHTML = '<span>' + escHtml(it.nombre) + '</span><b style="white-space:nowrap;">' + (pm > 0 ? fmtD(pm) : 'sin precio') + '</b>';
+      b.addEventListener('click', () => {
+        snapshot();
+        const n = mixRenombrarIngrediente(nom, it.nombre);
+        scheduleSave();
+        try{ mixCargarEnPantalla(); renderMixesGuardados(); renderMixRefs(); }catch(e){}
+        cerrar(); revBadge();
+        if (document.getElementById('revOverlay')) revAbrir();
+        toastMsg('✔ Listo: ' + n + ' ingrediente' + (n === 1 ? '' : 's') + ' ahora usa' + (n === 1 ? '' : 'n') + ' «' + it.nombre + '»', '', 4000);
+      });
+      L.appendChild(b);
+    });
+  };
+  const pal = (nom || '').replace(/\s*X\s*\d.*$/i, '').split(/\s+/).find(w => w.length > 3) || '';
+  q.value = pal.replace(/S$/i, ''); pintar();
+  q.addEventListener('input', pintar);
+  m.querySelector('.mep-x').addEventListener('click', cerrar);
+  ov.addEventListener('mousedown', e => { if (e.target === ov) cerrar(); });
+  setTimeout(() => { q.focus(); q.select(); }, 30);
+}
+// Ingredientes de mixes que no tienen precio de venta (ni en la lista ni en el cuadro): sin eso no se puede comparar
+function mixIngSinPrecio(){
+  const out = {};
+  mixes.forEach(m => (m.ingredientes || []).forEach(g => {
+    if (!(num0(g.gramos) > 0)) return;
+    const nom = (g.nombre || '').trim(); if (!nom) return;
+    if (!isNaN(refMinorista(nom))) return;
+    const k = normalizeText(nom); const x = out[k] = out[k] || { nombre: nom, mixes: [] };
+    if (x.mixes.indexOf(m.nombre) < 0) x.mixes.push(m.nombre);
+  }));
+  return Object.values(out);
 }
 function compararMix(m, precio){
   let separado = 0; const faltan = [];
@@ -4931,6 +4999,11 @@ function renderMixesGuardados(){
         const dd = Math.round(cmp.dif);
         tdS.textContent = dd > 0 ? 'ahorra ' + fmtD(dd) : dd < 0 ? 'más caro ' + fmtD(-dd) : 'igual';
         tdS.style.color = dd >= 0 ? '#1E7B3A' : '#C0392B'; tdS.style.fontWeight = '700';
+      } else if (cmp.hay && cmp.faltan.length){
+        tdS.innerHTML = ''; const bF = document.createElement('button'); bF.type = 'button'; bF.className = 'btn-ghost';
+        bF.style.cssText = 'color:#C0392B;border-color:#C0392B;background:#FDECEA;font-weight:800;font-size:12px;padding:5px 9px;';
+        bF.textContent = '⚠ falta precio'; bF.title = 'No encuentro en la lista: ' + cmp.faltan.join(', ') + '. Tocá para elegir el producto correcto.';
+        bF.addEventListener('click', () => mixElegirProducto(cmp.faltan[0])); tdS.appendChild(bF);
       } else { tdS.textContent = '—'; tdS.style.color = 'var(--ink-soft)'; tdS.title = 'Cargá los precios minoristas de los ingredientes para comparar'; }
       const tdB = document.createElement('td'); tdB.className = 'mg-acc';
       const bA = document.createElement('button'); bA.className = 'btn-ghost'; bA.textContent = 'Abrir';
@@ -5060,7 +5133,9 @@ function revisionPrecios(){
       const lm = revNum(li.minorista), rm = revNum(ref.minoristaKg);
       if (lm > 0 && rm > 0 && Math.round(lm) !== Math.round(rm)){ ref.minoristaKg = String(lm); scheduleSave(); } else if (false) add('Minoristas', 'aviso', '<b>' + escHtml(nom) + '</b> · el cuadro de referencia del Mix dice ' + fmtD(rm) + ' y la lista ' + fmtD(lm) + ' (el Mix usa el de la lista).', { label: 'Corregir el cuadro (' + fmtD(lm) + ')', fn: () => { snapshot(); ref.minoristaKg = String(lm); scheduleSave(); try{ renderMixRefs(); }catch(err){} revAbrir(); } });
     }
-    if (!li){
+    if (!li && !(ref && revNum(ref.minoristaKg) > 0)){
+      add('Minoristas', 'err', '<b>' + escHtml(nom) + '</b> (en ' + x.mixes.map(escHtml).join(', ') + ') no está en la lista de precios con ese nombre y no tiene precio de venta: no se puede saber si al cliente le conviene el mix.', { label: 'Elegir el producto de la lista', fn: () => mixElegirProducto(nom) });
+    } else if (!li){
       const tk = fcTokens(nom);
       let mejor = null, sc = 0.74;
       items.forEach(it => { if (fcGramos(it.nombre) !== 1000) return; const t = fcTokens(it.nombre); if (!tk.length || !t.length) return; const inter = tk.filter(w => t.includes(w)).length, v = inter / Math.min(tk.length, t.length) - Math.abs(tk.length - t.length) * 0.01; if (v > sc){ sc = v; mejor = it; } });
@@ -5072,6 +5147,8 @@ function revisionPrecios(){
     if (hayPdf && e && (e.estado === 'varias' || e.estado === 'sin') && x.pdfSel === undefined)
       add('PDF', 'info', '<b>' + escHtml(nom) + '</b>: ' + (e.estado === 'varias' ? 'hay varias filas parecidas en el PDF, elegí cuál es' : 'no está en el PDF, su costo es manual') + '.', e.estado === 'varias' ? { label: 'Elegir fila del PDF', fn: () => pdfElegirFila({ titulo: nom, sub: 'Costo en el Mix: ' + (cMin ? fmtD(cMin) + ' por kg' : '—'), nombre: nom, sel: x.pdfSel, esp: r => { const kk = fcPdfKg(r); return kk ? kk.v : null; }, onPick: key => { mixSetPdfSel(nom, key); revAbrir(); } }) } : null);
   });
+  mixIngSinPrecio().forEach(x => { if (ings[normalizeText(x.nombre).trim()]) return;
+    add('Minoristas', 'err', '<b>' + escHtml(x.nombre) + '</b> (en ' + x.mixes.map(escHtml).join(', ') + ') no está en la lista de precios con ese nombre y no tiene precio de venta: no se puede saber si al cliente le conviene el mix.', { label: 'Elegir el producto de la lista', fn: () => mixElegirProducto(x.nombre) }); });
   return P.concat(revConexiones('general'));
 }
 
@@ -5150,6 +5227,7 @@ function revBadge(){
     const n = revContar();
     b.textContent = '🚦 Revisión de precios' + (n ? ' (' + n + ')' : ' ✓');
     b.style.background = n ? '#C0392B' : '#1E7B3A';
+    try{ const sp = mixIngSinPrecio(); if (sp.length && !revBadge._avisoMix){ revBadge._avisoMix = 1; setTimeout(() => toastMsg('⛔ Hay mixes que no se pueden comparar con "por separado"', 'Falta el precio de: ' + sp.map(x => x.nombre).join(', ') + '. Mirá 🚦 Revisión de precios.', 10000, true), 9000); } else if (!sp.length) revBadge._avisoMix = 0; }catch(e){}
     try{ const nc = revConexiones('general').length; if (nc && !revBadge._avisado){ revBadge._avisado = 1; toastMsg('⚠ ' + nc + ' cosa' + (nc === 1 ? '' : 's') + ' que deberían estar conectadas no lo están', 'Mirá 🚦 Revisión de precios → Conexiones.', 8000, true); } else if (!nc) revBadge._avisado = 0; }catch(e){}
   }, 500);
 }
@@ -12227,7 +12305,9 @@ async function apAbrir(itemBase, opts){
     cs.forEach(f => {
       let it = f.itemId ? items.find(x => x.id === f.itemId) : null;
       if (!it){ it = { id: uid(), nombre: '', mayorista: '', minorista: '', sinStock: false, contador: 0, codigoBarra: '', codigosExtra: [], stockQty: 0, tipoVenta: 'unidad' }; items.push(it); try{ idsNuevosVisibles.add(it.id); }catch(e){} f.itemId = it.id; }
+      const nomAntes = (it.nombre || '').trim();
       it.nombre = f.nombre.trim();
+      if (nomAntes && !items.some(o => o.id !== it.id && normalizeText((o.nombre || '').trim()) === normalizeText(nomAntes))) try{ mixRenombrarIngrediente(nomAntes, it.nombre); }catch(e){}
       it.codigoBarra = f.codigo || it.codigoBarra || '';
       const m = apNum(f.mayorista); it.mayorista = m > 0 ? m : '';
       it.minorista = Math.round(apNum(f.venta) * 100) / 100;
