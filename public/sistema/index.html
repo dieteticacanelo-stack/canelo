@@ -78,7 +78,8 @@ const COLS = {
   bloqueos:     ['lista_precios_bloqueos_v1', 'single'],
   fraccion:     ['lista_precios_fracc_v1', 'single'],
   pedidos:      ['pedidos-hojas', 'single'],
-  pedidoMa: ['canelo_pedido_ma_v1', 'single']
+  pedidoMa: ['canelo_pedido_ma_v1', 'single'],
+  giftcards: ['canelo_giftcards_v1', 'single']
 };
 const $ = (id) => document.getElementById(id);
 const msg = (texto, tipo) => { $('msg').textContent = texto; $('msg').className = 'msg ' + (tipo || ''); };

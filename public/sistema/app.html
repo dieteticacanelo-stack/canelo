@@ -691,6 +691,32 @@
   .sorteo-activar{ display:block; width:100%; margin-top:18px; padding:16px; border:none; border-radius:8px; color:#fff; font-size:18px; font-weight:800; cursor:pointer; font-family:-apple-system,'Segoe UI',sans-serif; }
   .sorteo-activar.rojo{ background:#C0392B; }
   .sorteo-activar.verde{ background:#1E7B3A; }
+  .gc-box{ margin-top:26px; padding:18px 20px; border:2px solid #0c5a21; border-radius:10px; background:#FBF7EE; font-family:-apple-system,'Segoe UI',sans-serif; }
+  .gc-box label{ display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:700; color:#3d4a3f; }
+  .gc-box input{ padding:9px 10px; border:1px solid #CFCABB; border-radius:8px; font-size:15px; background:#fff; }
+  .gc-row{ display:flex; gap:8px; align-items:center; }
+  .gc-row input{ flex:1; min-width:0; }
+  #gcCanjeCod, #gcCod{ text-transform:uppercase; letter-spacing:2px; font-weight:800; font-family:ui-monospace,Menlo,Consolas,monospace; }
+  .gc-btn{ border:1px solid #0c5a21; background:#fff; color:#0c5a21; border-radius:8px; padding:9px 14px; font-weight:800; cursor:pointer; white-space:nowrap; font-size:14px; }
+  .gc-btn.verde{ background:#0c5a21; color:#fff; }
+  .gc-btn.rojo{ border-color:#C0392B; color:#C0392B; }
+  .gc-canje{ padding:12px 14px; background:#fff; border:1px solid #E2DccB; border-radius:10px; margin-bottom:14px; }
+  .gc-res{ margin-top:10px; padding:12px 14px; border-radius:10px; font-size:14px; line-height:1.45; }
+  .gc-res.ok{ background:#E6F4EA; border:2px solid #1E7B3A; color:#14532d; }
+  .gc-res.mal{ background:#FDECEA; border:2px solid #C0392B; color:#7f1d1d; }
+  .gc-res.aviso{ background:#FFF6E0; border:2px solid #E0A100; color:#6b4a00; }
+  .gc-res .gc-big{ font-size:20px; font-weight:900; display:block; margin-bottom:4px; }
+  .gc-nuevo{ padding:12px 14px; background:#fff; border:1px solid #E2DccB; border-radius:10px; }
+  .gc-tit{ font-weight:800; font-size:14px; margin-bottom:8px; color:#0c5a21; }
+  .gc-grid{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px 14px; }
+  @media (max-width:900px){ .gc-grid{ grid-template-columns:1fr 1fr; } }
+  .gc-tabla{ width:100%; border-collapse:collapse; margin-top:14px; font-size:14px; background:#fff; }
+  .gc-tabla th{ text-align:left; font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:#5b6a5d; padding:8px; border-bottom:2px solid #0c5a21; }
+  .gc-tabla td{ padding:8px; border-bottom:1px solid #ECE6D6; vertical-align:middle; }
+  .gc-tabla td.num, .gc-tabla th.num{ text-align:right; }
+  .gc-tabla .gc-code{ font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:800; letter-spacing:1px; }
+  .gc-est{ display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:800; }
+  .gc-est.activo{ background:#E6F4EA; color:#14532d; } .gc-est.canjeado{ background:#E8E8E8; color:#444; } .gc-est.vencido{ background:#FFF0CC; color:#7a5200; } .gc-est.anulado{ background:#FDECEA; color:#7f1d1d; }
   .ticket-editor{ margin:-2px 0 12px; padding:12px 14px; border:2px solid #2B6E63; border-radius:8px; background:#F3FAF8; font-family:-apple-system,'Segoe UI',sans-serif; font-size:14px; }
   .ticket-editor .te-tit{ font-weight:800; margin-bottom:8px; color:#1F5A50; }
   .te-tabla{ width:100%; border-collapse:collapse; margin-bottom:10px; }
@@ -1384,6 +1410,36 @@
 
     <button id="sorteoActivarBtn" class="sorteo-activar rojo">Activar sorteo</button>
     <button id="soFinalizarBtn" class="sorteo-activar" style="background:#5E1E7A;margin-top:10px;">🏁 Marcar como FINALIZADO</button>
+
+    <div class="gc-box" id="gcBox">
+      <h3 class="mix-h3" style="margin-top:0;">🎁 Gift cards / vales de regalo</h3>
+      <div class="gc-canje">
+        <label for="gcCanjeCod">Canjear un vale</label>
+        <div class="gc-row">
+          <input type="text" id="gcCanjeCod" placeholder="Escribí el código del vale (ej: CAN-7K4P)" autocomplete="off" spellcheck="false">
+          <button type="button" class="gc-btn verde" id="gcCanjeBtn">Verificar código</button>
+        </div>
+        <div id="gcCanjeRes"></div>
+      </div>
+      <div class="gc-nuevo">
+        <div class="gc-tit">Registrar un vale nuevo</div>
+        <div class="gc-grid">
+          <label>Código<div class="gc-row"><input type="text" id="gcCod" autocomplete="off" spellcheck="false" placeholder="CAN-XXXX"><button type="button" class="gc-btn" id="gcGenerar" title="Genera un código que nunca se usó">🎲 Generar</button></div></label>
+          <label>Para (nombre)<input type="text" id="gcPara" autocomplete="off" placeholder="Nombre y apellido del ganador"></label>
+          <label>DNI<input type="text" id="gcDni" inputmode="numeric" autocomplete="off" placeholder="Opcional"></label>
+          <label>Monto<span class="monto-pesos" style="display:block;"><input type="text" id="gcMonto" class="monto-vivo" inputmode="decimal" autocomplete="off" value="25.000" style="width:100%;"></span></label>
+          <label>Vence<input type="date" id="gcVence"></label>
+          <label>Sorteo / motivo<input type="text" id="gcMotivo" autocomplete="off" placeholder="Ej: Sorteo gift card"></label>
+        </div>
+        <button type="button" class="gc-btn verde" id="gcRegistrar" style="margin-top:10px;">＋ Registrar vale</button>
+        <span id="gcMsg" style="margin-left:10px;font-size:13px;font-weight:700;"></span>
+      </div>
+      <table class="gc-tabla">
+        <thead><tr><th>Código</th><th>Para</th><th>DNI</th><th class="num">Monto</th><th>Emitido</th><th>Vence</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="gcBody"></tbody>
+      </table>
+      <div id="gcVacio" class="empty" style="display:none;">Todavía no registraste ningún vale.</div>
+    </div>
   </div>
 
   <div id="fraccPanel" class="ventas-panel fc-root" style="display:none;">
@@ -5584,7 +5640,111 @@ function sorteoFechaMs(){
   const t = new Date(sorteo.fechaHora).getTime();
   return t;
 }
+// ===== Gift cards / vales de regalo: registro con códigos que nunca se repiten =====
+// Se guarda aparte (en esta PC y en la nube). Un código canjeado o anulado no se puede volver a usar nunca.
+const GC_KEY = 'canelo_giftcards_v1';
+const GC_LETRAS = 'ACDEFGHJKMNPQRTUVWXY34679'; // sin letras que se confunden (O/0, I/1, B/8, S/5...)
+function gcLeer(){ try{ const v = JSON.parse(localStorage.getItem(GC_KEY) || 'null'); if (v && Array.isArray(v.lista)) return { lista: v.lista, quemados: Array.isArray(v.quemados) ? v.quemados : [] }; }catch(e){} return { lista: [], quemados: [] }; }
+function gcGuardar(d){ try{ localStorage.setItem(GC_KEY, JSON.stringify(d)); }catch(e){} try{ nubeProgramar(800); }catch(e){} }
+function gcNorm(c){ return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^CAN(?=.{4,}$)/, ''); }
+function gcFormato(c){ const n = gcNorm(c); return n ? 'CAN-' + n : ''; }
+function gcUsado(d, c){ const n = gcNorm(c); return !!n && (d.lista.some(g => gcNorm(g.codigo) === n) || d.quemados.some(q => gcNorm(q) === n)); }
+function gcGenerar(d){
+  for (let t = 0; t < 5000; t++){
+    let c = ''; const r = new Uint32Array(4); try{ crypto.getRandomValues(r); }catch(e){ for (let i = 0; i < 4; i++) r[i] = Math.floor(Math.random() * 1e9); }
+    for (let i = 0; i < 4; i++) c += GC_LETRAS[r[i] % GC_LETRAS.length];
+    if (!gcUsado(d, c)) return 'CAN-' + c;
+  }
+  return '';
+}
+function gcHoyISO(){ return todayISO(); }
+function gcMasDias(iso, n){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+function gcFecha(iso){ if (!iso) return '—'; const p = String(iso).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
+function gcFechaHora(ms){ if (!ms) return ''; const d = new Date(ms); return d.toLocaleDateString('es-AR') + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' h'; }
+function gcEstado(g){ if (g.estado === 'canjeado') return 'canjeado'; if (g.estado === 'anulado') return 'anulado'; if (g.vence && g.vence < gcHoyISO()) return 'vencido'; return 'activo'; }
+const GC_EST_TXT = { activo: 'Activo', canjeado: 'Canjeado', vencido: 'Vencido', anulado: 'Anulado' };
+function gcDni(x){ const n = String(x || '').replace(/\D/g, ''); return n ? Number(n).toLocaleString('es-AR') : ''; }
+
+function renderGiftcards(){
+  const body = document.getElementById('gcBody'); if (!body) return;
+  const d = gcLeer();
+  const V = document.getElementById('gcVence'); if (V && !V.value) V.value = gcMasDias(gcHoyISO(), 30);
+  const M = document.getElementById('gcMotivo'); if (M && !M.value && sorteo && sorteo.nombre) M.value = sorteo.nombre;
+  body.innerHTML = '';
+  document.getElementById('gcVacio').style.display = d.lista.length ? 'none' : 'block';
+  d.lista.slice().sort((a, b) => (b.creado || 0) - (a.creado || 0)).forEach(g => {
+    const est = gcEstado(g);
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td class="gc-code">' + escHtml(g.codigo) + '</td><td>' + escHtml(g.para || '—') + (g.motivo ? '<div style="font-size:11px;color:#777;">' + escHtml(g.motivo) + '</div>' : '') + '</td><td>' + escHtml(gcDni(g.dni) || '—') + '</td><td class="num">' + fmt(g.monto || 0) + '</td><td>' + gcFecha(g.emitido) + '</td><td>' + gcFecha(g.vence) + '</td><td><span class="gc-est ' + est + '">' + GC_EST_TXT[est] + '</span>' + (est === 'canjeado' && g.canjeadoEl ? '<div style="font-size:11px;color:#777;">' + gcFechaHora(g.canjeadoEl) + '</div>' : '') + '</td><td style="text-align:right;white-space:nowrap;"></td>';
+    const acc = tr.lastElementChild;
+    if (est === 'activo' || est === 'vencido'){
+      const b = document.createElement('button'); b.className = 'gc-btn rojo'; b.style.cssText = 'padding:5px 10px;font-size:12px;'; b.textContent = 'Anular';
+      b.title = 'El código queda anulado para siempre (no se puede volver a usar)';
+      b.addEventListener('click', () => { if (!confirm('¿Anular el vale ' + g.codigo + '? Ese código ya no se va a poder usar nunca.')) return; const dd = gcLeer(); const x = dd.lista.find(y => gcNorm(y.codigo) === gcNorm(g.codigo)); if (x){ x.estado = 'anulado'; x.anuladoEl = Date.now(); gcGuardar(dd); } renderGiftcards(); });
+      acc.appendChild(b);
+    } else if (est === 'canjeado' && (localStorage.getItem('canelo_pos_role') || 'dueno') === 'dueno'){
+      const b = document.createElement('button'); b.className = 'gc-btn'; b.style.cssText = 'padding:5px 10px;font-size:12px;'; b.textContent = 'Deshacer canje';
+      b.title = 'Solo si lo canjeaste por error';
+      b.addEventListener('click', () => { if (!confirm('¿Deshacer el canje del vale ' + g.codigo + '? Vuelve a quedar disponible para usar.')) return; const dd = gcLeer(); const x = dd.lista.find(y => gcNorm(y.codigo) === gcNorm(g.codigo)); if (x){ x.estado = 'activo'; delete x.canjeadoEl; gcGuardar(dd); } renderGiftcards(); });
+      acc.appendChild(b);
+    }
+    body.appendChild(tr);
+  });
+}
+function gcMsg(t, ok){ const m = document.getElementById('gcMsg'); m.textContent = t; m.style.color = ok ? '#1E7B3A' : '#C0392B'; }
+function gcCanjeVerificar(){
+  const inp = document.getElementById('gcCanjeCod'), res = document.getElementById('gcCanjeRes');
+  const n = gcNorm(inp.value); res.innerHTML = '';
+  if (!n){ inp.focus(); return; }
+  const d = gcLeer(); const g = d.lista.find(y => gcNorm(y.codigo) === n);
+  const caja = (cls, html) => { const x = document.createElement('div'); x.className = 'gc-res ' + cls; x.innerHTML = html; res.appendChild(x); return x; };
+  if (!g){ caja('mal', '<span class="gc-big">⛔ Código inválido</span>El código <b>' + escHtml(gcFormato(n)) + '</b> no está registrado en el sistema. No lo aceptes.'); return; }
+  const est = gcEstado(g);
+  if (est === 'canjeado'){ caja('mal', '<span class="gc-big">⛔ Este vale YA FUE USADO</span>Se canjeó el <b>' + gcFechaHora(g.canjeadoEl) + '</b>. Si te lo traen de nuevo es una copia: no lo aceptes.'); return; }
+  if (est === 'anulado'){ caja('mal', '<span class="gc-big">⛔ Vale anulado</span>El código <b>' + escHtml(g.codigo) + '</b> fue anulado. No lo aceptes.'); return; }
+  const datos = 'Vale de <b>' + fmt(g.monto || 0) + '</b> para <b>' + escHtml(g.para || '(sin nombre)') + '</b>' + (g.dni ? ' · DNI <b>' + escHtml(gcDni(g.dni)) + '</b>' : '') + ' · vence ' + gcFecha(g.vence) + '.';
+  const x = caja(est === 'vencido' ? 'aviso' : 'ok', (est === 'vencido' ? '<span class="gc-big">⚠ Este vale está VENCIDO</span>' : '<span class="gc-big">✅ Vale válido</span>') + datos + (g.dni ? '<br>Pedile el DNI y fijate que coincida.' : '') + '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;"></div>');
+  const fila = x.lastElementChild;
+  const b = document.createElement('button'); b.className = 'gc-btn verde'; b.textContent = est === 'vencido' ? 'Canjear igual' : (g.dni ? '✔ DNI ok · Canjear ahora' : '✔ Canjear ahora');
+  b.addEventListener('click', () => {
+    const dd = gcLeer(); const y = dd.lista.find(z => gcNorm(z.codigo) === n);
+    if (!y || y.estado === 'canjeado' || y.estado === 'anulado'){ gcCanjeVerificar(); return; }
+    y.estado = 'canjeado'; y.canjeadoEl = Date.now(); y.canjeadoPor = localStorage.getItem('canelo_pos_user') || '';
+    gcGuardar(dd);
+    res.innerHTML = ''; caja('ok', '<span class="gc-big">🎉 Canjeado</span>El vale <b>' + escHtml(y.codigo) + '</b> (' + fmt(y.monto || 0) + ') quedó marcado como usado. Descontá ' + fmt(y.monto || 0) + ' de la compra y quedate con el vale de papel.');
+    inp.value = ''; renderGiftcards();
+  });
+  const c = document.createElement('button'); c.className = 'gc-btn'; c.textContent = 'Cancelar'; c.addEventListener('click', () => { res.innerHTML = ''; });
+  fila.appendChild(b); fila.appendChild(c);
+}
+(function(){
+  const $ = id => document.getElementById(id);
+  if (!$('gcBox')) return;
+  $('gcGenerar').addEventListener('click', () => { const c = gcGenerar(gcLeer()); $('gcCod').value = c; gcMsg(c ? 'Código nuevo, nunca usado.' : 'No pude generar un código.', !!c); });
+  $('gcRegistrar').addEventListener('click', () => {
+    const d = gcLeer();
+    let cod = gcFormato($('gcCod').value);
+    if (!cod){ cod = gcGenerar(d); $('gcCod').value = cod; }
+    if (gcNorm(cod).length < 4) return gcMsg('El código tiene que tener al menos 4 letras o números.');
+    if (gcUsado(d, cod)) return gcMsg('⛔ El código ' + cod + ' ya se usó antes. Generá otro.');
+    const monto = parsePrice($('gcMonto').value);
+    if (!(monto > 0)) return gcMsg('Poné el monto del vale.');
+    const para = $('gcPara').value.trim();
+    if (!para) return gcMsg('Poné a nombre de quién es el vale.');
+    d.lista.push({ codigo: cod, para, dni: $('gcDni').value.replace(/\D/g, ''), monto, emitido: gcHoyISO(), vence: $('gcVence').value || '', motivo: $('gcMotivo').value.trim(), estado: 'activo', creado: Date.now() });
+    d.quemados.push(gcNorm(cod));
+    gcGuardar(d);
+    $('gcCod').value = ''; $('gcPara').value = ''; $('gcDni').value = '';
+    gcMsg('✔ Vale ' + cod + ' registrado.', true);
+    renderGiftcards();
+  });
+  $('gcCanjeBtn').addEventListener('click', gcCanjeVerificar);
+  $('gcCanjeCod').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); gcCanjeVerificar(); } });
+  $('gcCod').addEventListener('blur', () => { const v = gcFormato($('gcCod').value); if (v) $('gcCod').value = v; });
+})();
+
 function renderSorteo(){
+  try{ renderGiftcards(); }catch(e){}
   const tb = document.getElementById('sorteoTbody');
   if (!tb) return;
   sorteoSel();
@@ -6937,7 +7097,7 @@ document.getElementById('saveFileBtn').addEventListener('click', () => {
       alert('No hay nada para guardar todavía.');
       return;
     }
-    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })() }, null, 2);
+    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })() }, null, 2);
     const blob = new Blob([data], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7034,6 +7194,8 @@ document.getElementById('fileInput').addEventListener('change', e => {
       if (!Array.isArray(parsed) && parsed.sponsors && Array.isArray(parsed.sponsors.eventos)) sponsors = { eventos: parsed.sponsors.eventos, actual: parsed.sponsors.actual || '' };
       if (!Array.isArray(parsed) && parsed.recargos && typeof parsed.recargos === 'object') recargos = { debito: parsed.recargos.debito || '', credito: parsed.recargos.credito || '', transferencia: parsed.recargos.transferencia || '', qr: parsed.recargos.qr || '' };
       if (!Array.isArray(parsed) && parsed.fraccion && Array.isArray(parsed.fraccion.prods)){ fracc = fcNormalizar(parsed.fraccion); }
+      if (!Array.isArray(parsed) && parsed.giftcards && Array.isArray(parsed.giftcards.lista)){ try{ localStorage.setItem('canelo_giftcards_v1', JSON.stringify(parsed.giftcards)); }catch(e){} }
+      if (!Array.isArray(parsed) && parsed.pedidoMa && typeof parsed.pedidoMa === 'object'){ try{ localStorage.setItem('canelo_pedido_ma_v1', JSON.stringify(parsed.pedidoMa)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidos && Array.isArray(parsed.pedidos.sheets)){ try{ localStorage.setItem('pedidos-hojas', JSON.stringify(parsed.pedidos)); pedRecargar(); }catch(e){} }
       if (!Array.isArray(parsed)) cajaDia = (parsed.cajaDia && typeof parsed.cajaDia === 'object' && !Array.isArray(parsed.cajaDia)) ? parsed.cajaDia : {};
       sincronizarContadorTickets();
@@ -12410,7 +12572,8 @@ const NUBE_COLS = {
   bloqueos:     ['lista_precios_bloqueos_v1', 'single'],
   fraccion:     ['lista_precios_fracc_v1', 'single'],
   pedidos:      ['pedidos-hojas', 'single'],
-  pedidoMa:     ['canelo_pedido_ma_v1', 'single']
+  pedidoMa:     ['canelo_pedido_ma_v1', 'single'],
+  giftcards:    ['canelo_giftcards_v1', 'single']
 };
 const NUBE_INTERVALO = 10000;
 const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
