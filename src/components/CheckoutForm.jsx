@@ -202,20 +202,6 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], re
 
       <fieldset className={`checkout-block ${errors.payment ? "has-error" : ""}`} id="checkout-payment" tabIndex={-1}>
         <legend>¿Cómo vas a pagar?</legend>
-        {bestPromo && (
-          <p className="checkout-promo-hint">
-            🎉 Pagando con <strong>{mediosTexto(bestPromo.medios)}</strong> tenés <strong>{bestPromo.pct}% de descuento</strong>: el
-            total te queda en <strong>{formatPrice(subtotal - descuentoPromo(subtotal, bestPromo) + shippingCost)}</strong>
-            {data.method === "delivery" && !quote?.ok ? " (sin el envío)" : ""}.
-          </p>
-        )}
-        {nextPromo && (
-          <p className="checkout-promo-hint next">
-            💡 Te faltan <strong>{formatPrice(nextPromo.minMonto - subtotal)}</strong> para tener{" "}
-            <strong>{nextPromo.pct}% de descuento</strong> pagando con <strong>{mediosTexto(nextPromo.medios)}</strong> (en compras desde{" "}
-            {formatPrice(nextPromo.minMonto)}).
-          </p>
-        )}
         <div className="checkout-pay-options">
           {MEDIOS_PAGO.map((m) => {
             const p = promoParaMedio(promos, m.id, subtotal);

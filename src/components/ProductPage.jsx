@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ProductNutritionBadges from "./ProductNutritionBadges";
 import ProductPresentationPrice from "./ProductPresentationPrice";
 import ProductPromoBadge from "./ProductPromoBadge";
+import { ProductPromoInfo } from "./PromoInfo";
 import ProductNewBadge from "./ProductNewBadge";
 import ProductTile from "./ProductTile";
 import { fetchCheckoutConfig } from "../api/checkout";
@@ -209,18 +210,7 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
               <ProductPresentationPrice presentation={priced} />
             </div>
           )}
-          {bestPromo && unitPrice > 0 && (
-            <div className="pp-pay-price">
-              <span className="pp-promo-tag">
-                🏷️ Promo{bestPromo.nombre ? ` ${bestPromo.nombre}` : ""}: {bestPromo.pct}% OFF
-                {bestPromo.hasta ? ` ${promoPeriod(bestPromo.hasta)}` : ""}
-              </span>
-              <p>
-                💵 {formatPrice(Math.round(unitPrice * (1 - bestPromo.pct / 100)))} pagando con {mediosTexto(bestPromo.medios)}
-                {bestPromo.minMonto > 0 && <small> (en compras desde {formatPrice(bestPromo.minMonto)})</small>}
-              </p>
-            </div>
-          )}
+          {unitPrice > 0 && <ProductPromoInfo promos={config?.promos ?? []} />}
 
           {hasVariants && (
             <div className="pp-option">

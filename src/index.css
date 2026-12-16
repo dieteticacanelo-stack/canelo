@@ -4943,3 +4943,28 @@ html {
   .product-unit-price { font-size: 0.72rem; }
   .product-size-tag { font-size: 0.78rem; }
 }
+
+/* Promos sobre el total de la compra: página del producto */
+.pp-promos { display: grid; gap: 0.35rem; justify-items: start; }
+.pp-promos-title { font-weight: 900; color: #0c5921; font-size: 0.98rem; }
+.pp-promos-title span { font-weight: 600; color: #6b776d; font-size: 0.86rem; }
+.pp-promos-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.pp-promos-chip { padding: 0.32rem 0.75rem; border-radius: 999px; font-weight: 900; font-size: 0.92rem; }
+.pp-promos-chip em { font-style: normal; font-weight: 600; font-size: 0.82rem; margin-left: 0.3rem; }
+.pp-promos-chip.is-red { background: #fdecea; color: #b42318; }
+.pp-promos-chip.is-green { background: #e7f3ea; color: #0c5921; }
+.pp-promos-note { margin: 0; font-size: 0.88rem; color: #4d5b52; font-weight: 600; }
+
+/* Promos: barrita en el carrito */
+.cart-promo { margin: 0.4rem 0 1rem; display: grid; gap: 0.5rem; }
+.cart-promo-bar { position: relative; height: 12px; margin: 0.5rem 0 2.4rem; background: #eef0ec; border-radius: 999px; }
+.cart-promo-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #f2a33a, #e07b10); transition: width 0.3s; }
+.cart-promo-mark { position: absolute; top: -6px; width: 3px; height: 24px; background: #9aa69c; border-radius: 2px; }
+.cart-promo-mark.is-done { background: #0c5921; }
+.cart-promo-mark b, .cart-promo-mark small { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.cart-promo-mark b { top: 26px; font-size: 0.76rem; font-weight: 900; color: #0c5921; }
+.cart-promo-mark small { top: 42px; font-size: 0.7rem; color: #6b776d; }
+.cart-promo-mark:last-of-type b, .cart-promo-mark:last-of-type small { left: auto; right: -2px; transform: none; }
+.cart-promo-ok, .cart-promo-next { margin: 0; padding: 0.6rem 0.75rem; border-radius: 10px; font-size: 0.86rem; line-height: 1.45; }
+.cart-promo-ok { background: #eaf6ec; color: #14532d; border: 1.5px solid #bfe3c6; }
+.cart-promo-next { background: #fff4e4; color: #7a4a06; border: 1.5px solid #f3d9b1; }

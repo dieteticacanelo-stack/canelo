@@ -6,6 +6,7 @@ import { maxAllowed } from "../utils/cartStock";
 import { buildWhatsAppMessage, formatPrice, openWhatsAppLink, prepareWhatsAppWindow } from "../utils/whatsapp";
 import CartItemPricing from "./CartItemPricing";
 import CheckoutForm from "./CheckoutForm";
+import { CartPromoProgress } from "./PromoInfo";
 import { fetchCheckoutConfig, startMercadoPagoCheckout } from "../api/checkout";
 import { DEFAULT_SHIPPING, sanitizeShipping } from "../../shared/shipping.mjs";
 
@@ -174,6 +175,8 @@ export default function CartDrawer({
                 </li>
               ))}
             </ul>
+
+            <CartPromoProgress subtotal={totals.total} promos={checkoutConfig.promos ?? []} />
 
             <CheckoutForm
               subtotal={totals.total}
