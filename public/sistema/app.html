@@ -1422,20 +1422,19 @@
         <div id="gcCanjeRes"></div>
       </div>
       <div class="gc-nuevo">
-        <div class="gc-tit">Registrar un vale nuevo</div>
+        <div class="gc-tit">Cargar un código nuevo</div>
         <div class="gc-grid">
           <label>Código<div class="gc-row"><input type="text" id="gcCod" autocomplete="off" spellcheck="false" placeholder="CAN-XXXX"><button type="button" class="gc-btn" id="gcGenerar" title="Genera un código que nunca se usó">🎲 Generar</button></div></label>
-          <label>Para (nombre)<input type="text" id="gcPara" autocomplete="off" placeholder="Nombre y apellido del ganador"></label>
-          <label>DNI<input type="text" id="gcDni" inputmode="numeric" autocomplete="off" placeholder="Opcional"></label>
           <label>Monto<span class="monto-pesos" style="display:block;"><input type="text" id="gcMonto" class="monto-vivo" inputmode="decimal" autocomplete="off" value="25.000" style="width:100%;"></span></label>
-          <label>Vence<input type="date" id="gcVence"></label>
           <label>Sorteo / motivo<input type="text" id="gcMotivo" autocomplete="off" placeholder="Ej: Sorteo gift card"></label>
+          <label>Vence (opcional)<input type="date" id="gcVence"></label>
         </div>
-        <button type="button" class="gc-btn verde" id="gcRegistrar" style="margin-top:10px;">＋ Registrar vale</button>
+        <div style="font-size:12px;color:#6b776d;margin-top:6px;">El nombre y el DNI del ganador se cargan cuando viene a canjearlo.</div>
+        <button type="button" class="gc-btn verde" id="gcRegistrar" style="margin-top:10px;">＋ Cargar código</button>
         <span id="gcMsg" style="margin-left:10px;font-size:13px;font-weight:700;"></span>
       </div>
       <table class="gc-tabla">
-        <thead><tr><th>Código</th><th>Para</th><th>DNI</th><th class="num">Monto</th><th>Emitido</th><th>Vence</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>Código</th><th>Ganador</th><th>DNI</th><th class="num">Monto</th><th>Cargado</th><th>Vence</th><th>Estado</th><th></th></tr></thead>
         <tbody id="gcBody"></tbody>
       </table>
       <div id="gcVacio" class="empty" style="display:none;">Todavía no registraste ningún vale.</div>
@@ -5662,13 +5661,12 @@ function gcMasDias(iso, n){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.g
 function gcFecha(iso){ if (!iso) return '—'; const p = String(iso).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
 function gcFechaHora(ms){ if (!ms) return ''; const d = new Date(ms); return d.toLocaleDateString('es-AR') + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' h'; }
 function gcEstado(g){ if (g.estado === 'canjeado') return 'canjeado'; if (g.estado === 'anulado') return 'anulado'; if (g.vence && g.vence < gcHoyISO()) return 'vencido'; return 'activo'; }
-const GC_EST_TXT = { activo: 'Activo', canjeado: 'Canjeado', vencido: 'Vencido', anulado: 'Anulado' };
+const GC_EST_TXT = { activo: 'Activo', canjeado: 'Finalizado', vencido: 'Vencido', anulado: 'Anulado' };
 function gcDni(x){ const n = String(x || '').replace(/\D/g, ''); return n ? Number(n).toLocaleString('es-AR') : ''; }
 
 function renderGiftcards(){
   const body = document.getElementById('gcBody'); if (!body) return;
   const d = gcLeer();
-  const V = document.getElementById('gcVence'); if (V && !V.value) V.value = gcMasDias(gcHoyISO(), 30);
   const M = document.getElementById('gcMotivo'); if (M && !M.value && sorteo && sorteo.nombre) M.value = sorteo.nombre;
   body.innerHTML = '';
   document.getElementById('gcVacio').style.display = d.lista.length ? 'none' : 'block';
@@ -5683,9 +5681,9 @@ function renderGiftcards(){
       b.addEventListener('click', () => { if (!confirm('¿Anular el vale ' + g.codigo + '? Ese código ya no se va a poder usar nunca.')) return; const dd = gcLeer(); const x = dd.lista.find(y => gcNorm(y.codigo) === gcNorm(g.codigo)); if (x){ x.estado = 'anulado'; x.anuladoEl = Date.now(); gcGuardar(dd); } renderGiftcards(); });
       acc.appendChild(b);
     } else if (est === 'canjeado' && (localStorage.getItem('canelo_pos_role') || 'dueno') === 'dueno'){
-      const b = document.createElement('button'); b.className = 'gc-btn'; b.style.cssText = 'padding:5px 10px;font-size:12px;'; b.textContent = 'Deshacer canje';
-      b.title = 'Solo si lo canjeaste por error';
-      b.addEventListener('click', () => { if (!confirm('¿Deshacer el canje del vale ' + g.codigo + '? Vuelve a quedar disponible para usar.')) return; const dd = gcLeer(); const x = dd.lista.find(y => gcNorm(y.codigo) === gcNorm(g.codigo)); if (x){ x.estado = 'activo'; delete x.canjeadoEl; gcGuardar(dd); } renderGiftcards(); });
+      const b = document.createElement('button'); b.className = 'gc-btn'; b.style.cssText = 'padding:5px 10px;font-size:12px;'; b.textContent = 'Deshacer';
+      b.title = 'Solo si lo finalizaste por error';
+      b.addEventListener('click', () => { if (!confirm('¿Deshacer el vale ' + g.codigo + '? Vuelve a quedar activo, sin los datos del ganador.')) return; const dd = gcLeer(); const x = dd.lista.find(y => gcNorm(y.codigo) === gcNorm(g.codigo)); if (x){ x.estado = 'activo'; delete x.canjeadoEl; x.para = ''; x.dni = ''; gcGuardar(dd); } renderGiftcards(); });
       acc.appendChild(b);
     }
     body.appendChild(tr);
@@ -5700,22 +5698,28 @@ function gcCanjeVerificar(){
   const caja = (cls, html) => { const x = document.createElement('div'); x.className = 'gc-res ' + cls; x.innerHTML = html; res.appendChild(x); return x; };
   if (!g){ caja('mal', '<span class="gc-big">⛔ Código inválido</span>El código <b>' + escHtml(gcFormato(n)) + '</b> no está registrado en el sistema. No lo aceptes.'); return; }
   const est = gcEstado(g);
-  if (est === 'canjeado'){ caja('mal', '<span class="gc-big">⛔ Este vale YA FUE USADO</span>Se canjeó el <b>' + gcFechaHora(g.canjeadoEl) + '</b>. Si te lo traen de nuevo es una copia: no lo aceptes.'); return; }
+  if (est === 'canjeado'){ caja('mal', '<span class="gc-big">⛔ Este vale YA FUE USADO</span>Se finalizó el <b>' + gcFechaHora(g.canjeadoEl) + '</b>' + (g.para ? ' (lo usó <b>' + escHtml(g.para) + '</b>' + (g.dni ? ', DNI ' + escHtml(gcDni(g.dni)) : '') + ')' : '') + '. Si te lo traen de nuevo es una copia: no lo aceptes.'); return; }
   if (est === 'anulado'){ caja('mal', '<span class="gc-big">⛔ Vale anulado</span>El código <b>' + escHtml(g.codigo) + '</b> fue anulado. No lo aceptes.'); return; }
-  const datos = 'Vale de <b>' + fmt(g.monto || 0) + '</b> para <b>' + escHtml(g.para || '(sin nombre)') + '</b>' + (g.dni ? ' · DNI <b>' + escHtml(gcDni(g.dni)) + '</b>' : '') + ' · vence ' + gcFecha(g.vence) + '.';
-  const x = caja(est === 'vencido' ? 'aviso' : 'ok', (est === 'vencido' ? '<span class="gc-big">⚠ Este vale está VENCIDO</span>' : '<span class="gc-big">✅ Vale válido</span>') + datos + (g.dni ? '<br>Pedile el DNI y fijate que coincida.' : '') + '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;"></div>');
-  const fila = x.lastElementChild;
-  const b = document.createElement('button'); b.className = 'gc-btn verde'; b.textContent = est === 'vencido' ? 'Canjear igual' : (g.dni ? '✔ DNI ok · Canjear ahora' : '✔ Canjear ahora');
+  const datos = 'Vale de <b>' + fmt(g.monto || 0) + '</b>' + (g.motivo ? ' · ' + escHtml(g.motivo) : '') + (g.vence ? ' · vence ' + gcFecha(g.vence) : ' · fijate la fecha de vencimiento escrita en el vale') + '.';
+  const x = caja(est === 'vencido' ? 'aviso' : 'ok', (est === 'vencido' ? '<span class="gc-big">⚠ Este vale está VENCIDO</span>' : '<span class="gc-big">✅ Vale válido</span>') + datos +
+    '<div style="margin-top:10px;font-weight:700;">Pedile el DNI y cargá los datos del ganador:</div><div class="gc-grid" style="grid-template-columns:2fr 1fr;margin-top:6px;"><label>Nombre y apellido<input type="text" class="gc-g-nom" autocomplete="off"></label><label>DNI<input type="text" class="gc-g-dni" inputmode="numeric" autocomplete="off"></label></div><div class="gc-g-msg" style="color:#C0392B;font-weight:700;font-size:13px;margin-top:6px;"></div><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;"></div>');
+  const fila = x.lastElementChild, gNom = x.querySelector('.gc-g-nom'), gDni = x.querySelector('.gc-g-dni'), gMsg = x.querySelector('.gc-g-msg');
+  const b = document.createElement('button'); b.className = 'gc-btn verde'; b.textContent = '🏁 Vale finalizado';
   b.addEventListener('click', () => {
+    const nom = gNom.value.trim(), dni = gDni.value.replace(/\D/g, '');
+    if (!nom){ gMsg.textContent = 'Falta el nombre del ganador.'; gNom.focus(); return; }
+    if (dni.length < 6){ gMsg.textContent = 'Falta el DNI (pedíselo y cargalo).'; gDni.focus(); return; }
     const dd = gcLeer(); const y = dd.lista.find(z => gcNorm(z.codigo) === n);
     if (!y || y.estado === 'canjeado' || y.estado === 'anulado'){ gcCanjeVerificar(); return; }
-    y.estado = 'canjeado'; y.canjeadoEl = Date.now(); y.canjeadoPor = localStorage.getItem('canelo_pos_user') || '';
+    y.estado = 'canjeado'; y.canjeadoEl = Date.now(); y.canjeadoPor = localStorage.getItem('canelo_pos_user') || ''; y.para = nom; y.dni = dni;
     gcGuardar(dd);
-    res.innerHTML = ''; caja('ok', '<span class="gc-big">🎉 Canjeado</span>El vale <b>' + escHtml(y.codigo) + '</b> (' + fmt(y.monto || 0) + ') quedó marcado como usado. Descontá ' + fmt(y.monto || 0) + ' de la compra y quedate con el vale de papel.');
+    res.innerHTML = ''; caja('ok', '<span class="gc-big">🏁 Vale finalizado</span>El código <b>' + escHtml(y.codigo) + '</b> quedó en desuso (lo usó <b>' + escHtml(nom) + '</b>, DNI ' + escHtml(gcDni(dni)) + '). Descontá ' + fmt(y.monto || 0) + ' de la compra y quedate con el vale de papel.');
     inp.value = ''; renderGiftcards();
   });
   const c = document.createElement('button'); c.className = 'gc-btn'; c.textContent = 'Cancelar'; c.addEventListener('click', () => { res.innerHTML = ''; });
   fila.appendChild(b); fila.appendChild(c);
+  [gNom, gDni].forEach(i => i.addEventListener('input', () => { gMsg.textContent = ''; }));
+  setTimeout(() => gNom.focus(), 30);
 }
 (function(){
   const $ = id => document.getElementById(id);
@@ -5726,16 +5730,14 @@ function gcCanjeVerificar(){
     let cod = gcFormato($('gcCod').value);
     if (!cod){ cod = gcGenerar(d); $('gcCod').value = cod; }
     if (gcNorm(cod).length < 4) return gcMsg('El código tiene que tener al menos 4 letras o números.');
-    if (gcUsado(d, cod)) return gcMsg('⛔ El código ' + cod + ' ya se usó antes. Generá otro.');
+    if (gcUsado(d, cod)) return gcMsg('⛔ El código ' + cod + ' ya está cargado o se usó antes.');
     const monto = parsePrice($('gcMonto').value);
     if (!(monto > 0)) return gcMsg('Poné el monto del vale.');
-    const para = $('gcPara').value.trim();
-    if (!para) return gcMsg('Poné a nombre de quién es el vale.');
-    d.lista.push({ codigo: cod, para, dni: $('gcDni').value.replace(/\D/g, ''), monto, emitido: gcHoyISO(), vence: $('gcVence').value || '', motivo: $('gcMotivo').value.trim(), estado: 'activo', creado: Date.now() });
+    d.lista.push({ codigo: cod, para: '', dni: '', monto, emitido: gcHoyISO(), vence: $('gcVence').value || '', motivo: $('gcMotivo').value.trim(), estado: 'activo', creado: Date.now() });
     d.quemados.push(gcNorm(cod));
     gcGuardar(d);
-    $('gcCod').value = ''; $('gcPara').value = ''; $('gcDni').value = '';
-    gcMsg('✔ Vale ' + cod + ' registrado.', true);
+    $('gcCod').value = '';
+    gcMsg('✔ Código ' + cod + ' cargado. Queda activo hasta que venga el ganador.', true);
     renderGiftcards();
   });
   $('gcCanjeBtn').addEventListener('click', gcCanjeVerificar);
