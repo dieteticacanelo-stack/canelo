@@ -5200,7 +5200,7 @@ function revisionPrecios(){
       else add('Minoristas', 'info', '<b>' + escHtml(nom) + '</b> no está en la lista: el Mix usa el cuadro de referencia' + (rf ? ' (' + fmtD(rf) + ')' : '') + '.', null);
     }
     if (hayPdf && e && (e.estado === 'varias' || e.estado === 'sin') && x.pdfSel === undefined)
-      add('PDF', 'info', '<b>' + escHtml(nom) + '</b>: ' + (e.estado === 'varias' ? 'hay varias filas parecidas en el PDF, elegí cuál es' : 'no está en el PDF, su costo es manual') + '.', e.estado === 'varias' ? { label: 'Elegir fila del PDF', fn: () => pdfElegirFila({ titulo: nom, sub: 'Costo en el Mix: ' + (cMin ? fmtD(cMin) + ' por kg' : '—'), nombre: nom, sel: x.pdfSel, esp: r => { const kk = fcPdfKg(r); return kk ? kk.v : null; }, onPick: key => { mixSetPdfSel(nom, key); revAbrir(); } }) } : null);
+      add('PDF', 'info', '<b>' + escHtml(nom) + '</b>: ' + (e.estado === 'varias' ? 'hay varias filas parecidas en el PDF, elegí cuál es' : 'no está en el PDF, su costo es manual') + '.', { label: e.estado === 'varias' ? 'Elegir fila del PDF' : 'Buscar en el PDF / dejarlo manual', fn: () => pdfElegirFila({ titulo: nom, sub: 'Costo en el Mix: ' + (cMin ? fmtD(cMin) + ' por kg' : '—'), nombre: nom, sel: x.pdfSel, esp: r => { const kk = fcPdfKg(r); return kk ? kk.v : null; }, onPick: key => { mixSetPdfSel(nom, key); revAbrir(); } }) });
   });
   mixIngSinPrecio().forEach(x => { if (ings[normalizeText(x.nombre).trim()]) return;
     add('Minoristas', 'err', '<b>' + escHtml(x.nombre) + '</b> (en ' + x.mixes.map(escHtml).join(', ') + ') no está en la lista de precios con ese nombre y no tiene precio de venta: no se puede saber si al cliente le conviene el mix.', { label: 'Elegir el producto de la lista', fn: () => mixElegirProducto(x.nombre) }); });
