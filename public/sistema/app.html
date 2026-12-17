@@ -5239,13 +5239,28 @@ function revConexiones(scope){
       const base = c.nombre.replace(/\s*X\s*\d+([.,]\d+)?\s*(KGS|KG|K|GRS|GR|G|L|LT|U)\b.*$/i, '').trim() || c.nombre;
       add('aviso', nm + ' (Fraccionamiento) no se encontró en la lista con ese nombre, pero quizás sea <b>' + escHtml(c.nombre) + '</b>. Mientras tanto no se conectan precios ni costos con la lista ni con el Mix.',
         { label: 'Son el mismo producto', fn: () => { snapshot(); q.listaNombre = base; const f = fcBuscarItem(q, 1000); if (f) q.kgItemId = f.id; scheduleSave(); try{ render(); }catch(e){} try{ fcRender(); }catch(e){} } });
-    } else add('aviso', nm + ' (Fraccionamiento) no está en la lista de precios, así que no se conecta con la lista ni con el Mix.', null);
+    } else add('err', nm + ' (Fraccionamiento) no está en la lista de precios: no se puede vender por gramaje ni está en la web.', fcKg(q) > 0 ? { label: 'Crear en la lista', fn: () => fcCrearProducto(q) } : null);
   });
   Object.keys(usados).forEach(id => { if (usados[id].length > 1){ const it = items.find(x => x.id === id); add('aviso', 'Estos productos de Fraccionamiento apuntan al mismo producto de la lista (<b>' + escHtml(it ? it.nombre : '') + '</b>): ' + usados[id].map(q => '<b>' + escHtml(q.nombre) + '</b>').join(', ') + '. Uno de los dos está mal vinculado.', null); } });
   if (scope !== 'fracc'){
     (mixRefs || []).forEach(r => { const n = (r.nombre || '').trim(); if (n && !findProductoByNombre(n)) add('aviso', 'En el cuadro de referencia del Mix, <b>' + escHtml(n) + '</b> no está en la lista: su precio no se actualiza solo.', null); });
   }
   return P;
+}
+// Cada gramaje de un producto de Fraccionamiento tiene que estar en la lista de precios y en la web (igual)
+function fcRevListaWeb(q){
+  const out = [], nm = '<b>' + escHtml(q.nombre) + '</b>', cat = FC_CATS[q.cat];
+  if (!(fcKg(q) > 0)) return out;
+  const esta = [], faltan = [];
+  cat.pesos.forEach((g, i) => { if (fcOff(q.cat, i) || g === 100) return; const it = fcBuscarItem(q, g); if (it) esta.push({ g, it }); else faltan.push(g); });
+  if (!esta.length) return out;   // no está en la lista: lo avisa "Conexiones"
+  if (faltan.length) out.push({ sec: 'Lista y web', nivel: 'err', txt: nm + ': faltan en la lista ' + faltan.map(fcGLabel).join(', ') + '. Esos tamaños no se pueden vender ni están en la web.', accion: { label: 'Crear en la lista', fn: () => fcCrearProducto(q) } });
+  if (fcRevWeb){
+    const noWeb = esta.filter(x => !fcRevWeb.linked.has(String(x.it.id))), dist = esta.filter(x => fcRevWeb.distintos.has(String(x.it.id)));
+    if (noWeb.length) out.push({ sec: 'Lista y web', nivel: 'err', txt: nm + ': ' + (noWeb.length === esta.length ? 'no está en la web' : noWeb.map(x => fcGLabel(x.g)).join(', ') + ' no está' + (noWeb.length > 1 ? 'n' : '') + ' en la web') + '.', accion: { label: '🌐 Subir a la web', fn: () => { const o = document.getElementById('revOverlay'); if (o) o.remove(); fcSubirWeb(q); } } });
+    if (dist.length) out.push({ sec: 'Lista y web', nivel: 'err', txt: nm + ': en la web ' + dist.map(x => fcGLabel(x.g)).join(', ') + ' tiene' + (dist.length > 1 ? 'n' : '') + ' otro precio que la lista.', accion: { label: 'Actualizar la web', fn: () => { fcAvisarWeb(dist.map(x => String(x.it.id))); setTimeout(fcRevWebActualizar, 5000); } } });
+  }
+  return out;
 }
 function revisionFracc(){
   const P = [];
@@ -5270,6 +5285,7 @@ function revisionFracc(){
     const vals = [['Fracc.', fcMay(q)], ['Lista', liKg ? revNum(liKg.mayorista) : null], ['PDF', pdf]].filter(z => z[1] > 0);
     if (revDifiere(vals.map(z => z[1]))) add('Costos', 'aviso', nm + ' · mayorista por kg: ' + vals.map(z => z[0] + ' ' + fmtD(z[1])).join(' · '), pdf ? { label: 'Igualar al PDF (' + fmtD(pdf) + ')', fn: () => { snapshot(); q.may = pdf; q.pdfPrecio = pdf; delete q.cambio; if (liKg) liKg.mayorista = pdf; scheduleSave(); try{ render(); fcRender(); }catch(err){} } } : null);
     if (hayPdf && e && e.estado === 'varias' && !q.pdfSel) add('PDF', 'info', nm + ': hay varias filas parecidas en el PDF, elegí cuál es.', { label: 'Elegir fila del PDF', fn: () => pdfElegirFila({ titulo: q.nombre, sub: 'Mayorista en Fraccionamiento: ' + (fcMay(q) > 0 ? fmtD(fcMay(q)) + ' por kg' : '—'), nombre: q.nombre, sel: q.pdfSel, esp: r => { const k2 = fcPdfKg(r); return k2 ? k2.v : null; }, onPick: key => { snapshot(); if (key === undefined) delete q.pdfSel; else q.pdfSel = key; fcPdfDetectar(); fcGuardar(); fcRender(); revAbrir('fracc'); } }) });
+    fcRevListaWeb(q).forEach(x => add(x.sec, x.nivel, x.txt, x.accion));
   });
   return P.concat(revConexiones('fracc'));
 }
@@ -5283,12 +5299,15 @@ function revBadge(){
     b.textContent = '🚦 Revisión de precios' + (n ? ' (' + n + ')' : ' ✓');
     b.style.background = n ? '#C0392B' : '#1E7B3A';
     try{ const sp = mixIngSinPrecio(); if (sp.length && !revBadge._avisoMix){ revBadge._avisoMix = 1; setTimeout(() => toastMsg('⛔ Hay mixes que no se pueden comparar con "por separado"', 'Falta el precio de: ' + sp.map(x => x.nombre).join(', ') + '. Mirá 🚦 Revisión de precios.', 10000, true), 9000); } else if (!sp.length) revBadge._avisoMix = 0; }catch(e){}
+    try{ const nf = fracc.prods.reduce((s, q) => s + fcRevListaWeb(q).length, 0) + revConexiones('fracc').filter(x => x.nivel === 'err').length;
+      if (nf && !revBadge._avisoFracc){ revBadge._avisoFracc = 1; setTimeout(() => toastMsg('⛔ Fraccionamiento: ' + nf + ' producto' + (nf === 1 ? '' : 's') + ' sin conectar a la lista o a la web', 'Abrí Fraccionamiento → 🚦 Revisión para conectarlos.', 10000, true), 12000); } else if (!nf) revBadge._avisoFracc = 0; }catch(e){}
     try{ const nc = revConexiones('general').length; if (nc && !revBadge._avisado){ revBadge._avisado = 1; toastMsg('⚠ ' + nc + ' cosa' + (nc === 1 ? '' : 's') + ' que deberían estar conectadas no lo están', 'Mirá 🚦 Revisión de precios → Conexiones.', 8000, true); } else if (!nc) revBadge._avisado = 0; }catch(e){}
   }, 500);
 }
 let revModo = 'general';
 function revAbrir(modo){
   if (modo === 'fracc' || modo === 'general') revModo = modo;
+  if (revModo === 'fracc' && (!fcRevWeb || Date.now() - fcRevWeb.at > 60000) && !revAbrir._pidiendo){ revAbrir._pidiendo = true; fcRevWebActualizar().finally(() => { revAbrir._pidiendo = false; if (document.getElementById('revOverlay') && revModo === 'fracc') revAbrir('fracc'); }); }
   const viejo = document.getElementById('revOverlay'); if (viejo) viejo.remove();
   const P = revModo === 'fracc' ? revisionFracc() : revisionPrecios();
   const ov = document.createElement('div'); ov.className = 'cod-overlay'; ov.id = 'revOverlay';
@@ -5296,7 +5315,7 @@ function revAbrir(modo){
   const n = P.filter(x => x.nivel !== 'info').length;
   m.innerHTML = '<h3 style="margin:0 0 4px;">🚦 Revisión de precios' + (revModo === 'fracc' ? ' · Fraccionamiento' : '') + '</h3><div style="font-size:13px;color:#666;margin-bottom:10px;">' + (revModo === 'fracc' ? (n ? n + ' cosa' + (n === 1 ? '' : 's') + ' para revisar en los productos de Fraccionamiento.' : '✅ Fraccionamiento coordina con la lista y con el PDF.') : (n ? n + ' cosa' + (n === 1 ? '' : 's') + ' para revisar entre la Lista de precios y la Calculadora de mix. Los mixes con 🖐 no se revisan y Fraccionamiento tiene su propia revisión.' : '✅ Todo coordina entre Lista y Mix.')) + '</div><div class="rv"></div><div class="cod-btns" style="margin-top:12px;"><button class="btn-ghost rc">Cerrar</button></div>';
   const cont = m.querySelector('.rv');
-  const orden = revModo === 'fracc' ? ['Conexiones', 'Precios por gramaje', 'Costos', 'PDF'] : ['Conexiones', 'Costos', 'Minoristas', 'PDF'];
+  const orden = revModo === 'fracc' ? ['Conexiones', 'Lista y web', 'Precios por gramaje', 'Costos', 'PDF'] : ['Conexiones', 'Costos', 'Minoristas', 'PDF'];
   orden.forEach(sec => {
     const L = P.filter(x => x.sec === sec); if (!L.length) return;
     const h = document.createElement('div'); h.style.cssText = 'font-weight:800;margin:12px 0 4px;color:#5E1429;'; h.textContent = sec + ' (' + L.length + ')'; cont.appendChild(h);
@@ -9524,6 +9543,32 @@ function fcItemsDe(prods0){
   prods.forEach(p => { const cat = FC_CATS[p.cat]; cat.pesos.forEach((g, i) => { if (fcOff(p.cat, i)) return; const it = fcBuscarItem(p, g); if (it && it.id) ids.push(String(it.id)); }); });
   return ids;
 }
+// ¿Cada gramaje de Fraccionamiento está en la web y con el mismo precio? (se consulta en segundo plano)
+let fcRevWeb = null;
+async function fcRevWebActualizar(){
+  try{
+    const c = webSyncCfg(); if (!c.on || !c.ok) return;
+    const ids = [...new Set(fcItemsDe(fracc.prods))]; if (!ids.length){ fcRevWeb = { at: Date.now(), linked: new Set(), distintos: new Set() }; return; }
+    const d = await webSyncPost('/api/sync/price-check', { ids, prices: webSyncPreciosDe(ids) });
+    if (!d) return;
+    fcRevWeb = { at: Date.now(), linked: new Set((d.linked || []).map(String)), distintos: new Set((d.changes || []).map(x => String(x.id))) };
+    try{ revBadge(); }catch(e){}
+    try{ fcRender(); }catch(e){}
+  }catch(e){}
+}
+setTimeout(fcRevWebActualizar, 12000);
+setInterval(fcRevWebActualizar, 5 * 60 * 1000);
+function fcTamWeb(g){ return g >= 1000 ? (g / 1000) + 'kg' : g + 'gr'; }
+// Abre la ventana de producto con todos los gramajes que están en la lista, listos para subir/vincular a la web
+function fcSubirWeb(q){
+  const cat = FC_CATS[q.cat], extra = [];
+  cat.pesos.forEach((g, i) => { if (fcOff(q.cat, i)) return; const it = fcBuscarItem(q, g); if (it) extra.push({ it, tam: fcTamWeb(g) }); });
+  if (!extra.length){ fcMensaje('⚠ Primero creá "' + q.nombre + '" en la lista de precios (botón ✓).', q); return; }
+  const enWeb = fcRevWeb ? extra.find(x => fcRevWeb.linked.has(String(x.it.id))) : null;
+  const base = enWeb || extra[0];
+  const nombre = q.nombre.charAt(0).toUpperCase() + q.nombre.slice(1);
+  apAbrir(base.it, { extra, nombre });
+}
 function fcAvisarWeb(ids){
   if (!ids.length || typeof webSyncPreguntarPrecios !== 'function') return false;
   const c = webSyncCfg(); if (!c.on || !c.ok) return false;
@@ -9573,7 +9618,7 @@ function fcWeb(prods, btn){
   if (!ids.length){ fcAviso(btn, 'Este producto todavía no está en la lista de precios: pasalo primero con ⇄.', '#7A4F00'); return; }
   const est = btn && btn.dataset.estado;
   if (est === 'ok'){ fcAviso(btn, '✅ Está actualizado en la web', '#0b4fa3'); fcWebEstadoProgramar(0); return; }
-  if (est === 'sin'){ fcAviso(btn, 'Este producto no está vinculado con la web (Gestión → Sistema del local).', '#5A6472'); return; }
+  if (est === 'sin'){ if (prods.length === 1) fcSubirWeb(prods[0]); else fcAviso(btn, 'Este producto no está en la web: abrí 🚦 Revisión → Subir a la web.', '#5A6472'); return; }
   fcAvisarWeb(ids);
   setTimeout(() => fcWebEstadoProgramar(0), 4000);
 }
@@ -12234,6 +12279,21 @@ async function apAbrir(itemBase, opts){
     const tam = t ? (t.t === 'g' ? (t.v >= 1000 ? (t.v / 1000) + 'kg' : t.v + 'gr') : t.t === 'ml' ? (t.v >= 1000 ? (t.v / 1000) + 'L' : t.v + 'cc') : t.v + 'u') : '1u';
     st.tamanos = [tam];
     st.filas[clave('', tam)] = { itemId: itemBase.id, nombre: itemBase.nombre || '', nombreAuto: false, codigo: itemBase.codigoBarra || '', mayorista: itemBase.mayorista, venta: itemBase.minorista, stock: itemBase.stockQty || 0, np: !!itemBase.enVenta, pdfSel: itemBase.pdfSel };
+  }
+
+  // filas extra: productos de la lista que van en este mismo producto de la web (ej. todos los gramajes de Fraccionamiento)
+  if (Array.isArray(opts.extra) && opts.extra.length){
+    if (!prod && opts.nombre) st.nombre = opts.nombre;
+    const mismoTam = (a, b) => { const ta = (typeof lpTam === 'function') ? lpTam(a) : null, tb = (typeof lpTam === 'function') ? lpTam(b) : null; return ta && tb ? ta.t === tb.t && Math.abs(ta.v - tb.v) < 0.01 : String(a).toLowerCase() === String(b).toLowerCase(); };
+    opts.extra.forEach(x => {
+      const it = x && x.it; if (!it) return;
+      if (Object.keys(st.filas).some(k => String(st.filas[k].itemId) === String(it.id))) return;
+      let lbl = st.tamanos.find(tm => mismoTam(tm, x.tam));
+      if (!lbl){ st.tamanos.push(x.tam); lbl = x.tam; }
+      const sabs = st.sabores.length ? st.sabores.map(z => z.label) : [''];
+      const sb = sabs.find(z => !st.filas[clave(z, lbl)]); if (sb === undefined) return;
+      st.filas[clave(sb, lbl)] = { itemId: it.id, nombre: it.nombre || '', nombreAuto: false, codigo: it.codigoBarra || '', mayorista: it.mayorista, venta: it.minorista, stock: it.stockQty || 0, np: !!it.enVenta, pdfSel: it.pdfSel };
+    });
   }
 
   const ov = document.createElement('div'); ov.className = 'ap-ov';
