@@ -228,7 +228,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], re
           {field("phone", "Teléfono / WhatsApp", { inputMode: "tel", autoComplete: "tel", placeholder: "351 1234567" })}
           {data.method === "delivery" && field("dni", "DNI (opcional)", { inputMode: "numeric", maxLength: 10 })}
         </div>
-        {field("email", "Email (para el comprobante)", { type: "email", inputMode: "email", autoComplete: "email" })}
+        {field("email", mpEnabled ? "Email (opcional; necesario si pagás con Mercado Pago)" : "Email (opcional)", { type: "email", inputMode: "email", autoComplete: "email" })}
         <label className="checkout-field" htmlFor="checkout-notes">
           <span>Notas (opcional)</span>
           <textarea id="checkout-notes" rows={2} value={data.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Horario para recibir, aclaraciones…" />
