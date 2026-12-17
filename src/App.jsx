@@ -123,6 +123,7 @@ const HOME_SECTION_CATEGORIES = ["Granolas", "Suplementos", "Frutos secos y desh
 
 const GESTION_TABS = [
   { id: "hoy", icon: "🔔", label: "Hoy" },
+  { id: "pedidos", icon: "🧾", label: "Pedidos" },
   { id: "productos", icon: "📦", label: "Productos" },
   { id: "tienda", icon: "🛒", label: "Tienda web" },
   { id: "fiestas", icon: "🎞️", label: "Banners y fiestas" },
@@ -1453,11 +1454,14 @@ export default function App() {
   };
 
   const handleOpenOrdersFromAlert = () => {
-    const section = document.querySelector(".orders-section");
-    if (!section) return;
-    const trigger = section.querySelector(".collapsible-trigger");
-    if (trigger?.getAttribute("aria-expanded") === "false") trigger.click();
-    section.scrollIntoView({ behavior: "smooth", block: "start" });
+    setGestionTab("pedidos");
+    setTimeout(() => {
+      const section = document.querySelector(".orders-section");
+      if (!section) return;
+      const trigger = section.querySelector(".collapsible-trigger");
+      if (trigger?.getAttribute("aria-expanded") === "false") trigger.click();
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 150);
   };
 
   const handleStartEditProduct = (product) => {
@@ -2360,9 +2364,9 @@ export default function App() {
           />
         )}
 
-        {isAdmin && activeView === "gestion" && (gestionTab === "hoy" || gestionTab === "productos") && (
+        {isAdmin && activeView === "gestion" && (gestionTab === "pedidos" || gestionTab === "productos") && (
           <AdminPanel
-            part={gestionTab === "hoy" ? "hoy" : "productos"}
+            part={gestionTab}
             products={products}
             onOpenSystemItems={(request) => {
               setSyncFocus({ ...request, nonce: Date.now() });

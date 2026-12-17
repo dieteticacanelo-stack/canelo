@@ -305,7 +305,7 @@ export default function AdminPanel({
   const isMutating = Boolean(adminPendingAction);
   const isReadOnly = !isCatalogApiAvailable;
   const isActionDisabled = isMutating || isReadOnly;
-  const [isOrdersOpen, setIsOrdersOpen] = useState(false);
+  const [isOrdersOpen, setIsOrdersOpen] = useState(part === "pedidos");
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");
@@ -345,7 +345,7 @@ export default function AdminPanel({
       )}
       {isMutating && <p className="field-label">Guardando cambios...</p>}
 
-      {part !== "productos" && (
+      {(part === "pedidos" || part === "todo") && (
       <CollapsibleSection
         className="orders-section"
         title="Pedidos recientes"
@@ -367,7 +367,7 @@ export default function AdminPanel({
       </CollapsibleSection>
       )}
 
-      {part !== "hoy" && (
+      {part !== "hoy" && part !== "pedidos" && (
       <>
 
       <CollapsibleSection
