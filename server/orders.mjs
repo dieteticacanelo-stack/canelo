@@ -297,3 +297,14 @@ export async function setOrderShippingCost(orderId, amount) {
   if (!rows.length) throw Object.assign(new Error("No se encontró el pedido (o fue pagado con Mercado Pago)."), { status: 404, code: "order_not_found" });
   return { id: rows[0].id, total: Number(rows[0].total), shippingCost: Number(rows[0].shipping_cost), shipping: rows[0].shipping };
 }
+
+// "Cobrado y entregado": se marca con fecha dentro de los datos del pedido (no cambia el estado del pago)
+export async function setOrderDone(orderId, done) {
+  const sql = getSql();
+  const rows = done
+    ? await sql`UPDATE orders SET shipping = jsonb_set(COALESCE(shipping, '{}'::jsonb), '{completedAt}', to_jsonb(${new Date().toISOString()}::text))
+                WHERE id = ${String(orderId)} RETURNING id, shipping`
+    : await sql`UPDATE orders SET shipping = COALESCE(shipping, '{}'::jsonb) - 'completedAt' WHERE id = ${String(orderId)} RETURNING id, shipping`;
+  if (!rows.length) throw Object.assign(new Error("No se encontró el pedido."), { status: 404, code: "order_not_found" });
+  return { id: rows[0].id, shipping: rows[0].shipping };
+}

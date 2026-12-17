@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatPrice } from "../utils/whatsapp";
-import { saveOrderShipping } from "../api/orders";
+import { saveOrderDone, saveOrderShipping } from "../api/orders";
 import { visiblePresentation } from "../utils/sizeLabel";
 
 const fmtDni = (d) => (String(d ?? "").replace(/\D/g, "") ? Number(String(d).replace(/\D/g, "")).toLocaleString("es-AR") : "");
@@ -67,6 +67,21 @@ export default function AdminOrderCard({ order, StatusBadge, onUpdated }) {
   const [envio, setEnvio] = useState("");
   const [envioMsg, setEnvioMsg] = useState("");
   const [envioBusy, setEnvioBusy] = useState(false);
+  const [doneBusy, setDoneBusy] = useState(false);
+  const [verDetalle, setVerDetalle] = useState(false);
+  const doneAt = order.shipping?.completedAt || null;
+  const marcar = async (done) => {
+    setDoneBusy(true);
+    try {
+      const upd = await saveOrderDone(order.id, done);
+      onUpdated?.({ shipping: upd.shipping });
+      setVerDetalle(false);
+    } catch (err) {
+      window.alert(err?.message || "No se pudo guardar.");
+    } finally {
+      setDoneBusy(false);
+    }
+  };
   const guardarEnvio = async () => {
     const n = Math.round(Number(String(envio).replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, "")) || 0);
     if (String(envio).trim() === "") return;
@@ -98,8 +113,27 @@ export default function AdminOrderCard({ order, StatusBadge, onUpdated }) {
       /* sin permiso de portapapeles */
     }
   };
+  const fechaHora = (d) => new Date(d).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
+  if (doneAt && !verDetalle) {
+    return (
+      <li className="admin-order-item order-card is-done">
+        <div className="admin-order-header">
+          <strong className="order-card-total">
+            {order.orderNumber ? <span className="admin-order-number">#{order.orderNumber}</span> : null}
+            {formatPrice(total)} · {order.customerName || "Sin nombre"}
+          </strong>
+          <span>{fechaHora(order.createdAt)}</span>
+        </div>
+        <div className="order-card-done-row">
+          <span className="order-card-done">✅ Cobrado y entregado · {fechaHora(doneAt)}</span>
+          <button type="button" className="order-card-link" onClick={() => setVerDetalle(true)}>Ver detalle</button>
+          <button type="button" className="order-card-link" disabled={doneBusy} onClick={() => marcar(false)}>Deshacer</button>
+        </div>
+      </li>
+    );
+  }
   return (
-    <li className="admin-order-item order-card">
+    <li className={`admin-order-item order-card${doneAt ? " is-done" : ""}`}>
       <div className="admin-order-header">
         <strong className="order-card-total">
           {order.orderNumber ? <span className="admin-order-number">#{order.orderNumber}</span> : null}
@@ -214,8 +248,17 @@ export default function AdminOrderCard({ order, StatusBadge, onUpdated }) {
       )}
 
       <div className="order-card-actions">
+        {doneAt ? (
+          <button type="button" className="order-card-btn" onClick={() => setVerDetalle(false)}>
+            Ocultar detalle
+          </button>
+        ) : (
+          <button type="button" className="order-card-btn is-done-btn" disabled={doneBusy} onClick={() => marcar(true)}>
+            {doneBusy ? "Guardando…" : "✅ Cobrado y entregado"}
+          </button>
+        )}
         {phone && (
-          <a className="order-card-btn is-filled" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer">
+          <a className="order-card-btn" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer">
             💬 Escribirle por WhatsApp
           </a>
         )}

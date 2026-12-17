@@ -44,3 +44,15 @@ export async function saveOrderShipping(orderId, shippingCost) {
   if (!response.ok) throw new Error(payload?.error?.message || "No se pudo guardar el envío.");
   return payload.order;
 }
+
+export async function saveOrderDone(orderId, done) {
+  const token = getAdminToken();
+  const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/done`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ done }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message || "No se pudo guardar.");
+  return payload.order;
+}
