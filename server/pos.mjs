@@ -331,12 +331,18 @@ export async function pushChanges(changes, user) {
       const theirs = existing && !existing.deleted ? existing.data : undefined;
       let deleted = Boolean(ch.deleted);
       let data = null;
+      // línea de una venta que todavía no se cobró (sin ticket): ahí borrar siempre gana
+      const ventaAbierta = (v) => ch.c === "ventas" && isPlainObject(v) && (v.ticketNumero === undefined || v.ticketNumero === null || v.ticketNumero === "");
       if (deleted) {
-        // borrar: si la otra PC lo cambió mientras tanto, gana su cambio
-        if (theirs !== undefined && ch.prev !== undefined && ch.prev !== null && !same(theirs, ch.prev)) {
+        // borrar: si la otra PC lo cambió mientras tanto, gana su cambio (salvo en una venta sin cobrar)
+        if (theirs !== undefined && ch.prev !== undefined && ch.prev !== null && !same(theirs, ch.prev) && !ventaAbierta(theirs)) {
           deleted = false;
           data = theirs;
         }
+      } else if (existing && existing.deleted && ch.prev !== undefined && ch.prev !== null) {
+        // ya estaba borrado y esta PC solo lo estaba editando (lo había visto antes): no lo revivimos
+        deleted = true;
+        data = null;
       } else {
         data = mergeRecord(ch.c, ch.id, ch.prev ?? undefined, ch.data, theirs);
       }
