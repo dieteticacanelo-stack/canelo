@@ -360,7 +360,7 @@ export default function AdminPanel({
         {!ordersLoading && orders.length > 0 && (
           <ul className="admin-orders-list">
             {orders.map((order) => (
-              <AdminOrderCard key={order.id} order={order} StatusBadge={OrderStatusBadge} />
+              <AdminOrderCard key={order.id} order={order} StatusBadge={OrderStatusBadge} onUpdated={(patch) => setOrders((list) => list.map((o) => (o.id === order.id ? { ...o, ...patch } : o)))} />
             ))}
           </ul>
         )}

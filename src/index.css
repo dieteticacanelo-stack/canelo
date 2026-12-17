@@ -4987,3 +4987,7 @@ html {
 .order-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
 .order-card-btn { border: 1.5px solid #0c5921; color: #0c5921; background: #fff; border-radius: 999px; padding: 0.4rem 0.85rem; font-weight: 800; font-size: 0.82rem; cursor: pointer; text-decoration: none; }
 .order-card-btn.is-filled { background: #0c5921; color: #fff; }
+.order-card-envio { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.order-card-envio label { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 800; color: #0c5921; }
+.order-card-envio input { width: 7rem; padding: 0.35rem 0.55rem; border: 1.5px solid #cfd8cf; border-radius: 8px; font-size: 0.9rem; }
+.order-card-envio-msg { font-size: 0.8rem; font-weight: 700; color: #14532d; }

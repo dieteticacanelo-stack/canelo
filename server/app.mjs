@@ -44,7 +44,7 @@ import {
   renameImportDraftCategory,
   updateImportDraftItem,
 } from "./catalogImportDraft.mjs";
-import { OrderError, createOrder, listOrders } from "./orders.mjs";
+import { OrderError, createOrder, listOrders, setOrderShippingCost } from "./orders.mjs";
 import {
   adminTokenIssuedAt,
   createAdminToken,
@@ -1500,6 +1500,16 @@ app.post("/api/orders", async (req, res) => {
   } catch (err) {
     console.error("[api/orders#create]", err);
     sendApiError(res, err, "order_create_failed", "No se pudo registrar el pedido.");
+  }
+});
+
+app.put("/api/orders/:id/shipping", requireAdminAuth, express.json(), async (req, res) => {
+  try {
+    res.json({ order: await setOrderShippingCost(req.params.id, req.body?.shippingCost) });
+  } catch (err) {
+    if (err?.status) return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    console.error("[api/orders#shipping]", err);
+    sendApiError(res, err, "order_update_failed", "No se pudo guardar el envío.");
   }
 });
 

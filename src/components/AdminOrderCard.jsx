@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatPrice } from "../utils/whatsapp";
+import { saveOrderShipping } from "../api/orders";
 import { visiblePresentation } from "../utils/sizeLabel";
 
 const fmtDni = (d) => (String(d ?? "").replace(/\D/g, "") ? Number(String(d).replace(/\D/g, "")).toLocaleString("es-AR") : "");
@@ -25,10 +26,19 @@ export function orderMath(order) {
   const pay = order.shipping?.payment ?? null;
   const subtotal = Number(order.subtotal) || orderLines(order).reduce((s, l) => s + l.lineTotal, 0);
   const shippingCost = Number(order.shippingCost) || 0;
-  const discount = Number(pay?.discount) || 0;
-  const surcharge = Number(pay?.surcharge) || 0;
+  let discount = Number(pay?.discount) || 0;
+  let surcharge = Number(pay?.surcharge) || 0;
   const total = Number(order.total) || subtotal - discount + surcharge + shippingCost;
-  return { pay, subtotal, shippingCost, discount, surcharge, total };
+  // pedidos viejos (sin el detalle del pago): la diferencia con el total es el descuento o el recargo
+  let inferred = false;
+  const diff = subtotal - discount + surcharge + shippingCost - total;
+  if (Math.abs(diff) >= 1) {
+    inferred = true;
+    if (diff > 0) discount += diff;
+    else surcharge += -diff;
+  }
+  const pct = (v) => (subtotal > 0 ? Math.round((v / subtotal) * 1000) / 10 : 0);
+  return { pay, subtotal, shippingCost, discount, surcharge, total, inferred, discountPct: pct(discount), surchargePct: pct(surcharge) };
 }
 
 export function orderText(order) {
@@ -51,9 +61,29 @@ export function orderText(order) {
   return out.join("\n");
 }
 
-export default function AdminOrderCard({ order, StatusBadge }) {
+export default function AdminOrderCard({ order, StatusBadge, onUpdated }) {
   const [copied, setCopied] = useState(false);
-  const { pay, subtotal, shippingCost, discount, surcharge, total } = orderMath(order);
+  const { pay, subtotal, shippingCost, discount, surcharge, total, inferred, discountPct, surchargePct } = orderMath(order);
+  const [envio, setEnvio] = useState("");
+  const [envioMsg, setEnvioMsg] = useState("");
+  const [envioBusy, setEnvioBusy] = useState(false);
+  const guardarEnvio = async () => {
+    const n = Math.round(Number(String(envio).replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, "")) || 0);
+    if (String(envio).trim() === "") return;
+    setEnvioBusy(true);
+    setEnvioMsg("");
+    try {
+      const upd = await saveOrderShipping(order.id, n);
+      onUpdated?.({ total: upd.total, shippingCost: upd.shippingCost, shipping: upd.shipping });
+      setEnvio("");
+      setEnvioMsg("✔ Guardado");
+      setTimeout(() => setEnvioMsg(""), 2000);
+    } catch (err) {
+      setEnvioMsg(err?.message || "No se pudo guardar.");
+    } finally {
+      setEnvioBusy(false);
+    }
+  };
   const sh = order.shipping;
   const lines = orderLines(order);
   const isMp = order.paymentMethod === "mercadopago";
@@ -140,20 +170,20 @@ export default function AdminOrderCard({ order, StatusBadge }) {
           </div>
           {discount > 0 && (
             <div className="is-green">
-              <span>Descuento{pay?.promo ? ` ${pay.promo.replace(/ pagando con /i, " ")}` : ""}</span>
+              <span>Descuento{pay?.promo && !inferred ? ` ${pay.promo.replace(/ pagando con /i, " ")}` : ` ${discountPct}%`}</span>
               <span>− {formatPrice(discount)}</span>
             </div>
           )}
           {surcharge > 0 && (
             <div className="is-orange">
-              <span>Recargo{pay?.surchargePct ? ` ${pay.surchargePct}%` : ""}</span>
+              <span>Recargo {pay?.surchargePct && !inferred ? pay.surchargePct : surchargePct}%</span>
               <span>+ {formatPrice(surcharge)}</span>
             </div>
           )}
-          {sh?.method === "delivery" && (
+          {(sh?.method === "delivery" || shippingCost > 0 || (!isMp && !sh)) && (
             <div>
-              <span>Envío</span>
-              <span>{sh.coordinate ? "a coordinar" : shippingCost ? formatPrice(shippingCost) : "gratis"}</span>
+              <span>Envío{sh?.manualShipping ? " (cargado por vos)" : ""}</span>
+              <span>{shippingCost ? formatPrice(shippingCost) : sh?.coordinate && !sh?.manualShipping ? "a coordinar" : "gratis"}</span>
             </div>
           )}
           <div className="is-total">
@@ -162,6 +192,26 @@ export default function AdminOrderCard({ order, StatusBadge }) {
           </div>
         </div>
       </div>
+
+      {!isMp && (
+        <div className="order-card-envio">
+          <label>
+            🚚 Envío $
+            <input
+              type="text"
+              inputMode="numeric"
+              value={envio}
+              placeholder={shippingCost ? String(shippingCost) : "0"}
+              onChange={(e) => setEnvio(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && guardarEnvio()}
+            />
+          </label>
+          <button type="button" className="order-card-btn" disabled={envioBusy || String(envio).trim() === ""} onClick={guardarEnvio}>
+            {shippingCost ? "Cambiar envío" : "Sumar envío"}
+          </button>
+          {envioMsg && <span className="order-card-envio-msg">{envioMsg}</span>}
+        </div>
+      )}
 
       <div className="order-card-actions">
         {phone && (

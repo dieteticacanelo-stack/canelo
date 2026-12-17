@@ -280,3 +280,20 @@ export async function listOrders({ limit = 50 } = {}) {
     items: itemsByOrderId[row.id] ?? [],
   }));
 }
+
+// El dueño carga a mano el costo del envío (ej. "a coordinar"): se guarda y se suma al total.
+export async function setOrderShippingCost(orderId, amount) {
+  const value = Math.max(0, Math.round(Number(amount) || 0));
+  if (value > 10_000_000) throw Object.assign(new Error("Monto de envío inválido."), { status: 400, code: "invalid_shipping" });
+  const sql = getSql();
+  const rows = await sql`
+    UPDATE orders SET
+      total = total - COALESCE(shipping_cost, 0) + ${value},
+      shipping_cost = ${value},
+      shipping = jsonb_set(COALESCE(shipping, '{}'::jsonb), '{manualShipping}', 'true'::jsonb)
+    WHERE id = ${String(orderId)} AND COALESCE(payment_method, 'whatsapp') <> 'mercadopago'
+    RETURNING id, total, shipping_cost, shipping
+  `;
+  if (!rows.length) throw Object.assign(new Error("No se encontró el pedido (o fue pagado con Mercado Pago)."), { status: 404, code: "order_not_found" });
+  return { id: rows[0].id, total: Number(rows[0].total), shippingCost: Number(rows[0].shipping_cost), shipping: rows[0].shipping };
+}

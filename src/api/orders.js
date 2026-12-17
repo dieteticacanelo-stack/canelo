@@ -32,3 +32,15 @@ export async function fetchOrders({ limit = 50 } = {}) {
 
   return payload.orders ?? [];
 }
+
+export async function saveOrderShipping(orderId, shippingCost) {
+  const token = getAdminToken();
+  const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/shipping`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ shippingCost }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message || "No se pudo guardar el envío.");
+  return payload.order;
+}
