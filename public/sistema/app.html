@@ -12208,7 +12208,12 @@ async function apAbrir(itemBase, opts){
       const it = items.find(x => String(x.id) === String(l.id)); if (!it) return;
       const sab = l.variantId ? ((prod.variants || []).find(v => v.id === l.variantId) || {}).label || '' : '';
       const tam = l.presentationLabel || (prod.presentations.length === 1 ? prod.presentations[0].label : '');
-      const k = clave(sab, tam);
+      let k = clave(sab, tam);
+      // vinculado a "Todos los sabores": va en la fila del primer sabor que todavía no tenga producto
+      if (!sab && st.sabores.length){
+        const sb = st.sabores.map(x => x.label).find(sb => !st.filas[clave(sb, tam)]);
+        if (sb !== undefined) k = clave(sb, tam);
+      }
       st.linkeadosAntes.push(String(it.id));
       if (st.filas[k]) return;
       st.filas[k] = { itemId: it.id, nombre: it.nombre || '', nombreAuto: false, codigo: it.codigoBarra || '', mayorista: it.mayorista, venta: it.minorista, stock: it.stockQty || 0, np: !!it.enVenta, pdfSel: it.pdfSel };
