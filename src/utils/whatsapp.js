@@ -1,3 +1,4 @@
+import { visiblePresentation } from "./sizeLabel";
 import { cartItemPromoLabel, itemHasCartDiscount } from "./cartItemPricing";
 
 const CURRENCY_FORMATTER = new Intl.NumberFormat("es-AR", {
@@ -110,7 +111,8 @@ export function buildWhatsAppMessage({
 
   // Productos en letra normal; solo las cuentas van en el ticket (letra de columnas).
   const productLines = items.map((item) => {
-    const name = [String(item.name ?? "").trim(), String(item.presentation ?? "").replace(/\s+/g, "").trim()].filter(Boolean).join(" ");
+    const base = String(item.name ?? "").trim();
+    const name = [base, visiblePresentation(String(item.presentation ?? "").replace(/\s+/g, ""), base)].filter(Boolean).join(" ");
     const promo = itemHasCartDiscount(item) ? ` (${cartItemPromoLabel(item)})` : "";
     return `• ${item.quantity} × ${name} — ${formatPrice(item.unitPrice * item.quantity)}${promo}`;
   });

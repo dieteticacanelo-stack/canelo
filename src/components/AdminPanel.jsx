@@ -1,4 +1,5 @@
 import { Check, ChevronDown, ChevronUp, Pencil, Trash2, Vegan, X } from "lucide-react";
+import { visiblePresentation } from "../utils/sizeLabel";
 import { useEffect, useState } from "react";
 import { fetchOrders } from "../api/orders";
 
@@ -398,7 +399,7 @@ export default function AdminPanel({
                 <ul className="admin-order-lines">
                   {order.items.map((item, index) => (
                     <li key={`${order.id}-${index}`}>
-                      {item.quantity}x {item.productName} ({item.presentationLabel}) —{" "}
+                      {item.quantity}x {item.productName}{visiblePresentation(item.presentationLabel, item.productName) ? ` (${visiblePresentation(item.presentationLabel, item.productName)})` : ""} —{" "}
                       {formatPrice(item.unitPrice * item.quantity)}
                     </li>
                   ))}

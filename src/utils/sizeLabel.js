@@ -18,3 +18,13 @@ export function unitPriceFromLabel(label, price) {
   if (!(qty > 0) || Math.abs(qty - 1) < 1e-9) return null;
   return { price: Math.round(p / qty), unit };
 }
+
+// Tamaño que vale la pena mostrar junto al nombre en pedidos: no "1", "1u", "x1", "unidad", ni si ya está en el nombre.
+export function visiblePresentation(label, name = "") {
+  const t = String(label ?? "").trim();
+  if (!t) return "";
+  if (/^(x\s*)?1\s*(u|un|und|unid|unidad|unidades)?\.?$/i.test(t) || /^(u|un|unidad)$/i.test(t)) return "";
+  const norm = (x) => String(x ?? "").toLowerCase().replace(/\s+/g, "");
+  if (norm(name).includes(norm(t))) return "";
+  return t;
+}
