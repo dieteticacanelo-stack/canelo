@@ -67,6 +67,16 @@ function normalizeWhatsAppCustomer(raw) {
       postalCode: t(raw.postalCode, 10),
       street: t(raw.street, 160),
       apartment: t(raw.apartment, 60),
+      days: t(raw.shippingDays, 40),
+      coordinate: raw.shippingCoordinate === true,
+      // medio de pago que eligió el cliente y cómo se armó el total (se guarda junto al envío, sin tocar la tabla)
+      payment: {
+        label: t(raw.paymentLabel, 40),
+        promo: t(raw.paymentPromo, 120),
+        discount: Math.max(0, Math.round(Number(raw.paymentDiscount) || 0)),
+        surcharge: Math.max(0, Math.round(Number(raw.paymentSurcharge) || 0)),
+        surchargePct: Math.max(0, Math.min(100, Number(raw.paymentSurchargePct) || 0)),
+      },
     },
   };
 }

@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronUp, Pencil, Trash2, Vegan, X } from "lucide-react";
-import { visiblePresentation } from "../utils/sizeLabel";
+import AdminOrderCard from "./AdminOrderCard";
 import { useEffect, useState } from "react";
 import { fetchOrders } from "../api/orders";
 
@@ -360,51 +360,7 @@ export default function AdminPanel({
         {!ordersLoading && orders.length > 0 && (
           <ul className="admin-orders-list">
             {orders.map((order) => (
-              <li key={order.id} className="admin-order-item">
-                <div className="admin-order-header">
-                  <strong>
-                    {order.orderNumber ? <span className="admin-order-number">#{order.orderNumber}</span> : null}
-                    {formatPrice(order.total)}
-                  </strong>
-                  <span>
-                    {new Date(order.createdAt).toLocaleString("es-AR", {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    })}
-                  </span>
-                </div>
-                <p className="admin-order-meta">
-                  <OrderStatusBadge order={order} />
-                  {order.customerName || "Sin nombre"}
-                  {order.customerPhone ? ` · ${order.customerPhone}` : ""}
-                  {order.customerEmail ? ` · ${order.customerEmail}` : ""}
-                  {order.customerDni ? ` · DNI ${order.customerDni}` : ""}
-                </p>
-                {order.shipping && (
-                  <p className="admin-order-shipping">
-                    {order.shipping.method === "delivery" ? (
-                      <>
-                        🚚 <strong>Envío</strong>
-                        {order.shipping.zone ? ` (${order.shipping.zone})` : ""}:{" "}
-                        {[order.shipping.street, order.shipping.apartment].filter(Boolean).join(", ")} —{" "}
-                        {order.shipping.city} ({order.shipping.postalCode}), {order.shipping.province} ·{" "}
-                        {order.shippingCost ? formatPrice(order.shippingCost) : "gratis"}
-                      </>
-                    ) : (
-                      <>🏪 <strong>Retira en el local</strong></>
-                    )}
-                  </p>
-                )}
-                {order.notes && <p className="admin-order-notes">📝 {order.notes}</p>}
-                <ul className="admin-order-lines">
-                  {order.items.map((item, index) => (
-                    <li key={`${order.id}-${index}`}>
-                      {item.quantity}x {item.productName}{visiblePresentation(item.presentationLabel, item.productName) ? ` (${visiblePresentation(item.presentationLabel, item.productName)})` : ""} —{" "}
-                      {formatPrice(item.unitPrice * item.quantity)}
-                    </li>
-                  ))}
-                </ul>
-              </li>
+              <AdminOrderCard key={order.id} order={order} StatusBadge={OrderStatusBadge} />
             ))}
           </ul>
         )}
