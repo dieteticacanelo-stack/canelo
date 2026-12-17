@@ -12246,7 +12246,7 @@ async function apAbrir(itemBase, opts){
     '</div></div></div>' +
     '<div class="ap-s"><div class="ap-t">2 · Tamaños y sabores</div><div style="display:flex;gap:40px;flex-wrap:wrap;">' +
       '<div><label class="l">Tamaños (ej: 250gr, 1kg, 500cc, 1u)</label><div class="ap-chips ap-tams"></div></div>' +
-      '<div><label class="l">Sabores (si tiene) · tocá 📷 para la foto de cada sabor</label><div class="ap-chips ap-sabs"></div></div></div></div>' +
+      '<div><label class="l">Sabores (si tiene) · tocá 📷 para la foto de cada sabor · tocá el nombre para cambiarlo</label><div class="ap-chips ap-sabs"></div></div></div></div>' +
     '<div class="ap-s"><div class="ap-t">3 · Precio, stock y código de cada uno</div><div style="overflow:auto"><table class="ap-tab"><thead><tr><th>En el sistema</th><th>Código de barras</th><th>Mayorista</th><th>Precio venta</th><th>Ganancia</th><th>Stock</th><th>PDF</th><th>Estado</th><th>Web</th></tr></thead><tbody class="ap-filas"></tbody></table></div>' +
       '<div class="ap-nota">El nombre del sistema se arma solo (lo podés cambiar). Si dejás el precio vacío, ese tamaño/sabor no se carga en el sistema. 🌐 azul = en la web está igual · rojo = al guardar se corrige · gris = nuevo.</div></div>' +
     '<div class="ap-f">' + (prod ? '<button type="button" class="ap-btn ap-del" style="color:#B3261E;border-color:#e3b5b1;">🗑 Borrar de la web</button>' : '') + '<div class="ap-msg"></div><div><button type="button" class="ap-btn ap-prev">👀 Vista previa</button> <button type="button" class="ap-btn ap-cancel">Cancelar</button> <button type="button" class="ap-btn ok ap-ok">' + (prod ? '✔ Guardar cambios' : '✔ Agregar producto') + '</button></div></div>';
@@ -12281,7 +12281,23 @@ async function apAbrir(itemBase, opts){
         fi.onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try{ x.foto = await apFotoAchicar(f); alCambiar(); }catch(err){ msg(err.message, true); } };
         c.appendChild(ph); c.appendChild(fi);
       }
-      c.appendChild(document.createTextNode(etiqueta(x)));
+      const tx = document.createElement('span'); tx.textContent = etiqueta(x);
+      if (typeof x === 'object'){
+        // tocar el nombre del sabor para cambiarlo (mantiene la foto, los precios y el vínculo con la web)
+        tx.style.cursor = 'text'; tx.title = 'Tocá para cambiarle el nombre';
+        tx.onclick = () => {
+          const viejo = x.label, nuevo = (prompt('Nuevo nombre del sabor:', viejo) || '').trim();
+          if (!nuevo || nuevo === viejo) return;
+          if (lista.some(o => o !== x && etiqueta(o).toLowerCase() === nuevo.toLowerCase())){ msg('Ya hay un sabor con ese nombre.', true); return; }
+          x.label = nuevo;
+          st.tamanos.concat(st.tamanos.length ? [] : ['']).forEach(t => {
+            const kv = clave(viejo, t), kn = clave(nuevo, t);
+            if (st.filas[kv]){ st.filas[kn] = st.filas[kv]; delete st.filas[kv]; st.filas[kn]._sab = nuevo; if (st.filas[kn].nombreAuto) st.filas[kn].nombre = nombreAuto(nuevo, t); }
+          });
+          alCambiar();
+        };
+      }
+      c.appendChild(tx);
       const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.title = 'Quitar';
       b.onclick = () => { lista.splice(i, 1); alCambiar(); };
       c.appendChild(b); cont.appendChild(c);
