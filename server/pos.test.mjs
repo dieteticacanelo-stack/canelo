@@ -93,3 +93,12 @@ describe("copias de seguridad", () => {
   });
 });
 
+
+it("merge3: borrar gana aunque la base de datos devuelva las claves en otro orden", () => {
+  const base = { activeSheetId: "b", sheets: [{ id: "a", date: "2026-10-15", products: [] }, { id: "b", date: "2026-12-10", products: [{ name: "X", qty: 1 }] }] };
+  const mine = { activeSheetId: "b", sheets: [{ id: "b", date: "2026-12-10", products: [{ name: "X", qty: 1 }] }] };
+  // lo mismo que la base, pero con las claves en otro orden (como lo devuelve jsonb)
+  const theirs = { sheets: [{ date: "2026-10-15", products: [], id: "a" }, { products: [{ qty: 1, name: "X" }], id: "b", date: "2026-12-10" }], activeSheetId: "b" };
+  const out = merge3(base, mine, theirs);
+  assert.deepEqual(out.sheets.map((s) => s.id), ["b"]);
+});

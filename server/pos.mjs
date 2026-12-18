@@ -47,8 +47,21 @@ export class PosError extends Error {
 // ---------------------------------------------------------------------------
 // Mezcla (lógica pura, testeable)
 
+// Compara contenido sin importar el orden de los campos: la base de datos (jsonb) guarda las claves
+// en otro orden que la PC, y comparar el texto tal cual hacía creer que "la otra PC lo cambió"
+// (eso revivía cosas borradas y mezclaba de más).
+function canon(v) {
+  if (Array.isArray(v)) return v.map(canon);
+  if (v !== null && typeof v === "object") {
+    const out = {};
+    for (const k of Object.keys(v).sort()) if (v[k] !== undefined) out[k] = canon(v[k]);
+    return out;
+  }
+  return v;
+}
 function same(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
+  if (a === b) return true;
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 }
 
 function isPlainObject(v) {
