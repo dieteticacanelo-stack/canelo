@@ -382,6 +382,8 @@
   .fc-vh.off{ background:#eee; border-color:#bbb; color:#888; text-decoration:line-through; }
   .fc-vh input{ margin:0; }
   .fc-pz.off{ opacity:.4; background:#EEE; }
+  .fc-pz .pnv{ display:block; margin:3px 0 2px; font-size:11px; line-height:1.25; font-weight:900; color:#fff; background:#E8760C; border-radius:6px; padding:2px 4px; }
+  .fc-chgbar .nv{ background:#E8760C; color:#fff; border:none; }
   .fc-pz.off b{ text-decoration:line-through; }
   .fc-row.lbad{ border-left-color:#C0392B; background:#FFF7F6; outline:2px solid #C0392B; }
   .fc-pz small{ display:block; color:#7B1E3A; font-weight:800; font-size:11px; } .fc-pz b{ display:block; font-size:17px; color:#5E1429; } .fc-pz em{ display:block; font-style:normal; font-size:11px; font-weight:700; color:#0F5A23; min-height:13px; } .fc-pz em.neg{ color:#C0392B; }
@@ -9198,7 +9200,7 @@ function fcPdfDetectar(auto){
     if (!(base > 0)) return;                                   // sin precio anterior no hay "cambio" (para eso está "Traer mayoristas del PDF")
     if (Math.abs(k.v - base) >= 0.01){
       const de = p.cambio ? p.cambio.de : base;
-      p.cambio = { de, a: k.v, lista: fcPdf.fecha || fcPdf.nombre };
+      p.cambio = { de, a: k.v, lista: fcPdf.fecha || fcPdf.nombre, kg: p.cambio && p.cambio.kg > 0 ? p.cambio.kg : fcKg(p) };
       if (Math.abs(k.v - de) < 0.01) delete p.cambio;
       if (auto){ p.may = k.v; p.pdfPrecio = k.v; }
     } else { p.pdfPrecio = k.v; if (p.cambio && Math.abs(p.cambio.a - k.v) >= 0.01) delete p.cambio; }
@@ -9207,11 +9209,21 @@ function fcPdfDetectar(auto){
   return { cam, sinOpcion };
 }
 function fcContarCambios(cat){ return fracc.prods.filter(p => p.cambio && (!cat || p.cat === cat)).length; }
+// Precio de venta del kilo sugerido cuando cambió el mayorista: mismo % de aumento, redondeado a $100
+function fcKgSugerido(p){
+  const c = p.cambio; if (!c || !(c.de > 0) || fcMay(p) !== c.a) return 0;
+  const kg = fcKg(p), base = c.kg > 0 ? c.kg : kg;
+  if (!(kg > 0) || Math.round(kg) !== Math.round(base)) return 0;   // ya cambiaste el precio a mano
+  const n = Math.round(base * c.a / c.de / 100) * 100;
+  return n > 0 && n !== Math.round(kg) ? n : 0;
+}
 function fcBarraCambio(p){
   const c = p.cambio, dif = c.a - c.de, pct = c.de > 0 ? dif / c.de * 100 : 0;
   const d = document.createElement('div'); d.className = 'fc-chgbar';
   d.innerHTML = '<span class="ct">' + (dif > 0 ? '▲ SUBIÓ' : '▼ BAJÓ') + '</span><span>El mayorista cambió en el PDF (' + escHtml(c.lista) + (fcMay(p) === c.a ? ', ya actualizado' : '') + '): <b>' + fmt(c.de) + '</b> → <b>' + fmt(c.a) + '</b> (' + (dif > 0 ? '+' : '−') + fmt(Math.abs(dif)) + ' · ' + (dif > 0 ? '+' : '−') + formatEsAR(Math.abs(pct)) + ' %)</span>' +
-    (fcMay(p) === c.a ? '<button type="button" class="ig">✔ Visto</button>' : '<button type="button" class="ap">Aplicar ' + fmt(c.a) + '</button><button type="button" class="ig">Dejar como está</button>');
+    (fcMay(p) === c.a ? (fcKgSugerido(p) ? '<span>Precio del kilo: <b>' + fmt(fcKg(p)) + '</b> → precio nuevo <b>' + fmt(fcKgSugerido(p)) + '</b></span><button type="button" class="nv">Actualizar a los precios nuevos</button><button type="button" class="ig">Mantener mis precios</button>' : '<button type="button" class="ig">✔ Visto</button>') : '<button type="button" class="ap">Aplicar ' + fmt(c.a) + '</button><button type="button" class="ig">Dejar como está</button>');
+  const bnv = d.querySelector('.nv');
+  if (bnv) bnv.addEventListener('click', () => { const n = fcKgSugerido(p); if (!n) return; snapshot(); p.kg = n; p.pdfPrecio = c.a; delete p.cambio; fcGuardar(); fcRender(); fcMensaje('✅ "' + p.nombre + '": precio del kilo ' + fmt(n) + '. Revisá y confirmá para pasar los precios a la lista.'); fcPasar([p]); });
   const bap = d.querySelector('.ap'); if (bap) bap.addEventListener('click', () => { snapshot(); fcAplicarPdf(p, c.a); fcGuardar(); fcRender(); fcMensaje('✅ Mayorista de "' + p.nombre + '" actualizado a ' + fmt(c.a) + '.'); });
   d.querySelector('.ig').addEventListener('click', () => { snapshot(); p.pdfPrecio = c.a; delete p.cambio; fcGuardar(); fcRender(); });
   return d;
@@ -9412,6 +9424,9 @@ function fcPintarFila(r){
     st.textContent = el.estado === 'sin' ? '' : ce.e === 'ok' ? '✔ coincide' : ce.e === 'err' ? '✖ en la lista: ' + (ce.lista == null ? 'sin precio' : fmt(ce.lista)) : ce.e === 'off' ? 'no se compara' : 'no está en lista';
     z.classList.toggle('off', fcOff(p.cat, i));
     z.querySelector('b').textContent = fcKg(p) > 0 ? fmt(fcPrecio(p, i)) : '—';
+    { const kn = fcKgSugerido(p); let nv = z.querySelector('.pnv');
+      if (kn && !fcOff(p.cat, i)){ if (!nv){ nv = document.createElement('span'); nv.className = 'pnv'; z.insertBefore(nv, z.querySelector('em')); } nv.innerHTML = 'Precio nuevo<br>' + fmt(fcPrecio(p, i, kn)); }
+      else if (nv) nv.remove(); }
     const em = z.querySelector('em'); em.textContent = gan == null ? '' : 'gan. ' + fmt(gan); em.className = gan != null && gan < 0 ? 'neg' : '';
   });
 }
