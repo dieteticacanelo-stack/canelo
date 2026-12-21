@@ -6051,6 +6051,7 @@ function renderTicketsPanel(ventasHoy){
     edit.addEventListener('click', () => {
       if (ticketEditando !== t.numero && !ticketEditable()) return;
       ticketEditando = (ticketEditando === t.numero) ? null : t.numero;
+      if (ticketEditando) ticketEditGuardarCopia(ticketEditando); else ticketEditBackup = null;
       renderVentas();
     });
     row.appendChild(edit);
@@ -6096,12 +6097,34 @@ function ajustarStockLinea(v, deltaUnidades){
   const actual = (typeof destino.stockQty === 'number' && !isNaN(destino.stockQty)) ? destino.stockQty : 0;
   destino.stockQty = actual + cant;
   stockRefrescar([destino]);
+  if (ticketEditBackup && v.ticketNumero === ticketEditBackup.numero) ticketEditBackup.log.push({ nombre: v.nombre, tipoVenta: v.tipoVenta, delta: deltaUnidades });
   return true;
 }
 function reponerStockDeLinea(v){ return ajustarStockLinea(v, v.cantidad); }
 
 // ===== Editar un ticket ya emitido =====
 let ticketEditando = null;
+// Copia del ticket al empezar a editarlo, para poder Cancelar (y el stock que se movió mientras tanto)
+let ticketEditBackup = null;
+function ticketEditGuardarCopia(numero){
+  const idx = ventas.findIndex(v => v.ticketNumero === numero);
+  ticketEditBackup = { numero, idx, lineas: JSON.parse(JSON.stringify(ventas.filter(v => v.ticketNumero === numero))), log: [] };
+}
+function ticketEditCancelar(){
+  const b = ticketEditBackup; if (!b) { ticketEditando = null; renderVentas(); return; }
+  snapshot();
+  ticketEditBackup = null;
+  for (let i = b.log.length - 1; i >= 0; i--) ajustarStockLinea({ nombre: b.log[i].nombre, tipoVenta: b.log[i].tipoVenta }, -b.log[i].delta);
+  const resto = ventas.filter(v => v.ticketNumero !== b.numero);
+  const pos = b.idx >= 0 ? Math.min(b.idx, resto.length) : resto.length;
+  resto.splice(pos, 0, ...b.lineas);
+  ventas = resto;
+  ticketEditando = null;
+  scheduleSave(); renderVentas(); try{ render(); }catch(e){}
+  mostrarErrorTicket('');
+  const msg = document.getElementById('ventaSuccessMsg');
+  if (msg){ msg.textContent = '↩ Se cancelaron los cambios del ticket #' + formatNumeroTicket(b.numero) + '. Quedó como estaba.'; msg.style.color = ''; msg.style.display = 'block'; }
+}
 
 function descuentoGeneralDe(lineas){
   const l0 = lineas[0] || {};
@@ -6383,8 +6406,12 @@ function crearEditorTicket(numero){
       const cambio = !pm || pm.m1 !== cf.m1 || pm.m2 !== cf.m2 || !!pm.rec1 !== cf.rec1 || !!pm.rec2 !== cf.rec2 || (pm.descA || 'todo') !== cf.descA || Math.abs((+(pm.paga1 !== undefined ? pm.paga1 : pm.monto1) || 0) - (parsePrice(ta.value) || 0)) > 0.009;
       if (cambio && !ticketCambiarMedioMixto(numero, cf)) return;
     } else if (seM.value !== medioInicial && ticketEditable()) ticketCambiarMedio(numero, seM.value);
-    ticketEditando = null; renderVentas();
+    ticketEditando = null; ticketEditBackup = null; renderVentas();
   });
+  const bCan = document.createElement('button'); bCan.className = 'btn-ghost'; bCan.type = 'button'; bCan.style.cssText = 'margin-left:auto;'; bCan.textContent = 'Cancelar';
+  bCan.addEventListener('click', ticketEditCancelar);
+  bOk.style.marginLeft = '8px';
+  ft.appendChild(bCan);
   ft.appendChild(bOk);
   box.appendChild(ft);
   return box;
