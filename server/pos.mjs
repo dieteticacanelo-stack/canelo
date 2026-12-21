@@ -31,6 +31,7 @@ export const POS_COLLECTIONS = {
   pedidos: "single",
   pedidoMa: "single",
   giftcards: "single",
+  histPrecios: "single",
 };
 
 // campos que se SUMAN cuando las dos PC los cambian (ventas en paralelo)

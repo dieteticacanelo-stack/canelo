@@ -7101,7 +7101,7 @@ document.getElementById('saveFileBtn').addEventListener('click', () => {
       alert('No hay nada para guardar todavía.');
       return;
     }
-    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })() }, null, 2);
+    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })() }, null, 2);
     const blob = new Blob([data], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7199,6 +7199,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
       if (!Array.isArray(parsed) && parsed.recargos && typeof parsed.recargos === 'object') recargos = { debito: parsed.recargos.debito || '', credito: parsed.recargos.credito || '', transferencia: parsed.recargos.transferencia || '', qr: parsed.recargos.qr || '' };
       if (!Array.isArray(parsed) && parsed.fraccion && Array.isArray(parsed.fraccion.prods)){ fracc = fcNormalizar(parsed.fraccion); }
       if (!Array.isArray(parsed) && parsed.giftcards && Array.isArray(parsed.giftcards.lista)){ try{ localStorage.setItem('canelo_giftcards_v1', JSON.stringify(parsed.giftcards)); }catch(e){} }
+      if (!Array.isArray(parsed) && parsed.histPrecios && Array.isArray(parsed.histPrecios.lista)){ try{ localStorage.setItem('canelo_hist_precios_v1', JSON.stringify(parsed.histPrecios)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidoMa && typeof parsed.pedidoMa === 'object'){ try{ localStorage.setItem('canelo_pedido_ma_v1', JSON.stringify(parsed.pedidoMa)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidos && Array.isArray(parsed.pedidos.sheets)){ try{ localStorage.setItem('pedidos-hojas', JSON.stringify(parsed.pedidos)); pedRecargar(); }catch(e){} }
       if (!Array.isArray(parsed)) cajaDia = (parsed.cajaDia && typeof parsed.cajaDia === 'object' && !Array.isArray(parsed.cajaDia)) ? parsed.cajaDia : {};
@@ -9027,17 +9028,30 @@ function lpAplicarUno(it){
   else it.mayCambio = { de, a: c.a, pct: (c.a - de) / de * 100, lista: (fcPdf && (fcPdf.fecha || fcPdf.nombre)) || '' };
   return true;
 }
+// ===== Historial de precios del mayorista (lista de precios), se anota al subir el PDF =====
+const HP_KEY = 'canelo_hist_precios_v1';
+function hpLeer(){ try{ const d = JSON.parse(localStorage.getItem(HP_KEY) || 'null'); if (d && Array.isArray(d.lista)) return d; }catch(e){} return { lista: [] }; }
+function hpAnotar(nuevos){
+  if (!nuevos.length) return;
+  const d = hpLeer(); d.lista = d.lista.concat(nuevos);
+  if (d.lista.length > 6000) d.lista = d.lista.slice(d.lista.length - 6000);
+  try{ localStorage.setItem(HP_KEY, JSON.stringify(d)); }catch(e){}
+  try{ nubeProgramar(800); }catch(e){}
+}
 function lpAplicarPDF(){
-  let n = 0;
+  let n = 0; const hist = [], t = Date.now(), lista = (fcPdf && (fcPdf.fecha || fcPdf.nombre)) || '';
   items.forEach(it => {
     if (!(parsePrice(it.mayorista) > 0)){ if (lpAplicarUno(it)) n++; return; }
     const c = lpCambio(it); if (!c) return;
+    const ant = parsePrice(it.mayorista);
+    if (ant > 0 && Math.abs(c.a - ant) >= 0.01) hist.push({ id: 'p_' + t + '_' + hist.length + '_' + Math.random().toString(36).slice(2, 5), t, iid: String(it.id || ''), prod: String(it.nombre || ''), de: Math.round(ant * 100) / 100, a: Math.round(c.a * 100) / 100, lista });
     const de = it.mayCambio ? it.mayCambio.de : c.de;
     it.mayorista = c.a;
     if (Math.abs(c.a - de) < 0.01) delete it.mayCambio;
     else it.mayCambio = { de, a: c.a, pct: (c.a - de) / de * 100, lista: (fcPdf && (fcPdf.fecha || fcPdf.nombre)) || '' };
     n++;
   });
+  hpAnotar(hist);
   return n;
 }
 function lpMarcado(it){ return !!(it.mayCambio && Math.abs(it.mayCambio.pct || 0) >= lpUmbral); }
@@ -12661,7 +12675,8 @@ const NUBE_COLS = {
   fraccion:     ['lista_precios_fracc_v1', 'single'],
   pedidos:      ['pedidos-hojas', 'single'],
   pedidoMa:     ['canelo_pedido_ma_v1', 'single'],
-  giftcards:    ['canelo_giftcards_v1', 'single']
+  giftcards:    ['canelo_giftcards_v1', 'single'],
+  histPrecios:  ['canelo_hist_precios_v1', 'single']
 };
 const NUBE_INTERVALO = 10000;
 const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
@@ -13178,6 +13193,31 @@ try{
       '<div><b style="color:#1B2430">' + t('statDiff') + '</b>Ganancia total</div></div>' + nota);
   });
 
+  const histPreciosBtn = item('menuHistPrecios', '🕘 Historial de precios', '', '', () => {
+    const d = hpLeer().lista.slice().sort((a, b) => b.t - a.t);
+    const z = n => String(n).padStart(2, '0');
+    const fh = t => { const x = new Date(t); return z(x.getDate()) + '/' + z(x.getMonth() + 1) + '/' + x.getFullYear(); };
+    const box = document.createElement('div');
+    box.innerHTML = '<p style="font-size:13px;color:#5A6472;margin:0 0 10px;">Cada vez que subís el PDF del mayorista, queda anotado qué productos cambiaron de precio de costo.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><input type="text" class="hq" placeholder="Buscar producto…" style="flex:1;min-width:180px;padding:8px 10px;border:2px solid #E3D3D3;border-radius:8px;">' +
+      '<select class="hf" style="padding:8px;border:2px solid #E3D3D3;border-radius:8px;"><option value="">Subas y bajas</option><option value="s">Solo subas</option><option value="b">Solo bajas</option></select></div>' +
+      '<div class="hr" style="font-size:13px;margin-bottom:8px;"></div>' +
+      '<div style="max-height:58vh;overflow:auto;"><table class="pv-tabla" style="width:100%;"><thead><tr><th>Fecha</th><th>Producto</th><th>Mayorista</th><th>Cambio</th></tr></thead><tbody></tbody></table></div>';
+    const v = ventana('🕘 Historial de precios', box);
+    v.m.style.maxWidth = '820px'; v.m.style.width = '95vw';
+    const tb = box.querySelector('tbody'), q = box.querySelector('.hq'), f = box.querySelector('.hf'), res = box.querySelector('.hr');
+    const pintar = () => {
+      const k = normalizeText(q.value || '').trim(), modo = f.value;
+      const l = d.filter(x => (!k || normalizeText(x.prod).includes(k)) && (!modo || (modo === 's' ? x.a > x.de : x.a < x.de)));
+      const sub = l.filter(x => x.a > x.de).length, baj = l.filter(x => x.a < x.de).length;
+      res.innerHTML = l.length ? '<b>' + l.length + '</b> cambio' + (l.length === 1 ? '' : 's') + ' · <span style="color:#C0392B;">▲ ' + sub + ' subieron</span> · <span style="color:#1E7B45;">▼ ' + baj + ' bajaron</span>' : '';
+      tb.innerHTML = l.length ? l.slice(0, 800).map(x => { const dif = x.a - x.de, pct = x.de > 0 ? dif / x.de * 100 : 0, up = dif > 0;
+        return '<tr><td>' + fh(x.t) + (x.lista ? '<br><small style="color:#888;">PDF ' + escHtml(x.lista) + '</small>' : '') + '</td><td><b>' + escHtml(x.prod) + '</b></td><td>' + fmt(x.de) + ' → ' + fmt(x.a) + '</td><td style="color:' + (up ? '#C0392B' : '#1E7B45') + ';font-weight:800;white-space:nowrap;">' + (up ? '▲ +' : '▼ −') + fmt(Math.abs(dif)) + '<br><small>' + (up ? '+' : '−') + Math.abs(pct).toFixed(1).replace('.', ',') + ' %</small></td></tr>'; }).join('')
+        : '<tr><td colspan="4" style="color:#777;">' + (d.length ? 'No hay cambios con ese filtro.' : 'Todavía no hay cambios anotados. Se empiezan a anotar desde el próximo PDF que subas.') + '</td></tr>';
+    };
+    q.addEventListener('input', pintar); f.addEventListener('change', pintar); pintar();
+  });
+
   function abrirLocal(foco){
     const f = $('tiendaForm');
     prestar(f, foco ? '🌐 Conexión con la web' : '⚙ Datos del local y ticketera', v => {
@@ -13227,7 +13267,7 @@ try{
     titulo('DÍA A DÍA'), $('toggleVentas'), $('toggleCaja'), $('cardLista'),
     titulo('PRODUCTOS Y COMPRAS'), pdfBtn, $('toggleFracc'), $('toggleMix'), $('togglePedidos'),
     titulo('PROMOS Y CLIENTES'), promosBtn, $('toggleSorteo'), $('toggleSponsors'),
-    titulo('NÚMEROS'), $('toggleMasVendidos'), gananciaBtn,
+    titulo('NÚMEROS'), $('toggleMasVendidos'), gananciaBtn, histPreciosBtn,
     titulo('CONFIGURACIÓN'), localBtn, webBtn, usuariosBtn, archivoBtn, salirBtn,
     split
   ];
