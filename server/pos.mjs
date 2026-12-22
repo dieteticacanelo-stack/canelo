@@ -340,7 +340,10 @@ export async function pushChanges(changes, user) {
   const sql = getSql();
   await ensurePosTables(sql);
   const out = [];
+  // Vercel corta a los 15 s: si se acerca el límite, devolvemos lo que ya se guardó y la PC manda el resto en el próximo envío
+  const t0 = Date.now();
   for (const ch of changes) {
+    if (Date.now() - t0 > 9000) break;
     if (!validChange(ch)) continue;
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const [existing] = await sql`SELECT data, deleted, rev FROM pos_records WHERE collection = ${ch.c} AND rid = ${ch.id}`;

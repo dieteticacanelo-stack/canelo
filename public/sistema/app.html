@@ -13104,8 +13104,10 @@ async function nubeEnviar(){
   });
   if (!cambios.length) return false;
   let aplicar = false;
-  for (let i = 0; i < cambios.length; i += 300){
-    const parte = cambios.slice(i, i + 300);
+  // de a poco: cada cambio es una consulta a la base y la nube corta a los 15 s
+  const LOTE = 40;
+  for (let i = 0; i < cambios.length; i += LOTE){
+    const parte = cambios.slice(i, i + LOTE);
     const d = await nubeFetch('/api/pos/push', { method: 'POST', body: JSON.stringify({ changes: parte }) });
     const b2 = nubeLeerBase();
     (d.records || []).forEach(r => {
