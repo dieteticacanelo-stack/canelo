@@ -13178,8 +13178,11 @@ async function nubeCiclo(){
   if (nubeOcupadoEditando()){ nubeProgramar(1500); return; }
   nubeOcupada = true; nubeBadge('trabajando');
   try{
+    let paso = 'subir';
     const hayMezcla = await nubeEnviar();
+    paso = 'traer'; window.__nubePaso = paso;
     await nubeTraer();
+    paso = 'mezclar'; window.__nubePaso = paso;
     if (hayMezcla){
       // lo mezclado (por ejemplo el stock con ventas de la otra PC) se aplica en pantalla
       const base = nubeLeerBase(), tocadas = {};
@@ -13196,11 +13199,14 @@ async function nubeCiclo(){
     try{ if (!window.__nubeGuardadoPendiente) hasUnsavedFileChanges = false; }catch(e){}
   }catch(err){
     nubeError = (err && err.message) ? err.message : String(err);
+    nubeErrorDetalle = new Date().toLocaleTimeString('es-AR') + ' · al ' + (window.__nubePaso || 'subir') + ': ' + nubeError;
+    window.__nubePaso = '';
   }finally{
     nubeOcupada = false; nubeBadge();
   }
 }
 
+let nubeErrorDetalle = '';
 function nubeProgramar(demora){
   clearTimeout(nubeTimer);
   nubeTimer = setTimeout(nubeCiclo, demora === undefined ? 800 : demora);
@@ -13213,6 +13219,7 @@ function nubeBadge(estado){
   if (nubeError){
     b.style.background = '#fdecea'; b.style.color = '#b3261e'; b.style.borderColor = '#b3261e';
     b.textContent = '⚠ Nube sin conexión: se guarda acá y se sube después';
+    b.title = 'Motivo: ' + (nubeErrorDetalle || nubeError) + ' — tocá para ver opciones';
     return;
   }
   b.style.background = '#e6f6ea'; b.style.color = '#1e7a34'; b.style.borderColor = '#1e7a34';
@@ -13286,7 +13293,7 @@ function nubeMenu(){
       location.replace('/sistema/');
     }
   }]);
-  const r = prompt('Nube — ' + (localStorage.getItem('canelo_pos_user') || '') + '\n\n' + acciones.map((a, i) => (i + 1) + ') ' + a[0]).join('\n') + '\n\nEscribí el número:');
+  const r = prompt('Nube — ' + (localStorage.getItem('canelo_pos_user') || '') + (nubeError && nubeErrorDetalle ? '\n⚠ Motivo del error: ' + nubeErrorDetalle : '') + '\n\n' + acciones.map((a, i) => (i + 1) + ') ' + a[0]).join('\n') + '\n\nEscribí el número:');
   if (r === null) return;
   const elegida = acciones[parseInt(r.trim(), 10) - 1];
   if (elegida) elegida[1]();
