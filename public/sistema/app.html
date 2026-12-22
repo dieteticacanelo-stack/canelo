@@ -6011,8 +6011,32 @@ function cerrarCaja(){
     efectivoApertura: rr.ap, efectivoAgregado: rr.iTot, gastosEfectivo: rr.gTot, gastosLocal: rr.gLocal, gananciaNeta: totalGanancia - rr.gLocal,
     cobrosApp: JSON.parse(JSON.stringify(rr.d.cobros || {})), cobrosSistema: rr.medios
   };
+  const nPas = pasarPendientes(fechaSeleccionada, diaMas(fechaSeleccionada, 1));
   scheduleSave();
   renderVentas();
+  if (nPas){ const msg = document.getElementById('ventaSuccessMsg'); if (msg){ msg.textContent = '↪ Las ventas que quedaron sin cobrar (' + nPas.v + ') pasaron al ' + formatFechaLarga(diaMas(fechaSeleccionada, 1)) + '.'; msg.style.color = ''; msg.style.display = 'block'; } }
+}
+// Fecha + n días (YYYY-MM-DD)
+function diaMas(f, n){ const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// Ventas sin cobrar (todavía en el carrito) de un día ya cerrado: pasan a otro día. Devuelve { v: ventas, l: líneas } o null.
+function pasarPendientes(desde, hasta){
+  const L = ventas.filter(v => !v.ticketNumero && (v.fecha || todayISO()) === desde);
+  if (!L.length) return null;
+  const slots = [...new Set(L.map(v => slotDe(v)))];
+  // si ese día ya tiene ventas abiertas con el mismo número, se renumeran para no mezclarlas
+  const usados = new Set(ventas.filter(v => !v.ticketNumero && (v.fecha || todayISO()) === hasta).map(v => slotDe(v)));
+  const mapa = {}; let sig = 1;
+  slots.forEach(sl => { if (!usados.has(sl)){ mapa[sl] = sl; usados.add(sl); } else { while (usados.has(sig)) sig++; mapa[sl] = sig; usados.add(sig); } });
+  L.forEach(v => { v.fecha = hasta; v.ventaSlot = mapa[slotDe(v)]; });
+  return { v: slots.length, l: L.length };
+}
+// Al abrir el sistema: lo que quedó sin cobrar en días con la caja cerrada pasa a hoy
+function pasarPendientesViejos(){
+  const hoy = todayISO(); let n = 0;
+  const dias = [...new Set(ventas.filter(v => !v.ticketNumero && (v.fecha || hoy) < hoy && arqueos[v.fecha || hoy]).map(v => v.fecha || hoy))];
+  dias.forEach(f => { const r = pasarPendientes(f, hoy); if (r) n += r.l; });
+  if (n){ scheduleSave(); try{ renderVentas(); }catch(e){} }
+  return n;
 }
 
 function reabrirCaja(){
@@ -10243,6 +10267,7 @@ document.getElementById('bloquearAhoraBtn').addEventListener('click', () => {
 pintarCandados();
 
 load();
+setTimeout(() => { try{ pasarPendientesViejos(); }catch(e){} }, 3000);
 pintarCandados();
 renderSorteo();
 try{ renderOfertas(); }catch(e){}
