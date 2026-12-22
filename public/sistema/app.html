@@ -2331,6 +2331,7 @@ function refreshDuplicateChecks(){
 function fmt(n){
   if (isNaN(n)) return "$0";
   const r = Math.round(n * 100) / 100;
+  if (r === 0) return "$0";   // evita "$-0"
   if (Number.isInteger(r)) return "$" + r.toLocaleString('es-AR');
   return "$" + r.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -3551,7 +3552,7 @@ function actualizarVuelto(){
     const x = mixtoMontos(totalVentaActual);
     if (x && (x.m1 === 'efectivo' || x.m2 === 'efectivo')){ const ef = x.m1 === 'efectivo' ? x.a : x.b; if (!isNaN(ef) && ef > 0) objetivo = ef; }
   }catch(e){}
-  const dif = pagado - objetivo;
+  const dif = Math.round((pagado - objetivo) * 100) / 100;
   if (dif < 0){
     lbl.textContent = 'Falta';
     num.textContent = fmt(-dif);
@@ -3986,7 +3987,7 @@ function renderVentas(){
     arqueoAbierto.style.display = 'none';
     arqueoCerrado.style.display = 'flex';
     document.getElementById('arqueoEfectivo').textContent = fmt(arqueo.efectivoContado);
-    const dif = arqueo.diferencia;
+    const dif = Math.round((arqueo.diferencia || 0) * 100) / 100;
     const difEl = document.getElementById('arqueoDiferencia');
     difEl.textContent = fmt(dif);
     difEl.style.color = dif === 0 ? '#2B6E63' : (dif > 0 ? '#2B6E63' : '#C4432B');
@@ -7050,7 +7051,7 @@ function descargarPdfDelDia(){
     if (arqueo.efectivoAgregado > 0){ doc.text('Efectivo agregado durante el día: ' + fmt(arqueo.efectivoAgregado), 14, y); y += 7; }
     doc.text('Efectivo contado: ' + fmt(arqueo.efectivoContado), 14, y);
     y += 7;
-    const dif = arqueo.diferencia;
+    const dif = Math.round((arqueo.diferencia || 0) * 100) / 100;
     const difTxt = dif === 0 ? 'Caja exacta' : (dif > 0 ? 'Sobran ' + fmt(dif) : 'Faltan ' + fmt(Math.abs(dif)));
     doc.text('Diferencia: ' + difTxt, 14, y);
     y += 7;
@@ -7533,7 +7534,7 @@ function renderCaja(){
     celda(String(r.cant)); celda(fmt(r.ing)); celda(fmt(r.gan));
     if (r.a){
       celda(fmt(r.a.esperadoEfectivo != null ? r.a.esperadoEfectivo : r.ing)); celda(fmt(r.a.efectivoContado));
-      const dif = r.a.diferencia || 0; const td = celda(dif > 0 ? '+' + fmt(dif) : fmt(dif)); td.style.color = dif < 0 ? '#C0392B' : '#1E7B3A'; td.style.fontWeight = '700';
+      const dif = Math.round((r.a.diferencia || 0) * 100) / 100; const td = celda(dif > 0 ? '+' + fmt(dif) : fmt(dif)); td.style.color = dif < 0 ? '#C0392B' : '#1E7B3A'; td.style.fontWeight = '700';
       const te = document.createElement('td'); const pill = document.createElement('span'); pill.className = 'cj-pill ' + (dif === 0 ? 'ok' : (dif > 0 ? 'ok' : 'mal'));
       pill.textContent = dif === 0 ? 'Exacta' : (dif > 0 ? 'Sobran' : 'Faltan'); te.appendChild(pill); tr.appendChild(te);
     } else {
@@ -8464,7 +8465,7 @@ function renderEfectivoDia(){
     inp.disabled = cerrado;
     const dc = tr.querySelector('.dif'), txt = String(d.cobros[m] || '').trim();
     if (!txt){ dc.textContent = sis > 0 ? 'Falta confirmar' : '—'; dc.style.color = sis > 0 ? '#8A5A00' : ''; }
-    else { const dif = cdNum(txt) - sis; dc.textContent = dif === 0 ? '✔ Coincide' : (dif > 0 ? '+' + fmt(dif) : fmt(dif)); dc.style.color = dif === 0 ? '#1E7B3A' : '#C0392B'; dc.style.fontWeight = '700'; }
+    else { const dif = Math.round((cdNum(txt) - sis) * 100) / 100; dc.textContent = dif === 0 ? '✔ Coincide' : (dif > 0 ? '+' + fmt(dif) : fmt(dif)); dc.style.color = dif === 0 ? '#1E7B3A' : '#C0392B'; dc.style.fontWeight = '700'; }
   });
   try{ renderEfectivoVentas(r, d, cerrado, prev); }catch(e){}
   document.getElementById('aqNGan').textContent = fmt(r.gan);
