@@ -6452,7 +6452,16 @@ function crearEditorTicket(numero){
   box.appendChild(fx); verFx();
 
   const ft = document.createElement('div'); ft.className = 'te-fila';
-  const tot = document.createElement('b'); tot.textContent = 'Total del ticket: ' + fmt(lineas.reduce((s, v) => s + ingresoNeto(v), 0)); tot.style.fontSize = '16px'; ft.appendChild(tot);
+  const totAct = Math.round(lineas.reduce((s, v) => s + ingresoNeto(v), 0) * 100) / 100;
+  const tot = document.createElement('div'); tot.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+  tot.innerHTML = '<b style="font-size:16px;">Total cobrado: $</b><input type="text" inputmode="decimal" class="tc-in" style="width:130px;font-size:16px;font-weight:800;padding:6px 8px;border:2px solid #2B6E63;border-radius:8px;"><button type="button" class="btn-ghost tc-ok" style="display:none;">Cambiar total</button><small class="tc-nota" style="color:#5A6472;"></small>';
+  const tcIn = tot.querySelector('.tc-in'), tcOk = tot.querySelector('.tc-ok'), tcNota = tot.querySelector('.tc-nota');
+  tcIn.value = formatEsAR(totAct);
+  const tcVer = () => { const n = parsePrice(tcIn.value), cambia = !isNaN(n) && n >= 0 && Math.abs(n - totAct) >= 0.01; tcOk.style.display = cambia ? '' : 'none'; tcNota.textContent = cambia ? (n < totAct ? 'Se resta ' + fmt(totAct - n) : 'Se suma ' + fmt(n - totAct)) + ' (no se muestra en el ticket)' : ''; };
+  const tcAplicar = () => { const n = parsePrice(tcIn.value); if (isNaN(n) || n < 0 || Math.abs(n - totAct) < 0.01) return; ticketCambiarTotal(numero, n); };
+  tcIn.addEventListener('input', tcVer); tcIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); tcAplicar(); } });
+  tcOk.addEventListener('click', tcAplicar);
+  ft.appendChild(tot);
   const bOk = document.createElement('button'); bOk.className = 'btn-add'; bOk.style.cssText = 'background:#1B2430;margin-left:auto;'; bOk.textContent = 'Listo';
   bOk.addEventListener('click', () => {
     if (seM.value === 'mixto'){
@@ -6764,9 +6773,28 @@ async function qzEnviar(bytes){
 }
 // Lo que marcaste para NO mostrar en el ticket (sumar/restar a mano) se reparte en los precios de los productos,
 // así el ticket suma bien y el total es lo que realmente cobraste.
+// Cambia el total cobrado de un ticket ya registrado: la diferencia se reparte entre las líneas como ajuste (no se muestra en el ticket)
+function ticketCambiarTotal(numero, nuevo){
+  const L = ventas.filter(v => v.ticketNumero === numero); if (!L.length) return;
+  const act = L.reduce((t, v) => t + ingresoNeto(v), 0), dif = Math.round((act - nuevo) * 100) / 100;
+  if (Math.abs(dif) < 0.01) return;
+  snapshot();
+  const base = L.reduce((t, v) => t + Math.max(0, ingresoNeto(v)), 0);
+  let ac = 0;
+  L.forEach((v, i) => {
+    const p = i === L.length - 1 ? Math.round((dif - ac) * 100) / 100 : Math.round(dif * (base > 0 ? Math.max(0, ingresoNeto(v)) / base : 1 / L.length) * 100) / 100;
+    ac += p;
+    v.descuentoLinea = Math.round(((v.descuentoLinea || 0) + p) * 100) / 100;
+    v.restaOcultaLinea = Math.round(((+v.restaOcultaLinea || 0) + p) * 100) / 100;
+    if (!v.restaOcultaLinea) delete v.restaOcultaLinea;
+  });
+  scheduleSave(); renderVentas(); try{ render(); }catch(e){}
+  const msg = document.getElementById('ventaSuccessMsg');
+  if (msg){ msg.textContent = '✅ Ticket #' + formatNumeroTicket(numero) + ': total cobrado ' + fmt(act) + ' → ' + fmt(nuevo) + '. Ya figura así en Caja.'; msg.style.color = ''; msg.style.display = 'block'; }
+}
 function lineasParaTicket(lineas){
   const L = (lineas || []).map(v => Object.assign({}, v));
-  L.forEach(v => { const r = +v.restaOcultaLinea || 0; if (r > 0){ v.ingresoLinea = Math.max(0, (v.ingresoLinea || 0) - r); v.descuentoLinea = Math.max(0, (v.descuentoLinea || 0) - r); } });
+  L.forEach(v => { const r = +v.restaOcultaLinea || 0; if (r){ v.ingresoLinea = Math.max(0, (v.ingresoLinea || 0) - r); v.descuentoLinea = (v.descuentoLinea || 0) - r; if (Math.abs(v.descuentoLinea) < 0.005) v.descuentoLinea = 0; } });
   const ocultas = L.filter(v => v.ocultarTicket), vis = L.filter(v => !v.ocultarTicket);
   if (!ocultas.length || !vis.length) return ocultas.length && !vis.length ? L : vis.length ? vis : L;
   const extra = ocultas.reduce((t, v) => t + (v.ingresoLinea || 0), 0), dExtra = ocultas.reduce((t, v) => t + (v.descuentoLinea || 0), 0), rExtra = ocultas.reduce((t, v) => t + (v.recargoLinea || 0), 0);
@@ -7287,7 +7315,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
         ticketNota: v.ticketNota || '',
         ticketPromo: v.ticketPromo || '',
         ocultarTicket: v.ocultarTicket ? true : undefined,
-        restaOcultaLinea: (typeof v.restaOcultaLinea === 'number' && v.restaOcultaLinea > 0) ? v.restaOcultaLinea : undefined
+        restaOcultaLinea: (typeof v.restaOcultaLinea === 'number' && v.restaOcultaLinea !== 0 && !isNaN(v.restaOcultaLinea)) ? v.restaOcultaLinea : undefined
       }));
       arqueos = (rawArqueos && typeof rawArqueos === 'object') ? rawArqueos : {};
       if (!Array.isArray(parsed) && parsed.tienda && typeof parsed.tienda === 'object'){
