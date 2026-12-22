@@ -2001,12 +2001,14 @@
       <div class="resta-campos" id="sumaCampos" style="display:none;">
         <label>Sumar $ <input type="text" id="sumaInput" inputmode="decimal" placeholder="0" autocomplete="off"></label>
         <label>Motivo <input type="text" id="sumaMotivo" placeholder="opcional (ej: bolsa, producto suelto)" autocomplete="off" style="width:220px;"></label>
+        <label style="font-weight:700;"><input type="checkbox" id="sumaMostrar" checked> Mostrar en el ticket</label>
         <button type="button" class="btn-add" id="sumaAgregarBtn" style="background:#2B6E63;">Agregar a la venta</button>
       </div>
       <div class="resta-campos" id="restaCampos" style="display:none;">
         <label>Restar $ <input type="text" id="restaInput" inputmode="decimal" placeholder="0" autocomplete="off"></label>
         <span class="resta-o">ó</span>
         <label>Cobrar exactamente $ <input type="text" id="restaFinalInput" inputmode="decimal" placeholder="Total final" autocomplete="off"></label>
+        <label style="font-weight:700;"><input type="checkbox" id="restaMostrar" checked> Mostrar en el ticket</label>
         <button type="button" class="btn-ghost" id="restaQuitarBtn">Quitar</button>
       </div>
       <div class="resta-info" id="restaInfo"></div>
@@ -3521,13 +3523,14 @@ function calcDescuentoActual(subtotal){
     txt = modo === 'pct' ? formatEsAR(Math.min(valor, 100)) + '%' : fmt(monto);
   }
   // Resta manual (descuento especial a un amigo, familiar, etc.), se suma al descuento general
+  const txtBase = txt;
   let resta = parsePrice((estadoSlotAct().resta || ''));
   resta = (isNaN(resta) || resta <= 0 || subtotal <= 0) ? 0 : Math.min(Math.round(resta * 100) / 100, subtotal - monto);
   if (resta > 0){
     monto += resta;
     txt = txt ? txt + ' + ' + fmt(resta) + ' especial' : fmt(resta) + ' especial';
   }
-  return { monto: monto, txt: txt, resta: resta };
+  return { monto: monto, txt: txt, resta: resta, txtBase: txtBase };
 }
 
 // Actualiza el total a cobrar (subtotal menos descuento) y el vuelto
@@ -6553,7 +6556,9 @@ function generarTicket(modo){
       repartido += parte;
     }
     v.descuentoLinea = parte;
-    v.ticketDescuentoTxt = desc.monto > 0 ? (desc.resta > 0 ? 'especial' : desc.txt) : '';
+    const restaOc = !!(eTk.restaOculta && desc.resta > 0);
+    if (restaOc && parte > 0) v.restaOcultaLinea = Math.round(parte * desc.resta / desc.monto * 100) / 100; else delete v.restaOcultaLinea;
+    v.ticketDescuentoTxt = desc.monto > 0 ? (desc.resta > 0 ? (restaOc ? (desc.txtBase || '') : 'especial') : desc.txt) : '';
     v.ticketDescModo = desc.monto > 0 ? (desc.resta > 0 ? '$' : document.getElementById('descuentoModo').value) : '';
     v.ticketDescValor = desc.monto > 0 ? (desc.resta > 0 ? String(desc.monto) : document.getElementById('descuentoInput').value) : '';
     v.medioPago = medioTicket;
@@ -6757,7 +6762,27 @@ async function qzEnviar(bytes){
   const cfg = qz.configs.create(c.printer);
   await qz.print(cfg, [{ type: 'raw', format: 'command', flavor: 'hex', data: qzHex(bytes) }]);
 }
+// Lo que marcaste para NO mostrar en el ticket (sumar/restar a mano) se reparte en los precios de los productos,
+// así el ticket suma bien y el total es lo que realmente cobraste.
+function lineasParaTicket(lineas){
+  const L = (lineas || []).map(v => Object.assign({}, v));
+  L.forEach(v => { const r = +v.restaOcultaLinea || 0; if (r > 0){ v.ingresoLinea = Math.max(0, (v.ingresoLinea || 0) - r); v.descuentoLinea = Math.max(0, (v.descuentoLinea || 0) - r); } });
+  const ocultas = L.filter(v => v.ocultarTicket), vis = L.filter(v => !v.ocultarTicket);
+  if (!ocultas.length || !vis.length) return ocultas.length && !vis.length ? L : vis.length ? vis : L;
+  const extra = ocultas.reduce((t, v) => t + (v.ingresoLinea || 0), 0), dExtra = ocultas.reduce((t, v) => t + (v.descuentoLinea || 0), 0), rExtra = ocultas.reduce((t, v) => t + (v.recargoLinea || 0), 0);
+  const base = vis.reduce((t, v) => t + (v.ingresoLinea || 0), 0);
+  let ac = 0, acD = 0, acR = 0;
+  vis.forEach((v, i) => {
+    const ult = i === vis.length - 1, f = base > 0 ? (v.ingresoLinea || 0) / base : 1 / vis.length;
+    const e = ult ? Math.round((extra - ac) * 100) / 100 : Math.round(extra * f); ac += e;
+    const d = ult ? Math.round((dExtra - acD) * 100) / 100 : Math.round(dExtra * f * 100) / 100; acD += d;
+    const r = ult ? Math.round((rExtra - acR) * 100) / 100 : Math.round(rExtra * f * 100) / 100; acR += r;
+    v.ingresoLinea = (v.ingresoLinea || 0) + e; v.descuentoLinea = (v.descuentoLinea || 0) + d; v.recargoLinea = (v.recargoLinea || 0) + r;
+  });
+  return vis;
+}
 function imprimirTicketDirecto(numero, lineas, emitidoEnISO){
+  lineas = lineasParaTicket(lineas);
   const c = qzCfg();
   if (!c.on){ imprimirTicketChrome(numero, lineas, emitidoEnISO); return; }
   let bytes;
@@ -6878,6 +6903,7 @@ function abrirTicketEnVentana(){
 
 // Arma el PDF en formato de ticket de 80 mm de ancho, con alto segun la cantidad de productos
 function descargarTicketPdf(numero, lineas, emitidoEnISO){
+  lineas = lineasParaTicket(lineas);
   const { jsPDF } = window.jspdf;
   const W = 80;          // ancho del papel en mm
   const M = 5;           // margen lateral
@@ -7259,7 +7285,9 @@ document.getElementById('fileInput').addEventListener('change', e => {
         ticketRecargoPct: v.ticketRecargoPct || '',
         ticketCuotasPct: v.ticketCuotasPct || '',
         ticketNota: v.ticketNota || '',
-        ticketPromo: v.ticketPromo || ''
+        ticketPromo: v.ticketPromo || '',
+        ocultarTicket: v.ocultarTicket ? true : undefined,
+        restaOcultaLinea: (typeof v.restaOcultaLinea === 'number' && v.restaOcultaLinea > 0) ? v.restaOcultaLinea : undefined
       }));
       arqueos = (rawArqueos && typeof rawArqueos === 'object') ? rawArqueos : {};
       if (!Array.isArray(parsed) && parsed.tienda && typeof parsed.tienda === 'object'){
@@ -7985,6 +8013,7 @@ function pintarResta(){
   const tiene = !!(e.resta && parsePrice(e.resta) > 0);
   document.getElementById('restaInput').value = e.resta || '';
   document.getElementById('restaFinalInput').value = '';
+  document.getElementById('restaMostrar').checked = !e.restaOculta;
   if (tiene) campos.style.display = 'flex';
   else if (campos.dataset.abierto !== '1') campos.style.display = 'none';
 }
@@ -8009,10 +8038,11 @@ function sumaAgregar(){
   const motivo = String(mot.value || '').trim().slice(0, 60);
   snapshot();
   ventas.push({ id: uid(), nombre: 'SUMA A MANO' + (motivo ? ' · ' + motivo.toUpperCase() : ''), tipoVenta: 'unidad', cantidadIngresada: 1, cantidad: 1,
-    diffUnit: monto, gananciaLinea: monto, ingresoLinea: monto, descuentoOferta: 0, ofertaTxt: '', ventaSlot: slotActivo, fecha: fechaSeleccionada });
-  inp.value = ''; mot.value = ''; document.getElementById('sumaCampos').style.display = 'none';
+    diffUnit: monto, gananciaLinea: monto, ingresoLinea: monto, descuentoOferta: 0, ofertaTxt: '', ventaSlot: slotActivo, fecha: fechaSeleccionada, ocultarTicket: document.getElementById('sumaMostrar').checked ? undefined : true });
+  const oculto = !document.getElementById('sumaMostrar').checked;
+  inp.value = ''; mot.value = ''; document.getElementById('sumaMostrar').checked = true; document.getElementById('sumaCampos').style.display = 'none';
   scheduleSave(); renderVentas();
-  if (msg){ msg.textContent = '✅ Se sumaron ' + fmt(monto) + ' a la venta' + (motivo ? ' (' + motivo + ')' : '') + '. Si te equivocaste, sacalo con la ✕ de esa línea.'; msg.style.color = ''; msg.style.display = 'block'; }
+  if (msg){ msg.textContent = '✅ Se sumaron ' + fmt(monto) + ' a la venta' + (motivo ? ' (' + motivo + ')' : '') + (oculto ? ' (no se muestra en el ticket)' : '') + '. Si te equivocaste, sacalo con la ✕ de esa línea.'; msg.style.color = ''; msg.style.display = 'block'; }
 }
 document.getElementById('sumaAgregarBtn').addEventListener('click', sumaAgregar);
 ['sumaInput', 'sumaMotivo'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); sumaAgregar(); } }));
@@ -8036,7 +8066,9 @@ document.getElementById('restaFinalInput').addEventListener('input', e => {
   document.getElementById('restaInput').value = st.resta;
   actualizarTotalVenta(); renderTicketsInfoPendiente();
 });
+document.getElementById('restaMostrar').addEventListener('change', e => { estadoSlotAct().restaOculta = !e.target.checked; });
 document.getElementById('restaQuitarBtn').addEventListener('click', () => {
+  estadoSlotAct().restaOculta = false; document.getElementById('restaMostrar').checked = true;
   estadoSlotAct().resta = ''; document.getElementById('restaInput').value = ''; document.getElementById('restaFinalInput').value = '';
   actualizarTotalVenta(); renderTicketsInfoPendiente();
 });
