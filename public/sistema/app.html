@@ -1185,6 +1185,8 @@
   .aq-mc{ border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; }
   .aq-mc .t{ font-size:13px; font-weight:700; } .aq-mc .sis{ font-size:20px; font-weight:800; margin:3px 0 6px; font-variant-numeric:tabular-nums; }
   .aq-mc input{ width:100%; } .aq-mc .dif{ font-size:12px; margin-top:6px; font-weight:700; }
+  .aq-mc .com{ font-size:12px; color:#5A6472; margin:-2px 0 6px; line-height:1.4; } .aq-mc .com b{ color:#1F2A37; }
+  .aq-mc .ver{ margin-top:6px; background:none; border:none; padding:0; color:#0b4fa3; font-size:12px; font-weight:800; cursor:pointer; text-decoration:underline; }
   .vq-box{ background:#FFFCF7; border:1.5px solid var(--line); border-radius:12px; padding:10px 14px; font-family:-apple-system,'Segoe UI',sans-serif; }
   .vq-box summary{ cursor:pointer; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
   .vq-res{ font-size:13px; color:var(--ink-soft); }
@@ -8571,6 +8573,30 @@ function aqPintar(){
 // ===== Efectivo del dia: apertura, gastos y control de cobros electronicos =====
 const CD_TIPOS = { proveedor: 'Proveedor', local: 'Gasto del local', personal: 'Retiro personal' };
 const CD_MEDIOS = [['debito','💳 Débito'],['credito','💳 Crédito'],['transferencia','🏦 Transferencia'],['qr','📱 QR']];
+// Tickets del día cobrados (todo o en parte) con un medio de pago
+function cdTicketsMedio(f, medio){
+  const por = {};
+  ventasCobradasDelDia(f).forEach(v => {
+    const imp = partesPago(v).reduce((t, x) => t + ((x[0] === medio || (medio === 'debito' && x[0] === 'posnet')) ? x[1] : 0), 0);
+    if (!(imp > 0)) return;
+    const t = por[v.ticketNumero] || (por[v.ticketNumero] = { numero: v.ticketNumero, emitidoEn: v.ticketEmitidoEn, imp: 0, total: 0, mixto: false });
+    t.imp += imp;
+  });
+  ventasCobradasDelDia(f).forEach(v => { const t = por[v.ticketNumero]; if (t){ t.total += ingresoNeto(v); if (v.medioPago === 'mixto') t.mixto = true; } });
+  return Object.values(por).sort((a, b) => String(a.emitidoEn || '').localeCompare(String(b.emitidoEn || '')));
+}
+function cdVerVentasMedio(f, medio, nombre){
+  const L = cdTicketsMedio(f, medio), pct = comisionPct(medio);
+  const hora = t => t.emitidoEn ? new Date(t.emitidoEn).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '--:--';
+  const tot = L.reduce((a, t) => a + t.imp, 0), com = Math.round(tot * pct) / 100;
+  const box = document.createElement('div');
+  box.innerHTML = '<p style="font-size:13px;color:#5A6472;margin:0 0 10px;">' + new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) + (pct > 0 ? ' · comisión ' + String(pct).replace('.', ',') + '%' : '') + '</p>' +
+    '<div style="overflow:auto;"><table class="pv-tabla" style="width:100%;font-size:14px;"><thead><tr><th>Hora</th><th>Ticket</th><th>Cobrado</th>' + (pct > 0 ? '<th>Comisión</th><th>Te queda</th>' : '') + '</tr></thead><tbody>' +
+    L.map(t => { const c = Math.round(t.imp * pct) / 100; return '<tr><td>' + hora(t) + '</td><td>#' + formatNumeroTicket(t.numero) + (t.mixto ? ' <small style="color:#7B4FD3;">(2 medios, total ' + fmt(t.total) + ')</small>' : '') + '</td><td><b>' + fmt(t.imp) + '</b></td>' + (pct > 0 ? '<td style="color:#C0392B;">−' + fmt(c) + '</td><td>' + fmt(t.imp - c) + '</td>' : '') + '</tr>'; }).join('') +
+    '<tr style="border-top:2px solid #1F2A37;"><td colspan="2"><b>Total (' + L.length + ' venta' + (L.length === 1 ? '' : 's') + ')</b></td><td><b>' + fmt(tot) + '</b></td>' + (pct > 0 ? '<td style="color:#C0392B;"><b>−' + fmt(com) + '</b></td><td><b>' + fmt(tot - com) + '</b></td>' : '') + '</tr></tbody></table></div>' +
+    '<p style="font-size:12px;color:#5A6472;margin-top:10px;">Compará el <b>Cobrado</b> con lo que figura en tu app o posnet y después confirmá el total en el casillero, como siempre.</p>';
+  rmVentana(nombre + ': ventas del día', box);
+}
 function cdDia(f, crear){
   let d = cajaDia[f];
   if (!d){ d = { apertura: '', gastos: [], ingresos: [], cobros: {} }; if (crear) cajaDia[f] = d; }
@@ -8664,8 +8690,9 @@ function renderEfectivoDia(){
   if (!tb.children.length){
     CD_MEDIOS.forEach(([m, nom]) => {
       const tr = document.createElement('div'); tr.className = 'aq-mc'; tr.dataset.m = m;
-      tr.innerHTML = '<div class="t"></div><div class="sis"></div><input type="text" inputmode="decimal" placeholder="Total en tu app"><div class="dif"></div>';
+      tr.innerHTML = '<div class="t"></div><div class="sis"></div><div class="com"></div><input type="text" inputmode="decimal" placeholder="Total en tu app"><div class="dif"></div><button type="button" class="ver"></button>';
       tr.querySelector('.t').textContent = nom;
+      tr.querySelector('.ver').addEventListener('click', () => cdVerVentasMedio(fechaSeleccionada, m, nom));
       tr.querySelector('input').addEventListener('input', e => { cdDia(fechaSeleccionada, true).cobros[m] = e.target.value; scheduleSave(); renderEfectivoDia(); });
       tb.appendChild(tr);
     });
@@ -8673,6 +8700,10 @@ function renderEfectivoDia(){
   CD_MEDIOS.forEach(([m]) => {
     const tr = tb.querySelector('[data-m="' + m + '"]'), inp = tr.querySelector('input'), sis = r.medios[m] || 0;
     tr.querySelector('.sis').textContent = fmt(sis);
+    { const pct = comisionPct(m), com = Math.round(sis * pct) / 100, ce = tr.querySelector('.com');
+      ce.innerHTML = (sis > 0 && pct > 0) ? 'Comisión ' + String(pct).replace('.', ',') + '%: <b>−' + fmt(com) + '</b><br>Te queda: <b>' + fmt(sis - com) + '</b>' : '';
+      const n = cdTicketsMedio(fechaSeleccionada, m).length, bv = tr.querySelector('.ver');
+      bv.textContent = n ? 'Ver ' + n + ' venta' + (n === 1 ? '' : 's') : ''; bv.style.display = n ? '' : 'none'; }
     if (document.activeElement !== inp) inp.value = d.cobros[m] || '';
     inp.disabled = cerrado;
     const dc = tr.querySelector('.dif'), txt = String(d.cobros[m] || '').trim();
