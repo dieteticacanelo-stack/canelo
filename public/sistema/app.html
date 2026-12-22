@@ -3220,6 +3220,8 @@ function infoPack(producto){
 function ventasDelDia(fechaISO){
   return ventas.filter(v => (v.fecha || todayISO()) === fechaISO);
 }
+// Solo las ventas ya registradas (con ticket). Lo que está todavía en el carrito no cuenta para Caja.
+function ventasCobradasDelDia(fechaISO){ return ventasDelDia(fechaISO).filter(v => v.ticketNumero); }
 
 let totalVentaActual = 0;
 let subtotalVentaActual = 0;
@@ -5970,7 +5972,7 @@ function cerrarCaja(){
     alert('Ingresá un monto válido de efectivo contado.');
     return;
   }
-  const ventasHoy = ventasDelDia(fechaSeleccionada);
+  const ventasHoy = ventasCobradasDelDia(fechaSeleccionada);
   const totalIngresos = ventasHoy.reduce((s, v) => s + ingresoNeto(v), 0);
   const totalGanancia = ventasHoy.reduce((s, v) => s + gananciaNeta(v), 0);
   const totalPosnet = ventasHoy.reduce((s, v) => s + montoOtrosMedios(v), 0);
@@ -7019,7 +7021,7 @@ function descargarPdfDelDia(){
   }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
-  const ventasHoy = ventasDelDia(fechaSeleccionada);
+  const ventasHoy = ventasCobradasDelDia(fechaSeleccionada);
   const arqueo = arqueos[fechaSeleccionada];
 
   let y = 20;
@@ -7554,7 +7556,7 @@ function renderCaja(){
   const desde = document.getElementById('cjDesde').value, hasta = document.getElementById('cjHasta').value;
   let lista = dias.filter(f => (!mes || f.slice(0, 7) === mes) && (!desde || f >= desde) && (!hasta || f <= hasta));
   const filas = lista.map(f => {
-    const vs = ventasDelDia(f), a = arqueos[f];
+    const vs = ventasCobradasDelDia(f), a = arqueos[f];
     const ing = vs.reduce((t, v) => t + ingresoNeto(v), 0), gan = vs.reduce((t, v) => t + gananciaNeta(v), 0);
     return { f, cant: vs.length, ing, gan, a, hoy: f === hoy, fut: f > hoy };
   }).filter(r => !soloPend || (!r.a && r.cant > 0 && !r.hoy));
@@ -7613,7 +7615,7 @@ document.addEventListener('click', e => {
   if (p && p.style.display !== 'none' && cajaTocoFecha){ cajaTocoFecha = false; fechaSeleccionada = todayISO(); setTimeout(() => { try{ renderVentas(); }catch(e){} }, 0); }
 }, true);
 function cjVerDia(f){
-  const vs = ventasDelDia(f), r = cdResumen(f), a = arqueos[f], d = r.d;
+  const vs = ventasCobradasDelDia(f), r = cdResumen(f), a = arqueos[f], d = r.d;
   const ing = vs.reduce((t, v) => t + ingresoNeto(v), 0);
   const ov = document.createElement('div'); ov.className = 'cod-overlay'; ov.style.zIndex = '10001';
   const m = document.createElement('div'); m.className = 'cod-modal'; m.style.cssText = 'max-width:720px;width:94vw;max-height:92vh;overflow:auto;text-align:left;';
@@ -8534,7 +8536,7 @@ document.addEventListener('input', e => {
 document.addEventListener('focus', e => { const el = e.target; if (el && el.classList && el.classList.contains('monto-vivo')) el._mv = el.value; }, true);
 function cdNum(x){ const n = parsePrice(x); return isNaN(n) ? 0 : n; }
 function cdResumen(f){
-  const vs = ventasDelDia(f), d = cdDia(f, false);
+  const vs = ventasCobradasDelDia(f), d = cdDia(f, false);
   const efvo = vs.reduce((t, v) => t + montoEfectivo(v), 0);
   const gTot = d.gastos.reduce((t, g) => t + (+g.monto || 0), 0);
   const gLocal = d.gastos.filter(g => g.tipo === 'local').reduce((t, g) => t + (+g.monto || 0), 0);
