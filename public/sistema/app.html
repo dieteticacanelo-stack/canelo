@@ -1997,6 +1997,12 @@
     </div>
     <div class="resta-manual">
       <button type="button" class="btn-ghost" id="restaToggleBtn">➖ Restar a mano (descuento especial)</button>
+      <button type="button" class="btn-ghost" id="sumaToggleBtn">➕ Sumar a mano</button>
+      <div class="resta-campos" id="sumaCampos" style="display:none;">
+        <label>Sumar $ <input type="text" id="sumaInput" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+        <label>Motivo <input type="text" id="sumaMotivo" placeholder="opcional (ej: bolsa, producto suelto)" autocomplete="off" style="width:220px;"></label>
+        <button type="button" class="btn-add" id="sumaAgregarBtn" style="background:#2B6E63;">Agregar a la venta</button>
+      </div>
       <div class="resta-campos" id="restaCampos" style="display:none;">
         <label>Restar $ <input type="text" id="restaInput" inputmode="decimal" placeholder="0" autocomplete="off"></label>
         <span class="resta-o">ó</span>
@@ -7989,6 +7995,27 @@ function totalSinResta(){
   const rp = recargoPctDe(e.medio);
   return { base: subtotalVentaActual - d.monto, rp: rp };
 }
+// ===== Sumar a mano: agrega una línea "SUMA A MANO" a la venta (cuenta en el total, la caja y el ticket) =====
+document.getElementById('sumaToggleBtn').addEventListener('click', () => {
+  const c = document.getElementById('sumaCampos'), abrir = c.style.display === 'none';
+  c.style.display = abrir ? 'flex' : 'none';
+  if (abrir) document.getElementById('sumaInput').focus();
+});
+function sumaAgregar(){
+  const inp = document.getElementById('sumaInput'), mot = document.getElementById('sumaMotivo');
+  const monto = Math.round(parsePrice(inp.value) * 100) / 100;
+  const msg = document.getElementById('ventaSuccessMsg');
+  if (!(monto > 0)){ inp.focus(); if (msg){ msg.textContent = 'Poné un monto mayor a 0 para sumar.'; msg.style.color = '#C4432B'; msg.style.display = 'block'; } return; }
+  const motivo = String(mot.value || '').trim().slice(0, 60);
+  snapshot();
+  ventas.push({ id: uid(), nombre: 'SUMA A MANO' + (motivo ? ' · ' + motivo.toUpperCase() : ''), tipoVenta: 'unidad', cantidadIngresada: 1, cantidad: 1,
+    diffUnit: monto, gananciaLinea: monto, ingresoLinea: monto, descuentoOferta: 0, ofertaTxt: '', ventaSlot: slotActivo, fecha: fechaSeleccionada });
+  inp.value = ''; mot.value = ''; document.getElementById('sumaCampos').style.display = 'none';
+  scheduleSave(); renderVentas();
+  if (msg){ msg.textContent = '✅ Se sumaron ' + fmt(monto) + ' a la venta' + (motivo ? ' (' + motivo + ')' : '') + '. Si te equivocaste, sacalo con la ✕ de esa línea.'; msg.style.color = ''; msg.style.display = 'block'; }
+}
+document.getElementById('sumaAgregarBtn').addEventListener('click', sumaAgregar);
+['sumaInput', 'sumaMotivo'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); sumaAgregar(); } }));
 document.getElementById('restaToggleBtn').addEventListener('click', () => {
   const c = document.getElementById('restaCampos');
   const abrir = c.style.display === 'none';
