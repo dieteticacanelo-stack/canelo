@@ -1461,6 +1461,8 @@
         <label class="fc-in"><span>Merma (%)</span><input type="text" inputmode="decimal" id="fcMerma"></label>
         <label class="fc-in"><span>Envase por bolsa ($)</span><input type="text" inputmode="decimal" id="fcEnvase"></label>
         <div class="fc-help">El envase incluye bolsa, sticker y mano de obra. La merma se aplica solo a los productos con el tilde "Con merma".</div>
+        <label class="fc-in"><span>Costo real de la bolsa ($)</span><input type="text" inputmode="decimal" id="fcBolsa"></label>
+        <div class="fc-help">Lo que te cuesta cada bolsa vacía (promedio del rollo). Se usa para calcular la ganancia real: costo de cada bolsita = kilo de hoy × gramos (+ merma) + este valor. Actualizalo cuando compres otro rollo.</div>
         <h4 id="fcMultTit">Multiplicadores</h4>
         <div id="fcMultTabla"></div>
         <div class="fc-help">Precio = ((Precio 1 kg × gramos ÷ 1000 ÷ (1 − merma)) + envase) × multiplicador, redondeado a $100. La columna de 1 kg es el precio que cargás, sin recargos.</div>
@@ -1839,6 +1841,14 @@
         <label>🏦 Transferencia <input type="text" id="recTransferencia" inputmode="decimal" placeholder="0" style="width:60px;"> %</label>
         <label>📱 QR <input type="text" id="recQr" inputmode="decimal" placeholder="0" style="width:60px;"> %</label>
         <span style="font-size:11px;color:var(--ink-soft);">Se suma al total (después del descuento). 0 = sin recargo.</span>
+      </div>
+      <div class="promo-row" style="border-bottom:2px solid var(--line);">
+        <b>Comisión que te cobran:</b>
+        <label>💳 Débito <input type="text" id="comDebito" inputmode="decimal" placeholder="0" style="width:60px;"> %</label>
+        <label>💳 Crédito <input type="text" id="comCredito" inputmode="decimal" placeholder="0" style="width:60px;"> %</label>
+        <label>🏦 Transferencia <input type="text" id="comTransferencia" inputmode="decimal" placeholder="0" style="width:60px;"> %</label>
+        <label>📱 QR <input type="text" id="comQr" inputmode="decimal" placeholder="0" style="width:60px;"> %</label>
+        <span style="font-size:11px;color:var(--ink-soft);">Lo que te descuenta el banco o Mercado Pago. Se resta de la ganancia de cada venta (no cambia lo que paga el cliente).</span>
       </div>
       <div id="promosLista"></div>
       <div class="promo-form">
@@ -3313,7 +3323,23 @@ function renderSlotTabs(ventasHoy){
 // descuentoProducto: descuento puesto a ese producto; descuentoLinea: parte del descuento general de la venta
 function ingresoTrasProducto(v){ return (v.ingresoLinea || 0) - (v.descuentoOferta || 0) - (v.descuentoProducto || 0); }
 function ingresoNeto(v){ return ingresoTrasProducto(v) - (v.descuentoLinea || 0) + (v.recargoLinea || 0) + (v.envioLinea || 0); }
-function gananciaNeta(v){ return (v.gananciaLinea || 0) - (v.descuentoOferta || 0) - (v.descuentoProducto || 0) - (v.descuentoLinea || 0) + (v.recargoLinea || 0); }
+// ===== Comisiones que te cobra el banco / Mercado Pago por medio de pago (% sobre lo cobrado). Se restan de la ganancia. =====
+const COM_KEY = 'canelo_comisiones_v1';
+const COM_DEF = { debito: 2.88, credito: 0, qr: 0.8, transferencia: 0 };
+let comisionesCache = null, comisionesRaw = null;
+function comisionesLeer(){
+  let raw = null; try{ raw = localStorage.getItem(COM_KEY); }catch(e){}
+  if (comisionesCache && raw === comisionesRaw) return comisionesCache;
+  comisionesRaw = raw;
+  let d = null; try{ d = JSON.parse(raw || 'null'); }catch(e){}
+  const r = Object.assign({}, COM_DEF);
+  if (d && typeof d === 'object') Object.keys(COM_DEF).forEach(k => { const n = parseFloat(String(d[k] == null ? '' : d[k]).replace(',', '.')); if (!isNaN(n) && n >= 0 && n < 50) r[k] = n; });
+  return (comisionesCache = r);
+}
+function comisionesGuardar(r){ comisionesCache = null; try{ localStorage.setItem(COM_KEY, JSON.stringify(r)); }catch(e){} try{ nubeProgramar(800); }catch(e){} }
+function comisionPct(m){ const c = comisionesLeer(); if (m === 'posnet') m = 'debito'; return c[m] || 0; }
+function comisionLinea(v){ return partesPago(v).reduce((t, x) => t + (x[1] > 0 ? x[1] * comisionPct(x[0]) / 100 : 0), 0); }
+function gananciaNeta(v){ return (v.gananciaLinea || 0) - (v.descuentoOferta || 0) - (v.descuentoProducto || 0) - (v.descuentoLinea || 0) + (v.recargoLinea || 0) - comisionLinea(v); }
 function esTarjeta(v){ return !!v.medioPago && v.medioPago !== 'efectivo'; }
 const MEDIOS = ['efectivo','debito','credito','transferencia','qr','posnet','mixto'];
 function medioNombre(m){ return { efectivo:'Efectivo', debito:'Débito', credito:'Crédito', transferencia:'Transferencia', qr:'QR', posnet:'Posnet', mixto:'2 medios' }[m] || ''; }
@@ -7145,7 +7171,7 @@ document.getElementById('saveFileBtn').addEventListener('click', () => {
       alert('No hay nada para guardar todavía.');
       return;
     }
-    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })() }, null, 2);
+    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer() }, null, 2);
     const blob = new Blob([data], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7243,6 +7269,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
       if (!Array.isArray(parsed) && parsed.recargos && typeof parsed.recargos === 'object') recargos = { debito: parsed.recargos.debito || '', credito: parsed.recargos.credito || '', transferencia: parsed.recargos.transferencia || '', qr: parsed.recargos.qr || '' };
       if (!Array.isArray(parsed) && parsed.fraccion && Array.isArray(parsed.fraccion.prods)){ fracc = fcNormalizar(parsed.fraccion); }
       if (!Array.isArray(parsed) && parsed.giftcards && Array.isArray(parsed.giftcards.lista)){ try{ localStorage.setItem('canelo_giftcards_v1', JSON.stringify(parsed.giftcards)); }catch(e){} }
+      if (!Array.isArray(parsed) && parsed.comisiones && typeof parsed.comisiones === 'object'){ try{ localStorage.setItem('canelo_comisiones_v1', JSON.stringify(parsed.comisiones)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.histPrecios && Array.isArray(parsed.histPrecios.lista)){ try{ localStorage.setItem('canelo_hist_precios_v1', JSON.stringify(parsed.histPrecios)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidoMa && typeof parsed.pedidoMa === 'object'){ try{ localStorage.setItem('canelo_pedido_ma_v1', JSON.stringify(parsed.pedidoMa)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidos && Array.isArray(parsed.pedidos.sheets)){ try{ localStorage.setItem('pedidos-hojas', JSON.stringify(parsed.pedidos)); pedRecargar(); }catch(e){} }
@@ -7990,6 +8017,16 @@ const REC_IDS = { recDebito:'debito', recCredito:'credito', recTransferencia:'tr
 Object.keys(REC_IDS).forEach(id => document.getElementById(id).addEventListener('input', e => {
   recargos[REC_IDS[id]] = e.target.value; scheduleSave(); actualizarTotalVenta(); renderTicketsInfoPendiente();
 }));
+const COM_IDS = { comDebito:'debito', comCredito:'credito', comTransferencia:'transferencia', comQr:'qr' };
+function comisionesPintar(){ const c = comisionesLeer(); Object.keys(COM_IDS).forEach(id => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = c[COM_IDS[id]] ? String(c[COM_IDS[id]]).replace('.', ',') : ''; }); }
+Object.keys(COM_IDS).forEach(id => document.getElementById(id).addEventListener('change', e => {
+  const c = Object.assign({}, comisionesLeer()), n = parseFloat(String(e.target.value || '0').replace(',', '.'));
+  c[COM_IDS[id]] = (!isNaN(n) && n >= 0 && n < 50) ? n : 0;
+  comisionesGuardar(c); comisionesPintar();
+  try{ renderVentas(); }catch(err){} try{ renderEfectivoDia(); }catch(err){}
+}));
+comisionesPintar();
+document.getElementById('promosPanel').addEventListener('toggle', comisionesPintar);
 document.querySelectorAll('.medio-btn').forEach(b => b.addEventListener('click', () => {
   const e = estadoSlotAct();
   const inp = document.getElementById('descuentoInput');
@@ -8115,9 +8152,9 @@ function rmCalcular(){
   ventas.forEach(v => {
     if (!v.ticketNumero) return;   // solo ventas ya cobradas (ticket emitido)
     const f = v.fecha || todayISO(), mes = f.slice(0, 7);
-    const m = meses[mes] || (meses[mes] = { mes, ventas: 0, tickets: new Set(), gan: 0, frV: 0, frG: 0, dias: new Set() });
+    const m = meses[mes] || (meses[mes] = { mes, ventas: 0, tickets: new Set(), gan: 0, frV: 0, frG: 0, com: 0, dias: new Set() });
     const imp = ingresoNeto(v), g = gananciaNeta(v);
-    m.ventas += imp; m.gan += g; m.tickets.add(f + '|' + v.ticketNumero); m.dias.add(f);
+    m.ventas += imp; m.gan += g; m.com += comisionLinea(v); m.tickets.add(f + '|' + v.ticketNumero); m.dias.add(f);
     if (fr.has(normalizeText(v.nombre || ''))){ m.frV += imp; m.frG += g; }
   });
   return Object.values(meses).sort((a, b) => b.mes.localeCompare(a.mes));
@@ -8138,7 +8175,7 @@ function registroMensual(){
   if (!lista.length){ box.innerHTML = '<p>Todavía no hay ventas cobradas.</p>'; rmVentana('📊 Registro mensual', box); return; }
   const pct = (a, b) => b > 0 ? (a / b * 100).toFixed(1).replace('.', ',') + ' %' : '—';
   box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><label style="font-weight:700;">Mes:</label><select class="rm-sel" style="padding:8px 10px;border:2px solid #E3D3D3;border-radius:8px;font-size:15px;font-weight:700;">' +
-    lista.map(m => '<option value="' + m.mes + '">' + rmNombreMes(m.mes) + '</option>').join('') + '</select><span class="rm-dias" style="font-size:13px;color:#5A6472;"></span></div>' +
+    lista.map(m => '<option value="' + m.mes + '">' + rmNombreMes(m.mes) + '</option>').join('') + '</select><span class="rm-dias" style="font-size:13px;color:#5A6472;"></span><button type="button" class="rm-copiar" style="margin-left:auto;background:#E8760C;color:#fff;border:none;border-radius:8px;padding:9px 14px;font-weight:800;cursor:pointer;">📋 Copiar para el Registro</button></div>' +
     '<div class="rm-cards"></div>' +
     '<h4 style="margin:6px 0;">Todos los meses</h4><div style="overflow:auto;"><table class="pv-tabla" style="width:100%;font-size:13px;"><thead><tr><th>Mes</th><th>Ventas totales</th><th>Cant. ventas</th><th>Ganancia</th><th>Ventas fracc.</th><th>Ganancia fracc.</th></tr></thead><tbody>' +
     lista.map(m => '<tr><td><b>' + rmNombreMes(m.mes) + '</b></td><td>' + fmt(m.ventas) + '</td><td>' + m.tickets.size + '</td><td>' + fmt(m.gan) + '</td><td>' + fmt(m.frV) + '</td><td>' + fmt(m.frG) + '</td></tr>').join('') +
@@ -8151,11 +8188,22 @@ function registroMensual(){
     cards.innerHTML =
       '<div class="rm-card"><small>Ventas totales</small><b>' + fmt(m.ventas) + '</b></div>' +
       '<div class="rm-card"><small>Cantidad de ventas</small><b>' + m.tickets.size + '</b><em>Ticket promedio ' + fmt(m.tickets.size ? m.ventas / m.tickets.size : 0) + '</em></div>' +
-      '<div class="rm-card"><small>Ganancia total</small><b>' + fmt(m.gan) + '</b><em>Margen ' + pct(m.gan, m.ventas) + '</em></div>' +
+      '<div class="rm-card"><small>Ganancia total</small><b>' + fmt(m.gan) + '</b><em>Margen ' + pct(m.gan, m.ventas) + (m.com > 0 ? ' · ya restadas ' + fmt(m.com) + ' de comisiones' : '') + '</em></div>' +
       '<div class="rm-card fr"><small>Ventas de fraccionados</small><b>' + fmt(m.frV) + '</b><em>' + pct(m.frV, m.ventas) + ' de las ventas</em></div>' +
       '<div class="rm-card fr"><small>Ganancia de fraccionados</small><b>' + fmt(m.frG) + '</b><em>Margen ' + pct(m.frG, m.frV) + '</em></div>';
   };
   sel.addEventListener('change', pintar); pintar();
+  // Copia los 5 números del mes en una línea (separados por tabulación: al pegar en la planilla, cada uno cae en su columna)
+  box.querySelector('.rm-copiar').addEventListener('click', async e => {
+    const m = lista.find(x => x.mes === sel.value) || lista[0], b = e.currentTarget;
+    const txt = [Math.round(m.ventas), m.tickets.size, Math.round(m.gan), Math.round(m.frV), Math.round(m.frG)].join('\t');
+    let ok = false;
+    try{ await navigator.clipboard.writeText(txt); ok = true; }catch(err){
+      try{ const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); }catch(e2){}
+    }
+    b.textContent = ok ? '✔ Copiado: ' + rmNombreMes(m.mes) : 'No se pudo copiar';
+    setTimeout(() => { b.textContent = '📋 Copiar para el Registro'; }, 2500);
+  });
 }
 
 document.getElementById('cerrarCajaBtn').addEventListener('click', cerrarCaja);
@@ -9256,7 +9304,7 @@ async function fcPdfCargar(file){
     fcPdf = { nombre: file.name, fecha: m ? m[1] + ' al ' + m[2] : '', rows };
     try{ localStorage.setItem(FC_PDF_KEY, JSON.stringify(fcPdf)); }catch(e){}
     fcPdfDoc = doc; await fcIdbPut(file);
-    snapshot(); const nLista = lpAplicarPDF(); const det = fcPdfDetectar(true); const dmx = mixPdfDetectar(true); scheduleSave(); renderMixesGuardados(); mixCargarEnPantalla(); fcGuardar(); fcRender(); fcPdfEstado(); try{ render(); }catch(e){} try{ pedRecargar(); }catch(e){}
+    snapshot(); const nLista = lpAplicarPDF(); const det = fcPdfDetectar(true); try{ fcSyncCostos(); }catch(e){} const dmx = mixPdfDetectar(true); scheduleSave(); renderMixesGuardados(); mixCargarEnPantalla(); fcGuardar(); fcRender(); fcPdfEstado(); try{ render(); }catch(e){} try{ pedRecargar(); }catch(e){}
     fcMensaje('✅ PDF cargado: ' + rows.length + ' productos leídos' + (fcPdf.fecha ? ' (lista del ' + fcPdf.fecha + ')' : '') + '. ✔ Costos actualizados en todos lados: Lista ' + nLista + ' producto' + (nLista === 1 ? '' : 's') + ', Fraccionamiento ' + det.cam + ', Mix ' + dmx.aplic + ' ingrediente' + (dmx.aplic === 1 ? '' : 's') + '. Usá los filtros "cambió" para ver cuánto se movió cada uno y decidir si tocás el minorista. Ctrl+Z lo deshace.' + (det.sinOpcion ? ' ' + det.sinOpcion + ' de fraccionamiento tienen varias opciones en el PDF: elegilas con su botón PDF.' : ''));
   }catch(e){ fcMensaje('⚠ ' + (e && e.message ? e.message : 'No se pudo leer el PDF.')); }
 }
@@ -9402,7 +9450,7 @@ function fcBarraCambio(p){
     (fcMay(p) === c.a ? (fcKgSugerido(p) ? '<span>Precio del kilo: <b>' + fmt(fcKg(p)) + '</b> → precio nuevo <b>' + fmt(fcKgSugerido(p)) + '</b></span><button type="button" class="nv">Actualizar a los precios nuevos</button><button type="button" class="ig">Mantener mis precios</button>' : '<button type="button" class="ig">✔ Visto</button>') : '<button type="button" class="ap">Aplicar ' + fmt(c.a) + '</button><button type="button" class="ig">Dejar como está</button>');
   const bnv = d.querySelector('.nv');
   if (bnv) bnv.addEventListener('click', () => { const n = fcKgSugerido(p); if (!n) return; snapshot(); fcAumAnotar(p, { acc: 'actualicé', de: c.de, a: c.a, dif: c.a - c.de, kgDe: fcKg(p), kgA: n }); p.kg = n; p.pdfPrecio = c.a; delete p.cambio; fcAumReiniciar(p); fcGuardar(); fcRender(); fcMensaje('✅ "' + p.nombre + '": precio del kilo ' + fmt(n) + '. Revisá y confirmá para pasar los precios a la lista.'); fcPasar([p]); });
-  const bap = d.querySelector('.ap'); if (bap) bap.addEventListener('click', () => { snapshot(); fcAplicarPdf(p, c.a); fcGuardar(); fcRender(); fcMensaje('✅ Mayorista de "' + p.nombre + '" actualizado a ' + fmt(c.a) + '.'); });
+  const bap = d.querySelector('.ap'); if (bap) bap.addEventListener('click', () => { snapshot(); fcAplicarPdf(p, c.a); fcGuardar(); if (fcSyncCostos()){ scheduleSave(); try{ render(); }catch(e){} } fcRender(); fcMensaje('✅ Mayorista de "' + p.nombre + '" actualizado a ' + fmt(c.a) + '.'); });
   d.querySelector('.ig').addEventListener('click', () => { const mantener = !!fcKgSugerido(p); snapshot(); p.pdfPrecio = c.a; delete p.cambio; if (mantener) fcAumRegistrar(p, c); fcGuardar(); fcRender(); if (mantener) fcAumRevisar(p); });
   return d;
 }
@@ -9543,9 +9591,31 @@ function fcAbrirCmp(r){
 }
 function fcOff(cat, i){ return !!(fracc.off && fracc.off[cat] && fracc.off[cat][FC_CATS[cat].pesos[i]]); }
 function fcGLabel(g){ return g >= 1000 ? (g / 1000) + ' kg' : g + ' g'; }
+// Costo real de una bolsita: kilo de hoy (PDF) × gramos, con la merma si corresponde, + la bolsa vacía. El kilo entero cuesta el kilo.
+function fcCostoReal(p, i){
+  const may = fcMay(p); if (!(may > 0)) return null;
+  const g = FC_CATS[p.cat].pesos[i]; if (g >= 1000) return may * g / 1000;
+  const merma = Math.min(Math.max(parsePrice(fracc.merma) || 0, 0), 90) / 100;
+  const bolsa = parsePrice(fracc.bolsa); 
+  return (may * g / 1000) / (p.merma === false ? 1 : (1 - merma)) + (isNaN(bolsa) ? 29.61 : bolsa);
+}
 function fcGanancia(p, i, kgOv){
-  const may = fcMay(p); if (!(may > 0) || !((kgOv != null ? kgOv : fcKg(p)) > 0)) return null;
-  return fcPrecio(p, i, kgOv) - may * FC_CATS[p.cat].pesos[i] / 1000;
+  const c = fcCostoReal(p, i); if (c == null || !((kgOv != null ? kgOv : fcKg(p)) > 0)) return null;
+  return fcPrecio(p, i, kgOv) - c;
+}
+// Pone en la lista el costo real de cada bolsita (para que la ganancia de las ventas sea la real). Devuelve cuántos cambió.
+function fcSyncCostos(){
+  let n = 0;
+  (fracc.prods || []).forEach(p => {
+    const pes = (FC_CATS[p.cat] || {}).pesos || [];
+    pes.forEach((g, i) => {
+      if (g >= 1000) return;
+      const it = fcBuscarItem(p, g), c = fcCostoReal(p, i); if (!it || c == null) return;
+      const nuevo = Math.round(c * 100) / 100;
+      if (Math.abs((parsePrice(it.mayorista) || 0) - nuevo) >= 0.01){ it.mayorista = nuevo; n++; }
+    });
+  });
+  return n;
 }
 function fcVincularTodos(soloSinVinculo){
   let n = 0;
@@ -9613,6 +9683,7 @@ function fcRender(){
   fcCmpAbierto = null;
   document.getElementById('fcMerma').value = String(fracc.merma).replace('.', ',');
   document.getElementById('fcEnvase').value = String(fracc.envase).replace('.', ',');
+  document.getElementById('fcBolsa').value = String(fracc.bolsa != null ? fracc.bolsa : 29.61).replace('.', ',');
   if (!FC_CATS[fcCatActiva]) fcCatActiva = 'frutos';
   const k0 = fcCatActiva, cat0 = FC_CATS[k0];
   // multiplicadores de la categoria activa
@@ -9844,7 +9915,7 @@ function toggleFraccView(){
 }
 function fcNormalizar(o){
   const catsOk = fcCatsRegistrar(o.cats);
-  const r = { merma: isNaN(parsePrice(o.merma)) ? 3 : parsePrice(o.merma), envase: isNaN(parsePrice(o.envase)) ? 450 : parsePrice(o.envase), mult: JSON.parse(JSON.stringify(FC_MULT0)), off: {}, cats: catsOk, v2: !!o.v2, prods: [] };
+  const r = { merma: isNaN(parsePrice(o.merma)) ? 3 : parsePrice(o.merma), envase: isNaN(parsePrice(o.envase)) ? 450 : parsePrice(o.envase), bolsa: isNaN(parsePrice(o.bolsa)) ? 29.61 : parsePrice(o.bolsa), mult: JSON.parse(JSON.stringify(FC_MULT0)), off: {}, cats: catsOk, v2: !!o.v2, prods: [] };
   Object.keys(catsOk).forEach(k => { r.mult[k] = catsOk[k].mult.slice(); });
   if (o.off && typeof o.off === 'object') Object.keys(o.off).forEach(k => { if (FC_CATS[k] && o.off[k] && typeof o.off[k] === 'object') { r.off[k] = {}; Object.keys(o.off[k]).forEach(g => { if (o.off[k][g]) r.off[k][g] = true; }); } });
   Object.keys(r.mult).forEach(k => { if (o.mult && Array.isArray(o.mult[k])) o.mult[k].forEach((v, i) => { if (i < r.mult[k].length && parsePrice(v) > 0) r.mult[k][i] = parsePrice(v); }); });
@@ -9863,6 +9934,8 @@ function fcArandanos(p){
 }
 function fcGemelo(p, nombre){ return Object.assign({}, p, { nombre: nombre, listaNombre: undefined, pdfNombre: undefined, gemelos: undefined, kgItemId: null, _gemelo: true }); }
 (function fcInicio(){
+  // al abrir el sistema, deja el costo de las bolsitas al día (kilo de hoy + merma + bolsa)
+  setTimeout(() => { try{ if (fcSyncCostos()){ scheduleSave(); try{ render(); }catch(e){} } }catch(e){} }, 2500);
   if (window.__fraccCargado) fracc = fcNormalizar(window.__fraccCargado);
   else {
     fracc.prods = FC_SEED.map((x, i) => ({ id: 'f_seed_' + i, nombre: x[1], cat: x[0], kg: x[2], kgItemId: null, merma: true }));
@@ -9880,6 +9953,7 @@ document.addEventListener('click', e => {
 }, true);
 document.getElementById('fcMerma').addEventListener('input', e => { const v = parsePrice(e.target.value); if (!isNaN(v) && v >= 0 && v < 90){ fracc.merma = v; fcGuardar(); fcPintarTodo(); } });
 document.getElementById('fcEnvase').addEventListener('input', e => { const v = parsePrice(e.target.value); if (!isNaN(v) && v >= 0){ fracc.envase = v; fcGuardar(); fcPintarTodo(); } });
+document.getElementById('fcBolsa').addEventListener('change', e => { const v = parsePrice(e.target.value); if (!isNaN(v) && v >= 0){ fracc.bolsa = v; fcGuardar(); const n = fcSyncCostos(); if (n){ scheduleSave(); try{ render(); }catch(err){} } fcPintarTodo(); fcMensaje('Costo de la bolsa: ' + fmtD(v) + (n ? '. Se actualizó el costo de ' + n + ' bolsita' + (n === 1 ? '' : 's') + ' en la lista.' : '.')); } });
 document.getElementById('fcFiltro').addEventListener('input', fcRender);
 document.getElementById('fcPasarTodo').addEventListener('click', () => fcPasar(fracc.prods));
 (function(){
@@ -12791,7 +12865,8 @@ const NUBE_COLS = {
   pedidos:      ['pedidos-hojas', 'single'],
   pedidoMa:     ['canelo_pedido_ma_v1', 'single'],
   giftcards:    ['canelo_giftcards_v1', 'single'],
-  histPrecios:  ['canelo_hist_precios_v1', 'single']
+  histPrecios:  ['canelo_hist_precios_v1', 'single'],
+  comisiones:   ['canelo_comisiones_v1', 'single']
 };
 const NUBE_INTERVALO = 10000;
 const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
