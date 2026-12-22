@@ -1503,12 +1503,14 @@
       <div class="caja-menu-wrap"><button type="button" class="pma-btn" id="cajaMenuBtn" aria-haspopup="true">☰ Menú</button>
         <div class="caja-menu" id="cajaMenu" style="display:none;">
           <button type="button" data-a="pma">🚚 Pedidos Ma</button>
+          <button type="button" data-a="pgr">📦 Pedidos Gringo</button>
           <button type="button" data-a="pdf">📄 Descargar PDF del día</button>
           <button type="button" data-a="mes">📊 Registro mensual</button>
         </div>
       </div>
-      <button type="button" id="pmaBtn" style="display:none;">🚚 Pedidos Ma</button><button type="button" id="descargarPdfBtn" style="display:none;">📄 Descargar PDF del día</button>
+      <button type="button" id="pmaBtn" style="display:none;">🚚 Pedidos Ma</button><button type="button" id="pgrBtn" style="display:none;">📦 Pedidos Gringo</button><button type="button" id="descargarPdfBtn" style="display:none;">📄 Descargar PDF del día</button>
       <div class="pma-box" id="pmaBox" style="display:none;">
+        <div style="font-weight:800;color:#0b4fa3;margin-bottom:8px;">🚚 Pedidos Ma</div>
         <div class="pma-bar">
           <input type="text" id="pmaBuscar" placeholder="Nombre o código de barras…" autocomplete="off">
           <input type="number" id="pmaCant" value="1" min="0.001" step="any" title="Cantidad">
@@ -1519,6 +1521,19 @@
         <table class="pma-tabla"><thead><tr><th>Producto</th><th>Cant.</th><th>Precio mayorista</th><th>Subtotal</th><th></th></tr></thead><tbody id="pmaBody"></tbody></table>
         <div class="pma-vacio" id="pmaVacio">Todavía no cargaste productos al pedido.</div>
         <div class="pma-total"><button type="button" class="btn-ghost" id="pmaVaciar">Vaciar pedido</button><span class="sp"></span><span>Total del pedido</span><b id="pmaTotal">$0</b></div>
+      </div>
+      <div class="pma-box" id="pgrBox" style="display:none;border-color:#7A4A1E;">
+        <div style="font-weight:800;color:#7A4A1E;margin-bottom:8px;">📦 Pedidos Gringo</div>
+        <div class="pma-bar">
+          <input type="text" id="pgrBuscar" placeholder="Nombre o código de barras…" autocomplete="off">
+          <input type="number" id="pgrCant" value="1" min="0.001" step="any" title="Cantidad">
+          <button type="button" id="pgrAgregar">+ Agregar</button>
+          <div class="pma-sug" id="pgrSug" style="display:none;"></div>
+        </div>
+        <div class="pma-msg" id="pgrMsg"></div>
+        <table class="pma-tabla"><thead><tr><th>Producto</th><th>Cant.</th><th>Precio mayorista</th><th>Subtotal</th><th></th></tr></thead><tbody id="pgrBody"></tbody></table>
+        <div class="pma-vacio" id="pgrVacio">Todavía no cargaste productos al pedido.</div>
+        <div class="pma-total"><button type="button" class="btn-ghost" id="pgrVaciar">Vaciar pedido</button><span class="sp"></span><span>Total del pedido</span><b id="pgrTotal">$0</b></div>
       </div>
     </div>
     <div class="arqueo-box">
@@ -7226,7 +7241,7 @@ document.getElementById('saveFileBtn').addEventListener('click', () => {
       alert('No hay nada para guardar todavía.');
       return;
     }
-    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer() }, null, 2);
+    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer(), pedidoGringo: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_gringo_v1') || 'null'); }catch(e){ return null; } })() }, null, 2);
     const blob = new Blob([data], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7326,6 +7341,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
       if (!Array.isArray(parsed) && parsed.recargos && typeof parsed.recargos === 'object') recargos = { debito: parsed.recargos.debito || '', credito: parsed.recargos.credito || '', transferencia: parsed.recargos.transferencia || '', qr: parsed.recargos.qr || '' };
       if (!Array.isArray(parsed) && parsed.fraccion && Array.isArray(parsed.fraccion.prods)){ fracc = fcNormalizar(parsed.fraccion); }
       if (!Array.isArray(parsed) && parsed.giftcards && Array.isArray(parsed.giftcards.lista)){ try{ localStorage.setItem('canelo_giftcards_v1', JSON.stringify(parsed.giftcards)); }catch(e){} }
+      if (!Array.isArray(parsed) && parsed.pedidoGringo && typeof parsed.pedidoGringo === 'object'){ try{ localStorage.setItem('canelo_pedido_gringo_v1', JSON.stringify(parsed.pedidoGringo)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.comisiones && typeof parsed.comisiones === 'object'){ try{ localStorage.setItem('canelo_comisiones_v1', JSON.stringify(parsed.comisiones)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.histPrecios && Array.isArray(parsed.histPrecios.lista)){ try{ localStorage.setItem('canelo_hist_precios_v1', JSON.stringify(parsed.histPrecios)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidoMa && typeof parsed.pedidoMa === 'object'){ try{ localStorage.setItem('canelo_pedido_ma_v1', JSON.stringify(parsed.pedidoMa)); }catch(e){} }
@@ -8192,6 +8208,7 @@ document.getElementById('descargarPdfBtn').addEventListener('click', descargarPd
     const b = e.target.closest('button[data-a]'); if (!b) return;
     menu.style.display = 'none';
     if (b.dataset.a === 'pma') document.getElementById('pmaBtn').click();
+    else if (b.dataset.a === 'pgr') document.getElementById('pgrBtn').click();
     else if (b.dataset.a === 'pdf') document.getElementById('descargarPdfBtn').click();
     else if (b.dataset.a === 'mes') registroMensual();
   });
@@ -12093,6 +12110,67 @@ document.getElementById('pedFile').addEventListener('change', e => {
   $('pmaAgregar').addEventListener('click', agregarTexto);
   $('pmaVaciar').addEventListener('click', () => { if (!ped.length || confirm('¿Vaciar el pedido?')){ ped = []; guardar(); msg(''); render(); } });
 })();
+// ===== Caja: Pedidos Gringo (pedido mayorista rapido: busca por nombre o codigo, cantidad, total) =====
+(function(){
+  // queda guardado (en esta PC y en la nube): es un registro personal que no se borra al salir
+  const PMA_KEY = 'canelo_pedido_gringo_v1';
+  let ped = []; // {id, cant}
+  function leer(){ try{ const v = JSON.parse(localStorage.getItem(PMA_KEY) || 'null'); const l = Array.isArray(v) ? v : (v && Array.isArray(v.lista) ? v.lista : []); ped = l.filter(x => x && x.id != null && x.cant > 0).map(x => ({ id: x.id, cant: +x.cant })); }catch(e){} }
+  function guardar(){ try{ localStorage.setItem(PMA_KEY, JSON.stringify({ lista: ped })); }catch(e){} if (typeof nubeProgramar === 'function') try{ nubeProgramar(1500); }catch(e){} }
+  leer();
+  const $ = id => document.getElementById(id);
+  const precio = it => { const n = parsePrice(it.mayorista); return isNaN(n) ? 0 : n; };
+  const esc2 = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function buscar(q){
+    q = (q || '').trim(); if (!q) return [];
+    const ex = items.filter(it => matchesCodigo(it, q));
+    if (ex.length) return ex;
+    return items.filter(it => matchesSearch(it.nombre || '', q)).sort((a, b) => searchRelevance(a.nombre, q) - searchRelevance(b.nombre, q)).slice(0, 12);
+  }
+  function msg(t){ $('pgrMsg').textContent = t || ''; }
+  function sug(){
+    const box = $('pgrSug'), r = buscar($('pgrBuscar').value);
+    if (!r.length){ box.style.display = 'none'; return; }
+    box.innerHTML = '';
+    r.forEach((it, i) => { const d = document.createElement('div'); if (i === 0) d.className = 'on';
+      d.innerHTML = '<span>' + esc2(it.nombre) + '</span><b>' + (precio(it) ? fmt(precio(it)) : 'sin precio') + '</b>';
+      d.addEventListener('mousedown', e => { e.preventDefault(); agregar(it); }); box.appendChild(d); });
+    box.style.display = 'block'; box._r = r;
+  }
+  function agregar(it){
+    const c = parseFloat(String($('pgrCant').value).replace(',', '.')) || 1;
+    if (!precio(it)) msg('⚠ "' + it.nombre + '" no tiene precio mayorista cargado: se suma $0.'); else msg('');
+    const f = ped.find(x => x.id === it.id);
+    if (f) f.cant += c; else ped.push({ id: it.id, cant: c });
+    guardar();
+    $('pgrBuscar').value = ''; $('pgrCant').value = 1; $('pgrSug').style.display = 'none'; $('pgrBuscar').focus(); render();
+  }
+  function agregarTexto(){
+    const r = buscar($('pgrBuscar').value);
+    if (!r.length){ msg('No encontré ningún producto con eso.'); return; }
+    agregar(r[0]);
+  }
+  function render(){
+    const tb = $('pgrBody'); tb.innerHTML = ''; let tot = 0;
+    if (items.length) ped = ped.filter(x => items.some(i => i.id === x.id));
+    ped.forEach(x => {
+      const it = items.find(i => i.id === x.id), sub = precio(it) * x.cant; tot += sub;
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + esc2(it.nombre) + '</td><td><input type="number" min="0" step="any" value="' + x.cant + '"></td><td>' + (precio(it) ? fmt(precio(it)) : '—') + '</td><td><b>' + fmt(sub) + '</b></td><td><button type="button" title="Quitar">✕</button></td>';
+      tr.querySelector('input').addEventListener('change', e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (v > 0) x.cant = v; else ped = ped.filter(y => y !== x); guardar(); render(); });
+      tr.querySelector('button').addEventListener('click', () => { ped = ped.filter(y => y !== x); guardar(); render(); });
+      tb.appendChild(tr);
+    });
+    $('pgrVacio').style.display = ped.length ? 'none' : 'block';
+    $('pgrTotal').textContent = fmt(tot);
+  }
+  $('pgrBtn').addEventListener('click', () => { const b = $('pgrBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; if (b.style.display === 'block'){ leer(); render(); $('pgrBuscar').focus(); } });
+  $('pgrBuscar').addEventListener('input', sug);
+  $('pgrBuscar').addEventListener('blur', () => setTimeout(() => { $('pgrSug').style.display = 'none'; }, 150));
+  $('pgrBuscar').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); agregarTexto(); } });
+  $('pgrAgregar').addEventListener('click', agregarTexto);
+  $('pgrVaciar').addEventListener('click', () => { if (!ped.length || confirm('¿Vaciar el pedido?')){ ped = []; guardar(); msg(''); render(); } });
+})();
 </script>
 
 <!-- ===== CANELO: CONEXIÓN CON LA PÁGINA WEB (NO BORRAR) ===== -->
@@ -12926,7 +13004,8 @@ const NUBE_COLS = {
   pedidoMa:     ['canelo_pedido_ma_v1', 'single'],
   giftcards:    ['canelo_giftcards_v1', 'single'],
   histPrecios:  ['canelo_hist_precios_v1', 'single'],
-  comisiones:   ['canelo_comisiones_v1', 'single']
+  comisiones:   ['canelo_comisiones_v1', 'single'],
+  pedidoGringo: ['canelo_pedido_gringo_v1', 'single']
 };
 const NUBE_INTERVALO = 10000;
 const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
