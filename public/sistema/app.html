@@ -1261,7 +1261,16 @@
   .pv-ok{ color:#1B7A33; font-weight:700; } .pv-bajo{ color:#B07800; font-weight:700; } .pv-mal{ color:#C0392B; font-weight:700; } .pv-nd{ color:#666; font-weight:700; }
   .pv-nota{ display:block; font-size:11px; font-weight:400; color:#555; margin-top:2px; }
   .pma-wrap{ margin:0 0 14px; font-family:-apple-system,'Segoe UI',sans-serif; }
-  .pma-btn.pdf-dia{ background:#E8760C; margin-left:8px; } .pma-btn.pdf-dia:hover{ background:#CF6505; }
+  .caja-menu-wrap{ position:relative; display:inline-block; }
+  .caja-menu{ position:absolute; top:calc(100% + 6px); left:0; z-index:50; background:#fff; border:1px solid #DDE3EA; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.14); padding:6px; min-width:230px; }
+  .caja-menu button{ display:block; width:100%; text-align:left; background:none; border:none; padding:10px 12px; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer; color:#1F2A37; }
+  .caja-menu button:hover{ background:#F1F5F9; }
+  .rm-cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:10px 0 14px; }
+  .rm-card{ background:#F7F9FB; border:1px solid #E3E8EE; border-radius:12px; padding:10px 12px; }
+  .rm-card small{ display:block; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:#5A6472; font-weight:800; }
+  .rm-card b{ display:block; font-size:20px; margin-top:3px; color:#1F2A37; }
+  .rm-card em{ display:block; font-style:normal; font-size:12px; color:#5A6472; margin-top:2px; }
+  .rm-card.fr{ background:#FFF6E4; border-color:#F3D9A6; }
   .pma-btn{ background:#0b4fa3; color:#fff; border:none; border-radius:8px; padding:9px 16px; font-weight:800; cursor:pointer; font-size:14px; }
   .pma-box{ margin-top:10px; background:#fff; border:2px solid #0b4fa3; border-radius:12px; padding:14px; }
   .pma-bar{ display:flex; gap:8px; position:relative; flex-wrap:wrap; }
@@ -1489,7 +1498,14 @@
       <div class="ventas-total" style="display:flex;flex-direction:column;align-items:flex-end;"><span class="lbl" style="font-size:11px;letter-spacing:0.06em;color:var(--ink-soft);font-family:-apple-system,'Segoe UI',sans-serif;text-transform:uppercase;">Historial de arqueos</span></div>
     </div>
     <div class="pma-wrap">
-      <button type="button" class="pma-btn" id="pmaBtn">🚚 Pedidos Ma</button><button type="button" class="pma-btn pdf-dia" id="descargarPdfBtn" title="Resumen de las ventas del día que ves en el arqueo">📄 Descargar PDF del día</button>
+      <div class="caja-menu-wrap"><button type="button" class="pma-btn" id="cajaMenuBtn" aria-haspopup="true">☰ Menú</button>
+        <div class="caja-menu" id="cajaMenu" style="display:none;">
+          <button type="button" data-a="pma">🚚 Pedidos Ma</button>
+          <button type="button" data-a="pdf">📄 Descargar PDF del día</button>
+          <button type="button" data-a="mes">📊 Registro mensual</button>
+        </div>
+      </div>
+      <button type="button" id="pmaBtn" style="display:none;">🚚 Pedidos Ma</button><button type="button" id="descargarPdfBtn" style="display:none;">📄 Descargar PDF del día</button>
       <div class="pma-box" id="pmaBox" style="display:none;">
         <div class="pma-bar">
           <input type="text" id="pmaBuscar" placeholder="Nombre o código de barras…" autocomplete="off">
@@ -8070,6 +8086,77 @@ document.getElementById('fechaPicker').addEventListener('change', e => {
 });
 
 document.getElementById('descargarPdfBtn').addEventListener('click', descargarPdfDelDia);
+// ===== Menú de Caja =====
+(function(){
+  const btn = document.getElementById('cajaMenuBtn'), menu = document.getElementById('cajaMenu');
+  btn.addEventListener('click', e => { e.stopPropagation(); menu.style.display = menu.style.display === 'none' ? 'block' : 'none'; });
+  document.addEventListener('click', e => { if (!menu.contains(e.target) && e.target !== btn) menu.style.display = 'none'; });
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    menu.style.display = 'none';
+    if (b.dataset.a === 'pma') document.getElementById('pmaBtn').click();
+    else if (b.dataset.a === 'pdf') document.getElementById('descargarPdfBtn').click();
+    else if (b.dataset.a === 'mes') registroMensual();
+  });
+})();
+// ===== Registro mensual =====
+function rmNombresFracc(){
+  const set = new Set();
+  try{
+    (fracc.prods || []).forEach(p => {
+      const k = fcKgItem(p); if (k) set.add(normalizeText(k.nombre));
+      ((FC_CATS[p.cat] || {}).pesos || []).forEach(g => { const it = fcBuscarItem(p, g); if (it) set.add(normalizeText(it.nombre)); });
+    });
+  }catch(e){}
+  return set;
+}
+function rmCalcular(){
+  const fr = rmNombresFracc(), meses = {};
+  ventas.forEach(v => {
+    if (!v.ticketNumero) return;   // solo ventas ya cobradas (ticket emitido)
+    const f = v.fecha || todayISO(), mes = f.slice(0, 7);
+    const m = meses[mes] || (meses[mes] = { mes, ventas: 0, tickets: new Set(), gan: 0, frV: 0, frG: 0, dias: new Set() });
+    const imp = ingresoNeto(v), g = gananciaNeta(v);
+    m.ventas += imp; m.gan += g; m.tickets.add(f + '|' + v.ticketNumero); m.dias.add(f);
+    if (fr.has(normalizeText(v.nombre || ''))){ m.frV += imp; m.frG += g; }
+  });
+  return Object.values(meses).sort((a, b) => b.mes.localeCompare(a.mes));
+}
+function rmNombreMes(mes){ const [y, m] = mes.split('-'); return ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][+m - 1] + ' ' + y; }
+function rmVentana(titulo, box){
+  const ov = document.createElement('div'); ov.className = 'cod-overlay'; ov.style.zIndex = '10001';
+  const m = document.createElement('div'); m.className = 'cod-modal'; m.style.cssText = 'max-width:860px;width:95vw;max-height:92vh;overflow:auto;text-align:left;position:relative;';
+  m.innerHTML = '<button type="button" class="rm-x" title="Cerrar" style="position:absolute;top:10px;right:12px;border:none;background:none;font-size:20px;cursor:pointer;">✕</button><h3 style="margin:0 0 8px;">' + titulo + '</h3>';
+  m.appendChild(box); ov.appendChild(m); document.body.appendChild(ov);
+  const cerrar = () => ov.remove();
+  m.querySelector('.rm-x').addEventListener('click', cerrar); ov.addEventListener('click', e => { if (e.target === ov) cerrar(); });
+  return { m, cerrar };
+}
+function registroMensual(){
+  const lista = rmCalcular();
+  const box = document.createElement('div');
+  if (!lista.length){ box.innerHTML = '<p>Todavía no hay ventas cobradas.</p>'; rmVentana('📊 Registro mensual', box); return; }
+  const pct = (a, b) => b > 0 ? (a / b * 100).toFixed(1).replace('.', ',') + ' %' : '—';
+  box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><label style="font-weight:700;">Mes:</label><select class="rm-sel" style="padding:8px 10px;border:2px solid #E3D3D3;border-radius:8px;font-size:15px;font-weight:700;">' +
+    lista.map(m => '<option value="' + m.mes + '">' + rmNombreMes(m.mes) + '</option>').join('') + '</select><span class="rm-dias" style="font-size:13px;color:#5A6472;"></span></div>' +
+    '<div class="rm-cards"></div>' +
+    '<h4 style="margin:6px 0;">Todos los meses</h4><div style="overflow:auto;"><table class="pv-tabla" style="width:100%;font-size:13px;"><thead><tr><th>Mes</th><th>Ventas totales</th><th>Cant. ventas</th><th>Ganancia</th><th>Ventas fracc.</th><th>Ganancia fracc.</th></tr></thead><tbody>' +
+    lista.map(m => '<tr><td><b>' + rmNombreMes(m.mes) + '</b></td><td>' + fmt(m.ventas) + '</td><td>' + m.tickets.size + '</td><td>' + fmt(m.gan) + '</td><td>' + fmt(m.frV) + '</td><td>' + fmt(m.frG) + '</td></tr>').join('') +
+    '</tbody></table></div><p style="font-size:12px;color:#5A6472;margin-top:8px;">Cuenta solo las ventas cobradas (con ticket), con descuentos y recargos aplicados. La ganancia es lo que te queda después de pagar la mercadería. Fraccionados = productos del Cálculo de fraccionamiento.</p>';
+  rmVentana('📊 Registro mensual', box);
+  const sel = box.querySelector('.rm-sel'), cards = box.querySelector('.rm-cards'), dias = box.querySelector('.rm-dias');
+  const pintar = () => {
+    const m = lista.find(x => x.mes === sel.value) || lista[0];
+    dias.textContent = m.dias.size + ' día' + (m.dias.size === 1 ? '' : 's') + ' con ventas';
+    cards.innerHTML =
+      '<div class="rm-card"><small>Ventas totales</small><b>' + fmt(m.ventas) + '</b></div>' +
+      '<div class="rm-card"><small>Cantidad de ventas</small><b>' + m.tickets.size + '</b><em>Ticket promedio ' + fmt(m.tickets.size ? m.ventas / m.tickets.size : 0) + '</em></div>' +
+      '<div class="rm-card"><small>Ganancia total</small><b>' + fmt(m.gan) + '</b><em>Margen ' + pct(m.gan, m.ventas) + '</em></div>' +
+      '<div class="rm-card fr"><small>Ventas de fraccionados</small><b>' + fmt(m.frV) + '</b><em>' + pct(m.frV, m.ventas) + ' de las ventas</em></div>' +
+      '<div class="rm-card fr"><small>Ganancia de fraccionados</small><b>' + fmt(m.frG) + '</b><em>Margen ' + pct(m.frG, m.frV) + '</em></div>';
+  };
+  sel.addEventListener('change', pintar); pintar();
+}
 
 document.getElementById('cerrarCajaBtn').addEventListener('click', cerrarCaja);
 
