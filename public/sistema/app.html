@@ -7108,6 +7108,41 @@ function descargarTicketPdf(numero, lineas, emitidoEnISO){
   doc.save('ticket_' + formatNumeroTicket(numero) + '.pdf');
 }
 
+// ===== Publicidades: por ahora solo el PDF; los datos se van a cargar acá más adelante =====
+const PUB_KEY = 'canelo_publicidades_v1';
+function pubLeer(){ try{ const d = JSON.parse(localStorage.getItem(PUB_KEY) || 'null'); if (d && Array.isArray(d.lista)) return d; }catch(e){} return { lista: [] }; }
+function pubPdf(ver){
+  if (!window.jspdf || !window.jspdf.jsPDF){ alert('No se pudo cargar el generador de PDF. Revisá tu conexión a internet e intentá de nuevo.'); return; }
+  const { jsPDF } = window.jspdf, doc = new jsPDF(), L = pubLeer().lista;
+  const hoy = new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('Publicidades - Canelo Tienda Saludable', 14, 20);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(110); doc.text('Generado el ' + hoy, 14, 27); doc.setTextColor(0);
+  doc.setDrawColor(12, 90, 33); doc.setLineWidth(0.6); doc.line(14, 31, 196, 31);
+  let y = 42;
+  if (!L.length){
+    doc.setFontSize(12); doc.text('Todavía no hay publicidades cargadas.', 14, y);
+  } else {
+    doc.setFontSize(11);
+    L.forEach((p, i) => {
+      if (y > 275){ doc.addPage(); y = 20; }
+      doc.setFont('helvetica', 'bold'); doc.text((i + 1) + '. ' + String(p.titulo || p.nombre || 'Publicidad'), 14, y); y += 6;
+      doc.setFont('helvetica', 'normal');
+      Object.keys(p).filter(k => !['id', 'titulo', 'nombre'].includes(k)).forEach(k => { const t = doc.splitTextToSize(k + ': ' + String(p[k]), 178); doc.text(t, 18, y); y += t.length * 5; });
+      y += 4;
+    });
+  }
+  const nombre = 'Publicidades_Canelo.pdf';
+  if (ver){ try{ const url = doc.output('bloburl'); window.open(url, '_blank'); return; }catch(e){} }
+  doc.save(nombre);
+}
+function pubAbrir(){
+  const box = document.createElement('div'), n = pubLeer().lista.length;
+  box.innerHTML = '<p style="font-size:13px;color:#5A6472;margin:0 0 14px;">' + (n ? n + ' publicidad' + (n === 1 ? '' : 'es') + ' cargada' + (n === 1 ? '' : 's') + '.' : 'Acá vas a ir cargando las publicidades. Por ahora podés ver o descargar el PDF.') + '</p>' +
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;"><button type="button" class="btn-add pv" style="background:#E8760C;">👁 Ver PDF</button><button type="button" class="btn-ghost pd">⬇ Descargar PDF</button></div>';
+  box.querySelector('.pv').addEventListener('click', () => pubPdf(true));
+  box.querySelector('.pd').addEventListener('click', () => pubPdf(false));
+  const v = rmVentana('📣 Publicidades', box); v.m.style.maxWidth = '520px';
+}
 function descargarPdfDelDia(){
   if (!window.jspdf || !window.jspdf.jsPDF){
     alert('No se pudo cargar el generador de PDF. Revisá tu conexión a internet e intentá de nuevo.');
@@ -7267,7 +7302,7 @@ document.getElementById('saveFileBtn').addEventListener('click', () => {
       alert('No hay nada para guardar todavía.');
       return;
     }
-    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer(), pedidoGringo: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_gringo_v1') || 'null'); }catch(e){ return null; } })() }, null, 2);
+    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer(), pedidoGringo: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_gringo_v1') || 'null'); }catch(e){ return null; } })(), publicidades: pubLeer() }, null, 2);
     const blob = new Blob([data], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7367,6 +7402,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
       if (!Array.isArray(parsed) && parsed.recargos && typeof parsed.recargos === 'object') recargos = { debito: parsed.recargos.debito || '', credito: parsed.recargos.credito || '', transferencia: parsed.recargos.transferencia || '', qr: parsed.recargos.qr || '' };
       if (!Array.isArray(parsed) && parsed.fraccion && Array.isArray(parsed.fraccion.prods)){ fracc = fcNormalizar(parsed.fraccion); }
       if (!Array.isArray(parsed) && parsed.giftcards && Array.isArray(parsed.giftcards.lista)){ try{ localStorage.setItem('canelo_giftcards_v1', JSON.stringify(parsed.giftcards)); }catch(e){} }
+      if (!Array.isArray(parsed) && parsed.publicidades && Array.isArray(parsed.publicidades.lista)){ try{ localStorage.setItem('canelo_publicidades_v1', JSON.stringify(parsed.publicidades)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidoGringo && typeof parsed.pedidoGringo === 'object'){ try{ localStorage.setItem('canelo_pedido_gringo_v1', JSON.stringify(parsed.pedidoGringo)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.comisiones && typeof parsed.comisiones === 'object'){ try{ localStorage.setItem('canelo_comisiones_v1', JSON.stringify(parsed.comisiones)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.histPrecios && Array.isArray(parsed.histPrecios.lista)){ try{ localStorage.setItem('canelo_hist_precios_v1', JSON.stringify(parsed.histPrecios)); }catch(e){} }
@@ -13061,7 +13097,8 @@ const NUBE_COLS = {
   giftcards:    ['canelo_giftcards_v1', 'single'],
   histPrecios:  ['canelo_hist_precios_v1', 'single'],
   comisiones:   ['canelo_comisiones_v1', 'single'],
-  pedidoGringo: ['canelo_pedido_gringo_v1', 'single']
+  pedidoGringo: ['canelo_pedido_gringo_v1', 'single'],
+  publicidades: ['canelo_publicidades_v1', 'single']
 };
 const NUBE_INTERVALO = 10000;
 const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
@@ -13660,7 +13697,7 @@ try{
   const orden = [
     titulo('DÍA A DÍA'), $('toggleVentas'), $('toggleCaja'), $('cardLista'),
     titulo('PRODUCTOS Y COMPRAS'), pdfBtn, $('toggleFracc'), $('toggleMix'), $('togglePedidos'),
-    titulo('PROMOS Y CLIENTES'), promosBtn, $('toggleSorteo'), $('toggleSponsors'),
+    titulo('PROMOS Y CLIENTES'), promosBtn, $('toggleSorteo'), $('toggleSponsors'), item('menuPublicidades', '📣 Publicidades', '', '', pubAbrir),
     titulo('NÚMEROS'), $('toggleMasVendidos'), gananciaBtn, histPreciosBtn,
     titulo('CONFIGURACIÓN'), localBtn, webBtn, usuariosBtn, archivoBtn, salirBtn,
     split
