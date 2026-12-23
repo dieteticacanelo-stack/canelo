@@ -3513,8 +3513,9 @@ function actualizarResumenVenta(){
   subtotalVentaActual = pend.reduce((s, v) => s + ingresoTrasProducto(v), 0);
   try{ aplicarPromoAuto(); }catch(e){}
   actualizarTotalVenta();
-  const tg = ventasHoy.reduce((s, v) => s + gananciaNeta(v), 0);
-  const ti = ventasHoy.reduce((s, v) => s + ingresoNeto(v), 0);
+  const cob = ventasHoy.filter(v => v.ticketNumero);
+  const tg = cob.reduce((s, v) => s + gananciaNeta(v), 0);
+  const ti = cob.reduce((s, v) => s + ingresoNeto(v), 0);
   document.getElementById('ventasTotalNum').textContent = fmt(tg);
   document.getElementById('arqueoIngresos').textContent = fmt(ti);
   document.getElementById('arqueoGanancia').textContent = fmt(tg);
@@ -3898,7 +3899,9 @@ function renderVentas(){
   let totalGanancia = 0;
   let totalIngresos = 0;
   let totalPosnet = 0, totalDebito = 0, totalCredito = 0, totalPosnetViejo = 0, totalRecargos = 0, totalTransf = 0, totalQr = 0;
-  ventasHoy.forEach(v => {
+  // los totales del día cuentan solo ventas registradas (con ticket): lo que está en el carrito todavía no se cobró
+  const cobradasHoy = ventasHoy.filter(v => v.ticketNumero);
+  cobradasHoy.forEach(v => {
     totalGanancia += gananciaNeta(v);
     totalIngresos += ingresoNeto(v);
     totalPosnet += montoOtrosMedios(v);
@@ -4038,7 +4041,7 @@ function renderVentas(){
   document.getElementById('arqueoPosnetItem').style.display = totalPosnetViejo > 0 ? '' : 'none';
   document.getElementById('arqueoRecargos').textContent = fmt(totalRecargos);
   document.getElementById('arqueoGanancia').textContent = fmt(totalGanancia);
-  document.getElementById('arqueoCantVentas').textContent = String(ventasHoy.length);
+  document.getElementById('arqueoCantVentas').textContent = String(new Set(cobradasHoy.map(v => v.ticketNumero)).size);
 
   renderTicketsPanel(ventasHoy);
 
@@ -6005,7 +6008,7 @@ function cerrarCaja(){
     efectivoContado: efectivo,
     totalIngresos: totalIngresos,
     totalGanancia: totalGanancia,
-    cantVentas: ventasHoy.length,
+    cantVentas: new Set(ventasHoy.map(v => v.ticketNumero)).size,
     diferencia: efectivo - esperadoEfectivo,
     cerradoEn: new Date().toISOString(),
     efectivoApertura: rr.ap, efectivoAgregado: rr.iTot, gastosEfectivo: rr.gTot, gastosLocal: rr.gLocal, gananciaNeta: totalGanancia - rr.gLocal,
