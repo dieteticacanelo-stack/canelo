@@ -153,7 +153,11 @@ function aggregate(states) {
   if (!visibleStates.length) return { visible: false };
   const inStock = visibleStates.filter((s) => !s.outOfStock);
   const stockLeft = inStock.reduce((sum, s) => sum + (Number(s.stockLeft) || 0), 0);
+  // tope real para el carrito (si el servidor lo manda en todos los estados)
+  const stockMax = inStock.length && inStock.every((s) => Number.isFinite(Number(s.stockMax)) && s.stockMax !== undefined && s.stockMax !== null)
+    ? inStock.reduce((sum, s) => sum + (Number(s.stockMax) || 0), 0) : 0;
   return {
+    stockMax,
     visible: true,
     outOfStock: inStock.length === 0,
     lowStock: inStock.length > 0 && stockLeft > 0 && stockLeft <= LOW_STOCK_THRESHOLD ? stockLeft : 0,
@@ -224,6 +228,7 @@ export function applySyncState(products, links) {
         ...withoutManualDiscount(presentation),
         outOfStock: agg.outOfStock,
         ...(agg.lowStock ? { lowStock: agg.lowStock } : {}),
+        ...(agg.stockMax > 0 ? { maxStock: agg.stockMax } : {}),
         ...(agg.lowStock && quietLowStock ? { lowStockBadge: false } : {}),
         ...offersToPresentationFields(agg.ofertas, presentation.price),
         ...(agg.isNew ? { isNew: true } : {}),
@@ -243,6 +248,7 @@ export function applySyncState(products, links) {
           // disponibilidad por tamaño: un sabor puede estar en "1u" pero no en "Caja 12u"
           const availability = {};
           const lowStockBy = {};
+          const maxStockBy = {};
           for (const presentation of presentations) {
             const combo = states.filter((l) => l.presentationLabel === presentation.label);
             if (!combo.length) continue;
@@ -250,6 +256,7 @@ export function applySyncState(products, links) {
             if (!comboAgg.visible) availability[presentation.label] = "hidden";
             else if (comboAgg.outOfStock) availability[presentation.label] = "out";
             else if (comboAgg.lowStock) lowStockBy[presentation.label] = comboAgg.lowStock;
+            if (comboAgg.visible && !comboAgg.outOfStock && comboAgg.stockMax > 0) maxStockBy[presentation.label] = comboAgg.stockMax;
           }
           return {
             ...variant,
@@ -257,6 +264,7 @@ export function applySyncState(products, links) {
             outOfStock: agg.outOfStock,
             ...(Object.keys(availability).length ? { availability } : {}),
             ...(Object.keys(lowStockBy).length ? { lowStockBy } : {}),
+            ...(Object.keys(maxStockBy).length ? { maxStockBy } : {}),
           };
         })
         .filter(Boolean);

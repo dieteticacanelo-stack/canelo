@@ -113,6 +113,11 @@ export function priceCartItems(catalog, rawItems) {
       if (variant.outOfStock || combo === "out") throw new CheckoutError("out_of_stock", `“${product.name} – ${variant.label}” se quedó sin stock.`, 409);
       variantLabel = variant.label;
       pricedPresentation = presentationForVariant(presentation, variant); // precio propio del sabor
+      const maxV = Number(variant.maxStockBy?.[presentation.label]) || 0;
+      if (maxV > 0 && quantity > maxV) throw new CheckoutError("not_enough_stock", `De “${product.name} – ${variant.label}” quedan ${maxV}. Bajá la cantidad en el carrito.`, 409);
+    } else {
+      const maxP = Number(presentation.maxStock) || 0;
+      if (maxP > 0 && quantity > maxP) throw new CheckoutError("not_enough_stock", `De “${product.name} ${presentation.label}” quedan ${maxP}. Bajá la cantidad en el carrito.`, 409);
     }
     const pricing = resolvePresentationPricing(pricedPresentation);
     return {

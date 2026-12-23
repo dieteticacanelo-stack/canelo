@@ -217,3 +217,13 @@ describe("cartel de últimas unidades solo por unidad", () => {
     expect(out.find((p) => p.id === "b").presentations[0].lowStockBadge).toBeUndefined();
   });
 });
+
+describe("maxStock para el carrito", () => {
+  it("pasa el stock real como tope del tamaño", () => {
+    const products = [{ id: "choco", name: "Choco", presentations: [{ label: "1u", price: 900 }] }];
+    const links = [{ productId: "choco", presentationLabel: "1u", variantId: null, visible: true, outOfStock: false, stockLeft: 3, stockMax: 10, ofertas: [] }];
+    const out = applySyncState(products, links);
+    expect(out[0].presentations[0].maxStock).toBe(10);
+    expect(out[0].presentations[0].lowStock).toBeUndefined();
+  });
+});

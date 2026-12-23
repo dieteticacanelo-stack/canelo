@@ -188,6 +188,8 @@ export function buildPublicLinkState(row, now = new Date()) {
     visible: enVenta,
     outOfStock,
     stockLeft: outOfStock ? 0 : Math.min(Math.floor(stock), PUBLIC_STOCK_CAP),
+    // tope para el carrito (no se muestra): no se puede pedir más de lo que hay
+    stockMax: outOfStock ? 0 : Math.max(0, Math.min(Math.floor(stock), 999)),
     isNew,
     ofertas,
   };

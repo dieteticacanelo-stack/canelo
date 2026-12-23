@@ -2,8 +2,9 @@
 // El sistema solo informa el stock cuando quedan pocas (hasta 3); si no, no hay tope.
 
 export function stockLimitFields(presentation, variant = null, groupKey = "") {
-  const pres = Number(presentation?.lowStock) || 0;
-  const own = Number(variant?.lowStockBy?.[presentation?.label]) || 0;
+  // tope: lo que avisa "últimas N" o, si no, el stock real del sistema (no se muestra, solo limita)
+  const pres = Number(presentation?.lowStock) || Number(presentation?.maxStock) || 0;
+  const own = Number(variant?.lowStockBy?.[presentation?.label]) || Number(variant?.maxStockBy?.[presentation?.label]) || 0;
   const fields = {};
   if (variant) {
     if (own > 0) fields.maxQuantity = own;

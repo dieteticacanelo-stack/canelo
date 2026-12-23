@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cartReducer } from "../context/cartReducer";
 import { reconcileCartItems } from "./reconcileCart";
-import { clampToStock } from "./cartStock";
+import { clampToStock, stockLimitFields } from "./cartStock";
 
 const product = { id: "granola", name: "Granola", image: "", presentations: [{ label: "250gr", price: 6500, lowStock: 2 }] };
 
@@ -30,5 +30,17 @@ describe("tope de stock en el carrito", () => {
     const add = (v) => (s = cartReducer(s, { type: "ADD_FLAVOR_LINE_ITEM", payload: { line, variant: v, presentation: line.presentations[0] } }));
     add(line.variants[0]); add(line.variants[1]); add(line.variants[1]);
     expect(s.items.reduce((a, i) => a + i.quantity, 0)).toBe(2);
+  });
+});
+
+describe("tope por stock real (sin mostrarlo)", () => {
+  it("usa maxStock cuando no hay aviso de últimas unidades", () => {
+    expect(stockLimitFields({ label: "1u", maxStock: 10 })).toEqual({ maxQuantity: 10 });
+  });
+  it("el aviso de últimas unidades tiene prioridad", () => {
+    expect(stockLimitFields({ label: "1u", lowStock: 2, maxStock: 2 })).toEqual({ maxQuantity: 2 });
+  });
+  it("sabor: usa su stock por tamaño", () => {
+    expect(stockLimitFields({ label: "1u", maxStock: 30 }, { maxStockBy: { "1u": 10 } }, "k")).toEqual({ maxQuantity: 10, stockGroup: "k", groupMax: 30 });
   });
 });
