@@ -1140,6 +1140,7 @@
   .may-pill{ display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:800; } .may-pill.r{ background:#FDE2DE; color:#B3261E; } .may-pill.a{ background:#FFF1D6; color:#9A5B00; } .may-pill.g{ background:#E3F4E8; color:#1E7B45; }
   .may-t{ width:100%; border-collapse:collapse; font-size:14px; margin-top:10px; } .may-t th{ text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#5A6472; padding:7px; border-bottom:2px solid #E3E8EE; }
   .may-t td{ padding:8px 7px; border-bottom:1px solid #EEF1F4; vertical-align:middle; } .may-t .n{ text-align:right; white-space:nowrap; }
+  .may-uno{ width:36px; height:32px; border-radius:8px; border:2px solid #E8760C; background:#fff; color:#E8760C; font-weight:900; font-size:18px; line-height:1; cursor:pointer; } .may-uno:hover{ background:#E8760C; color:#fff; } .may-uno.ok{ border-color:#1E7B45; color:#1E7B45; background:#E3F4E8; }
   .may-q{ width:56px; text-align:center; border:2px solid #CFD8E3; border-radius:8px; padding:4px; font-weight:800; }
   .may-extra{ background:#FFF6E4; border-radius:12px; padding:10px 12px; margin-top:12px; font-size:14px; } .may-extra .may-t td{ border-bottom-color:#F3E2C0; }
   .may-acc{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:14px; } .may-info{ font-size:12px; color:#5A6472; }
@@ -12134,7 +12135,7 @@ function mayRender(){
   const semTxt = x => x.stock <= 0 ? '<span class="may-pill r">Sin stock</span>' : x.semQueda < 1 ? '<span class="may-pill r">' + Math.max(1, Math.round(x.semQueda * 7)) + ' días</span>' : x.semQueda < 2 ? '<span class="may-pill a">1 semana</span>' : x.semQueda >= 99 ? '<span class="may-pill g">—</span>' : '<span class="may-pill ' + (x.semQueda < 3 ? 'a' : 'g') + '">' + Math.floor(x.semQueda) + ' semanas</span>';
   const fila = (x, i, tipo) => '<tr><td><b>' + escHtml(x.nombre) + '</b>' + (x.motivo ? '<br><small>' + escHtml(x.motivo) + '</small>' : '') + (x.porMin ? '<br><small style="color:#9A5B00;">mínimo ' + escHtml(m.nombre) + ': ' + String(x.minPdf).replace('.', ',') + (x.unidad === 'kg' ? ' kg' : x.unidad === 'caja' ? ' caja(s)' : ' u') + '</small>' : '') + (x.unidad === 'caja' ? '<br><small>caja de ' + x.por + ' u.' + (x.caja ? '' : ' (no está la caja en la lista: se piden las unidades)') + '</small>' : '') + (x.sinCaja ? '<br><small style="color:#9A5B00;">¿De cuántas viene la caja? Cargalo en Asignar productos.</small>' : '') + '</td>' +
     '<td class="n">' + mayFmtQ(Math.max(0, Math.round(x.stock * 100) / 100), x.unidad) + '</td><td class="n">' + mayFmtQ(Math.round(x.porSem * 10) / 10, x.unidad) + '</td><td>' + semTxt(x) + '</td>' +
-    '<td class="n"><input type="text" inputmode="decimal" class="may-q" data-t="' + tipo + '" data-i="' + i + '" value="' + String(x.pedir).replace('.', ',') + '">' + (x.unidad === 'kg' ? ' kg' : x.unidad === 'caja' ? ' caja' + (x.pedir === 1 ? '' : 's') + ' <small>x' + x.por + '</small>' : '') + '</td><td class="n">' + (x.precio > 0 ? fmt(x.pedir * x.precio) : '<small>sin precio</small>') + '</td></tr>';
+    '<td class="n"><input type="text" inputmode="decimal" class="may-q" data-t="' + tipo + '" data-i="' + i + '" value="' + String(x.pedir).replace('.', ',') + '">' + (x.unidad === 'kg' ? ' kg' : x.unidad === 'caja' ? ' caja' + (x.pedir === 1 ? '' : 's') + ' <small>x' + x.por + '</small>' : '') + '</td><td class="n may-sub">' + (x.precio > 0 ? fmt(x.pedir * x.precio) : '<small>sin precio</small>') + '</td><td class="n"><button type="button" class="may-uno' + (x.pasado ? ' ok' : '') + '" data-t="' + tipo + '" data-i="' + i + '" title="Pasar solo este producto a la hoja de pedido">' + (x.pasado ? '✔' : '→') + '</button></td></tr>';
   box.innerHTML =
     '<div class="may-head"><span>Cada mayorista con sus productos, su mínimo y un pedido sugerido según lo que va faltando.</span></div>' +
     '<div class="may-tabs">' + D.lista.map(x => '<button type="button" class="may-tab' + (x.id === act ? ' on' : '') + '" data-id="' + escHtml(x.id) + '">' + escHtml(x.nombre) + '<small>' + (x.minimo > 0 ? 'Mínimo ' + fmt(x.minimo) : 'Sin mínimo') + '</small></button>').join('') +
@@ -12142,7 +12143,7 @@ function mayRender(){
     '<div class="may-card"><div class="may-row"><div><h3>🧠 Pedido sugerido · ' + escHtml(m.nombre) + '</h3><small>Según lo que vendiste (la última semana o el promedio de 4, lo que sea más) y el stock de hoy.</small></div>' +
     '<label class="may-sem">Que me alcance para <select id="maySemanas">' + [1, 2, 3, 4, 6].map(n => '<option value="' + n + '"' + (n === maySemanas ? ' selected' : '') + '>' + n + ' semana' + (n === 1 ? '' : 's') + '</option>').join('') + '</select></label></div>' +
     (m.minimo > 0 ? '<div class="may-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div><div class="may-row"><b id="mayTot">' + fmt(R.total) + ' de ' + fmt(m.minimo) + '</b><span id="mayFalta">' + (R.total >= m.minimo ? '<span class="may-pill g">✔ Llegás al mínimo</span>' : '<span class="may-pill a">Te faltan ' + fmt(m.minimo - R.total) + ' para el mínimo</span>') + '</span></div>' : '<div class="may-row" style="margin-top:8px;"><b id="mayTot">Total: ' + fmt(R.total) + '</b><span id="mayFalta"><span class="may-pill g">Sin mínimo</span></span></div>') +
-    (R.sug.length ? '<div style="overflow:auto;"><table class="may-t"><thead><tr><th>Producto</th><th class="n">Stock</th><th class="n">Vendés por semana</th><th>Te alcanza</th><th class="n">Pedir</th><th class="n">Subtotal</th></tr></thead><tbody>' + R.sug.map((x, i) => fila(x, i, 's')).join('') + '</tbody></table></div>'
+    (R.sug.length ? '<div style="overflow:auto;"><table class="may-t"><thead><tr><th>Producto</th><th class="n">Stock</th><th class="n">Vendés por semana</th><th>Te alcanza</th><th class="n">Pedir</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>' + R.sug.map((x, i) => fila(x, i, 's')).join('') + '</tbody></table></div>'
       : '<p class="may-vacio">' + (R.asignados ? '✔ No hay nada que se esté por terminar en ' + escHtml(m.nombre) + '.' : 'Todavía no hay productos asignados a ' + escHtml(m.nombre) + '. Tocá <b>Asignar productos</b>.') + '</p>') +
     (R.extra.length ? '<div class="may-extra"><b>Para llegar al mínimo podés sumar</b> (lo próximo que se va a terminar):<table class="may-t"><tbody>' + R.extra.map((x, i) => fila(x, i, 'e')).join('') + '</tbody></table><small>Si lo querés, dejá la cantidad; si no, poné 0.</small></div>' : '') +
     '<div class="may-acc">' + (R.sug.length || R.extra.length ? '<button type="button" class="btn-add" id="mayPasar" style="background:#E8760C;">➜ Pasar a la hoja de pedido ' + escHtml(m.nombre) + '</button>' : '') +
@@ -12156,16 +12157,20 @@ function mayRender(){
   box.querySelector('#mayEditar').addEventListener('click', mayEditar);
   box.querySelectorAll('.may-q').forEach(inp => inp.addEventListener('input', () => {
     const L = inp.dataset.t === 'e' ? R.extra : R.sug, x = L[+inp.dataset.i]; x.pedir = Math.max(0, parsePrice(inp.value) || 0);
-    inp.closest('tr').lastElementChild.innerHTML = x.precio > 0 ? fmt(x.pedir * x.precio) : '<small>sin precio</small>';
+    inp.closest('tr').querySelector('.may-sub').innerHTML = x.precio > 0 ? fmt(x.pedir * x.precio) : '<small>sin precio</small>';
     const t = R.sug.concat(R.extra).reduce((a, z) => a + z.pedir * z.precio, 0);
     document.getElementById('mayTot').textContent = m.minimo > 0 ? fmt(t) + ' de ' + fmt(m.minimo) : 'Total: ' + fmt(t);
     if (m.minimo > 0){ document.getElementById('mayFalta').innerHTML = t >= m.minimo ? '<span class="may-pill g">✔ Llegás al mínimo</span>' : '<span class="may-pill a">Te faltan ' + fmt(m.minimo - t) + ' para el mínimo</span>'; box.querySelector('.may-bar i').style.width = Math.min(100, t / m.minimo * 100).toFixed(1) + '%'; }
   }));
-  const bp = box.querySelector('#mayPasar'); if (bp) bp.addEventListener('click', mayPasar);
+  const bp = box.querySelector('#mayPasar'); if (bp) bp.addEventListener('click', () => mayPasar());
+  box.querySelectorAll('.may-uno').forEach(b => b.addEventListener('click', () => {
+    const x = (b.dataset.t === 'e' ? R.extra : R.sug)[+b.dataset.i]; if (!x || !(x.pedir > 0)) return;
+    if (mayPasar([x])){ x.pasado = true; b.textContent = '✔'; b.classList.add('ok'); }
+  }));
 }
-function mayPasar(){
-  const R = maySug; if (!R) return;
-  const L = R.sug.concat(R.extra).filter(x => x.pedir > 0); if (!L.length) return;
+function mayPasar(solo){
+  const R = maySug; if (!R) return false;
+  const L = (solo || R.sug.concat(R.extra)).filter(x => x.pedir > 0); if (!L.length) return false;
   let data; try{ data = JSON.parse(pedGet()); }catch(e){ data = null; }
   if (!data || !Array.isArray(data.sheets)) data = { sheets: [], activeSheetId: null };
   const prov = R.may.id, hoy = todayISO();
@@ -12184,9 +12189,10 @@ function mayPasar(){
     n++;
   });
   data.activeSheetId = hoja.id;
-  try{ localStorage.setItem('pedidos-hojas', JSON.stringify(data)); }catch(e){ alert('No se pudo guardar.'); return; }
-  scheduleSave(); pedMontar(); pedMsg('✔ ' + n + ' producto' + (n === 1 ? '' : 's') + ' en la hoja del ' + pbFechaTxt(hoja.date) + ' de ' + R.may.nombre + '.');
-  setTimeout(() => { try{ document.getElementById('pedidosHost').scrollIntoView({ behavior: 'smooth' }); }catch(e){} }, 300);
+  try{ localStorage.setItem('pedidos-hojas', JSON.stringify(data)); }catch(e){ alert('No se pudo guardar.'); return false; }
+  scheduleSave(); pedMontar(); pedMsg('✔ ' + (solo ? '"' + L[0].nombre + '"' : n + ' producto' + (n === 1 ? '' : 's')) + ' en la hoja del ' + pbFechaTxt(hoja.date) + ' de ' + R.may.nombre + '.');
+  if (!solo){ R.sug.concat(R.extra).forEach(x => { if (x.pedir > 0) x.pasado = true; }); document.querySelectorAll('#mayBox .may-uno').forEach(b => { b.textContent = '✔'; b.classList.add('ok'); }); setTimeout(() => { try{ document.getElementById('pedidosHost').scrollIntoView({ behavior: 'smooth' }); }catch(e){} }, 300); }
+  return true;
 }
 function mayAgregar(){
   const n = (prompt('Nombre del mayorista nuevo:') || '').trim(); if (!n) return;
