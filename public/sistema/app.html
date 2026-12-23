@@ -11997,6 +11997,7 @@ function mayLeer(){
   if (!d || !Array.isArray(d.lista) || !d.lista.length) d = { lista: JSON.parse(JSON.stringify(MAY_DEF)), asign: {}, stockMin: {} };
   if (!d.asign || typeof d.asign !== 'object') d.asign = {};
   if (!d.stockMin || typeof d.stockMin !== 'object') d.stockMin = {};
+  if (!d.porCaja || typeof d.porCaja !== 'object') d.porCaja = {};
   return d;
 }
 function mayGuardar(d){ try{ localStorage.setItem(MAY_KEY, JSON.stringify(d)); }catch(e){} try{ nubeProgramar(800); }catch(e){} }
@@ -12023,6 +12024,35 @@ function mayVentasPorNombre(){
   });
   return r;
 }
+// ===== Productos "x1" que vienen en caja: se pide la caja (como los fraccionados se piden por kilo) =====
+function mayEsX1(nombre){
+  const t = normalizeText(nombre || '');
+  if (/\bx\s*1\s*(kg|kilo|lt|l|litro)s?\b/.test(t)) return false;
+  return /\bx\s*1\s*u\b|\bx1\b|\bx\s*1\b/.test(t);
+}
+function mayClaveCaja(nombre){
+  return normalizeText(nombre || '').replace(/\bcaja\b/g, ' ').replace(/\bx\s*\d+\s*u(nidades)?\b/g, ' ').replace(/\b\d+u\b/g, ' ').replace(/\bx\s*1\b/g, ' ').replace(/\bx1\b/g, ' ').replace(/\bx\b/g, ' ').split(/[^a-z0-9]+/).filter(Boolean).join(' ');
+}
+// para cada producto x1: su caja en la lista (si existe) y de cuántas unidades viene
+function mayCajas(){
+  const D = mayLeer(), r = {};
+  const cajas = items.filter(it => /\bcaja\b/.test(normalizeText(it.nombre || '')) && !mayEsX1(it.nombre));
+  const porClave = {}; cajas.forEach(c => { const k = mayClaveCaja(c.nombre); if (k) (porClave[k] = porClave[k] || []).push(c); });
+  items.forEach(it => {
+    if (!mayEsX1(it.nombre) || /\bcaja\b/.test(normalizeText(it.nombre || ''))) return;
+    const c = (porClave[mayClaveCaja(it.nombre)] || [])[0] || null;
+    let n = +D.porCaja[it.id] || 0;
+    if (!n && c){
+      const t = normalizeText(c.nombre), m = /\bx\s*(\d+)\s*u/.exec(t) || /\b(\d+)\s*u\b/.exec(t);
+      if (m && +m[1] > 1) n = +m[1];
+      else { const pu = parsePrice(it.mayorista), pc = parsePrice(c.mayorista); if (pu > 0 && pc > 0){ const k = Math.round(pc / pu); if (k >= 2 && k <= 200) n = k; } }
+    }
+    // sin caja en la lista: si el PDF de FLOP pide un mínimo en unidades, ese es el tamaño de la caja
+    if (!n){ const f = mayFilaPdf(it); const mn = f && f.unit !== 'kg' ? (parseFloat(String(f.min || '').replace(',', '.')) || 0) : 0; if (mn > 1) n = Math.round(mn); }
+    r[it.id] = { caja: c, n };
+  });
+  return r;
+}
 function mayCalcular(provId, semanas){
   const D = mayLeer(), may = D.lista.find(m => m.id === provId) || { id: provId, minimo: 0 };
   const V = mayVentasPorNombre(), vk = it => V[normalizeText(it.nombre || '').trim()] || { s7: 0, s28: 0, s56: 0 };
@@ -12035,29 +12065,44 @@ function mayCalcular(provId, semanas){
     ((FC_CATS[p.cat] || {}).pesos || []).forEach(g => { const it = fcBuscarItem(p, g); if (it && it.id !== k.id){ bolsas.add(it.id); partes.push({ it, kg: g / 1000 }); } });
     fr.push({ p, k, partes });
   });
+  // x1 en caja: la caja se mide junto con la unidad (no aparece aparte)
+  const CJ = mayCajas(), cajasUsadas = new Set();
+  Object.values(CJ).forEach(x => { if (x.caja && x.n > 1) cajasUsadas.add(x.caja.id); });
   const cands = [];
   items.forEach(it => {
-    if (D.asign[it.id] !== provId || bolsas.has(it.id)) return;
-    const f = fr.find(x => x.k.id === it.id);
-    let s7, s28, s56, stock, unidad = 'u', nombre = it.nombre;
+    if (D.asign[it.id] !== provId || bolsas.has(it.id) || cajasUsadas.has(it.id)) return;
+    const f = fr.find(x => x.k.id === it.id), cj = CJ[it.id];
+    let unidad = 'u', nombre = it.nombre, por = 1, caja = null;
+    const a = vk(it); let s7 = a.s7, s28 = a.s28, s56 = a.s56, stock = st(it);
     if (f){
-      const a = vk(it); s7 = a.s7; s28 = a.s28; s56 = a.s56; stock = st(it);
       f.partes.forEach(x => { const b = vk(x.it); s7 += b.s7 * x.kg; s28 += b.s28 * x.kg; s56 += b.s56 * x.kg; stock += st(x.it) * x.kg; });
       unidad = 'kg'; nombre = f.p.nombre + ' · fraccionado';
-    } else { const a = vk(it); s7 = a.s7; s28 = a.s28; s56 = a.s56; stock = st(it); }
+    } else if (cj && cj.n > 1){
+      por = cj.n; caja = cj.caja; unidad = 'caja';
+      if (caja){ const b = vk(caja); s7 += b.s7 * por; s28 += b.s28 * por; s56 += b.s56 * por; stock += st(caja) * por; }
+      nombre = caja ? caja.nombre : it.nombre;
+    }
     const porSem = Math.max(s7, s28 / 4);
     const semQueda = porSem > 0 ? stock / porSem : (stock > 0 ? 99 : 0);
     const min = +D.stockMin[it.id] || 0;
     let pedir = porSem * semanas - stock, motivo = '';
-    if (porSem > 0) motivo = s7 >= s28 / 4 && s7 > 0 && s28 / 4 < s7 * 0.75 ? 'se vendió mucho esta semana' : 'según lo que vendés';
-    if (min > 0 && stock < min){ pedir = Math.max(pedir, min - stock + (porSem * semanas > 0 ? 0 : 0)); motivo = 'bajó del mínimo de ' + String(min).replace('.', ','); }
+    if (porSem > 0) motivo = s7 > 0 && s28 / 4 < s7 * 0.75 ? 'se vendió mucho esta semana' : 'según lo que vendés';
+    if (min > 0 && stock < min){ pedir = Math.max(pedir, min - stock); motivo = 'bajó del mínimo de ' + String(min).replace('.', ','); }
     if (stock <= 0 && s56 > 0 && pedir < 1){ pedir = 1; motivo = 'se terminó (se vendió en las últimas semanas)'; }
-    const fila = may.pdf ? mayFilaPdf(it) : null;
-    const precio = fila ? (+fila.efvo || 0) : (parsePrice(it.mayorista) || 0);
-    const minPdf = fila ? (parseFloat(String(fila.min || '').replace(',', '.')) || 0) : 0;
-    const item = { it, nombre, unidad, stock, porSem, semQueda, precio, minPdf, motivo, pedir: 0, s56 };
+    // precio y mínimo del PDF (FLOP)
+    const filaC = may.pdf && caja ? mayFilaPdf(caja) : null, filaU = may.pdf ? mayFilaPdf(it) : null;
+    let precio, minPdf = 0;
+    if (unidad === 'caja'){
+      precio = filaC ? (+filaC.efvo || 0) : (caja && parsePrice(caja.mayorista) > 0 ? parsePrice(caja.mayorista) : (filaU ? (+filaU.efvo || 0) : (parsePrice(it.mayorista) || 0)) * por);
+      const mC = filaC ? (parseFloat(String(filaC.min || '').replace(',', '.')) || 0) : 0, mU = !filaC && filaU ? (parseFloat(String(filaU.min || '').replace(',', '.')) || 0) : 0;
+      minPdf = mC || (mU ? Math.ceil(mU / por) : 0);
+    } else {
+      precio = filaU ? (+filaU.efvo || 0) : (parsePrice(it.mayorista) || 0);
+      minPdf = filaU ? (parseFloat(String(filaU.min || '').replace(',', '.')) || 0) : 0;
+    }
+    const item = { it, caja, por, nombre, unidad, stock, porSem, semQueda, precio, minPdf, motivo, pedir: 0, s56, sinCaja: !!(cj && !(cj.n > 1)) };
     if (pedir > 0.0001){
-      let q = unidad === 'kg' ? Math.ceil(pedir * 2) / 2 : Math.ceil(pedir);
+      let q = unidad === 'kg' ? Math.ceil(pedir * 2) / 2 : unidad === 'caja' ? Math.ceil(pedir / por) : Math.ceil(pedir);
       if (minPdf > 0 && q < minPdf){ q = minPdf; item.porMin = true; }
       item.pedir = q;
     }
@@ -12071,7 +12116,7 @@ function mayCalcular(provId, semanas){
     let falta = may.minimo - total;
     cands.filter(x => !(x.pedir > 0) && x.porSem > 0 && x.precio > 0).sort((a, b) => a.semQueda - b.semQueda).forEach(x => {
       if (falta <= 0 || extra.length >= 6) return;
-      let q = x.unidad === 'kg' ? Math.max(1, Math.ceil(x.porSem * 2) / 2) : Math.max(1, Math.ceil(x.porSem));
+      let q = x.unidad === 'kg' ? Math.max(1, Math.ceil(x.porSem * 2) / 2) : x.unidad === 'caja' ? 1 : Math.max(1, Math.ceil(x.porSem));
       if (x.minPdf > 0 && q < x.minPdf) q = x.minPdf;
       extra.push(Object.assign({}, x, { pedir: q })); falta -= q * x.precio;
     });
@@ -12080,16 +12125,16 @@ function mayCalcular(provId, semanas){
   const asignados = items.filter(it => D.asign[it.id] === provId).length;
   return { may, sug, extra, total, sinAsignar, asignados };
 }
-function mayFmtQ(q, u){ return String(Math.round(q * 100) / 100).replace('.', ',') + (u === 'kg' ? ' kg' : ''); }
+function mayFmtQ(q, u){ return String(Math.round(q * 100) / 100).replace('.', ',') + (u === 'kg' ? ' kg' : u === 'caja' ? ' u' : ''); }
 function mayRender(){
   const box = document.getElementById('mayBox'); if (!box) return;
   const D = mayLeer(), act = mayActivoId();
   const R = mayCalcular(act, maySemanas); maySug = R;
   const m = R.may, pct = m.minimo > 0 ? Math.min(100, R.total / m.minimo * 100) : 100;
   const semTxt = x => x.stock <= 0 ? '<span class="may-pill r">Sin stock</span>' : x.semQueda < 1 ? '<span class="may-pill r">' + Math.max(1, Math.round(x.semQueda * 7)) + ' días</span>' : x.semQueda < 2 ? '<span class="may-pill a">1 semana</span>' : x.semQueda >= 99 ? '<span class="may-pill g">—</span>' : '<span class="may-pill ' + (x.semQueda < 3 ? 'a' : 'g') + '">' + Math.floor(x.semQueda) + ' semanas</span>';
-  const fila = (x, i, tipo) => '<tr><td><b>' + escHtml(x.nombre) + '</b>' + (x.motivo ? '<br><small>' + escHtml(x.motivo) + '</small>' : '') + (x.porMin ? '<br><small style="color:#9A5B00;">mínimo ' + escHtml(m.nombre) + ': ' + mayFmtQ(x.minPdf, x.unidad) + '</small>' : '') + '</td>' +
+  const fila = (x, i, tipo) => '<tr><td><b>' + escHtml(x.nombre) + '</b>' + (x.motivo ? '<br><small>' + escHtml(x.motivo) + '</small>' : '') + (x.porMin ? '<br><small style="color:#9A5B00;">mínimo ' + escHtml(m.nombre) + ': ' + String(x.minPdf).replace('.', ',') + (x.unidad === 'kg' ? ' kg' : x.unidad === 'caja' ? ' caja(s)' : ' u') + '</small>' : '') + (x.unidad === 'caja' ? '<br><small>caja de ' + x.por + ' u.' + (x.caja ? '' : ' (no está la caja en la lista: se piden las unidades)') + '</small>' : '') + (x.sinCaja ? '<br><small style="color:#9A5B00;">¿De cuántas viene la caja? Cargalo en Asignar productos.</small>' : '') + '</td>' +
     '<td class="n">' + mayFmtQ(Math.max(0, Math.round(x.stock * 100) / 100), x.unidad) + '</td><td class="n">' + mayFmtQ(Math.round(x.porSem * 10) / 10, x.unidad) + '</td><td>' + semTxt(x) + '</td>' +
-    '<td class="n"><input type="text" inputmode="decimal" class="may-q" data-t="' + tipo + '" data-i="' + i + '" value="' + String(x.pedir).replace('.', ',') + '">' + (x.unidad === 'kg' ? ' kg' : '') + '</td><td class="n">' + (x.precio > 0 ? fmt(x.pedir * x.precio) : '<small>sin precio</small>') + '</td></tr>';
+    '<td class="n"><input type="text" inputmode="decimal" class="may-q" data-t="' + tipo + '" data-i="' + i + '" value="' + String(x.pedir).replace('.', ',') + '">' + (x.unidad === 'kg' ? ' kg' : x.unidad === 'caja' ? ' caja' + (x.pedir === 1 ? '' : 's') + ' <small>x' + x.por + '</small>' : '') + '</td><td class="n">' + (x.precio > 0 ? fmt(x.pedir * x.precio) : '<small>sin precio</small>') + '</td></tr>';
   box.innerHTML =
     '<div class="may-head"><span>Cada mayorista con sus productos, su mínimo y un pedido sugerido según lo que va faltando.</span></div>' +
     '<div class="may-tabs">' + D.lista.map(x => '<button type="button" class="may-tab' + (x.id === act ? ' on' : '') + '" data-id="' + escHtml(x.id) + '">' + escHtml(x.nombre) + '<small>' + (x.minimo > 0 ? 'Mínimo ' + fmt(x.minimo) : 'Sin mínimo') + '</small></button>').join('') +
@@ -12129,10 +12174,13 @@ function mayPasar(){
   hoja.products = (hoja.products || []).filter(p => String(p.name || '').trim());
   let n = 0;
   L.forEach(x => {
-    const k = normalizeText(x.it.nombre).trim(), ya = hoja.products.find(p => normalizeText(p.name || '').trim() === k);
-    const precioTxt = (x.precio || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), q = String(x.pedir).replace('.', ',');
-    if (ya){ const a = parseFloat(String(ya.qty).replace(',', '.')) || 0; if (x.pedir > a) ya.qty = q; if (x.precio > 0) ya.price = precioTxt; }
-    else { hoja.products.push({ name: x.it.nombre, qty: q, price: precioTxt, antes: '', fijo: false }); }
+    // caja: si la caja está en la lista se pide la caja; si no, se piden las unidades (cajas × unidades por caja)
+    const prod = x.unidad === 'caja' && x.caja ? x.caja : x.it;
+    const cant = x.unidad === 'caja' && !x.caja ? x.pedir * x.por : x.pedir, pr = x.unidad === 'caja' && !x.caja ? x.precio / x.por : x.precio;
+    const k = normalizeText(prod.nombre).trim(), ya = hoja.products.find(p => normalizeText(p.name || '').trim() === k);
+    const precioTxt = (pr || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), q = String(cant).replace('.', ',');
+    if (ya){ const a = parseFloat(String(ya.qty).replace(',', '.')) || 0; if (cant > a) ya.qty = q; if (pr > 0) ya.price = precioTxt; }
+    else { hoja.products.push({ name: prod.nombre, qty: q, price: precioTxt, antes: '', fijo: false }); }
     n++;
   });
   data.activeSheetId = hoja.id;
@@ -12156,7 +12204,7 @@ function mayEditar(){
 // Asignación inicial (una sola vez): lo que Juan indicó va a GRINGO o SUPLEMENTOS LA PLATA y todo el resto a FLOP
 const MAY_INICIAL = {
   'gringo': [['creatina','star'],['creatina','ena'],['magnesio','ena'],['colageno','ena'],['colageno','star'],['omega*','star']],
-  'suplementos-la-plata': [['gel*','ena'],['barra','proteica','ena','frutilla'],['barra','proteica','ena','chocolate'],['mole','chocolate','mani'],['mole','frutos','rojos'],['pancakes','granger'],['gel*','nutremax'],['creatina','nutremax'],['hydromax']]
+  'suplementos-la-plata': [['gel*','ena'],['barra','proteica','ena','frutilla'],['barra','proteica','ena','chocolate'],['mole'],['pancakes','granger'],['gel*','nutremax'],['creatina','nutremax'],['hydromax']]
 };
 function mayPalabras(t){ return normalizeText(t || '').split(/[^a-z0-9]+/).filter(Boolean); }
 function mayCoincide(nombre, pat){ const w = mayPalabras(nombre); return pat.every(p => p.endsWith('*') ? w.some(x => x.startsWith(p.slice(0, -1))) : w.includes(p)); }
@@ -12187,21 +12235,23 @@ function mayAsignarAbrir(){
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><input type="text" class="aq" placeholder="Buscar producto…" style="flex:1;min-width:180px;padding:8px 10px;border:2px solid #E3D3D3;border-radius:8px;">' +
     '<select class="af" style="padding:8px;border:2px solid #E3D3D3;border-radius:8px;"><option value="sin">Sin mayorista</option><option value="act">De ' + escHtml(actN) + '</option><option value="">Todos</option></select></div>' +
     '<button type="button" class="btn-ghost aresto" style="margin-bottom:8px;">➜ Pasar a FLOP todo lo que no tiene mayorista</button> ' + (act === 'flop' ? '<button type="button" class="btn-ghost apdf" style="margin-bottom:8px;">📄 Asignar a FLOP lo que está en el PDF de FLOP</button> ' : '') + '<span class="apdfm" style="font-size:12px;color:#1E7B45;"></span>' +
-    '<div class="ar" style="font-size:12px;color:#5A6472;margin-bottom:6px;"></div><div style="max-height:56vh;overflow:auto;"><table class="pv-tabla" style="width:100%;font-size:13px;"><thead><tr><th>Producto</th><th>Stock</th><th>Mayorista</th><th>Stock mínimo</th></tr></thead><tbody></tbody></table></div>';
+    '<div class="ar" style="font-size:12px;color:#5A6472;margin-bottom:6px;"></div><div style="max-height:56vh;overflow:auto;"><table class="pv-tabla" style="width:100%;font-size:13px;"><thead><tr><th>Producto</th><th>Stock</th><th>Mayorista</th><th>Stock mínimo</th><th>Caja de</th></tr></thead><tbody></tbody></table></div>';
   rmVentana('🏷️ Asignar productos a mayoristas', box);
   const tb = box.querySelector('tbody'), q = box.querySelector('.aq'), f = box.querySelector('.af');
   const opts = sel => '<option value="">—</option>' + D.lista.map(x => '<option value="' + escHtml(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + escHtml(x.nombre) + '</option>').join('');
+  const CJ = mayCajas();
   const pintar = () => {
     const k = normalizeText(q.value || '').trim(), md = f.value, d = mayLeer();
     const l = base.filter(it => (!k || normalizeText(it.nombre).includes(k)) && (md === '' || (md === 'sin' ? !d.asign[it.id] : d.asign[it.id] === act)));
     box.querySelector('.ar').textContent = l.length + ' producto' + (l.length === 1 ? '' : 's') + (l.length > 300 ? ' (se muestran 300: buscá para encontrar otros)' : '');
-    tb.innerHTML = l.slice(0, 300).map(it => '<tr data-id="' + escHtml(it.id) + '"><td>' + escHtml(it.nombre) + '</td><td>' + (typeof it.stockQty === 'number' ? String(it.stockQty).replace('.', ',') : '0') + '</td><td><select class="as" style="padding:4px;">' + opts(d.asign[it.id] || '') + '</select></td><td><input type="text" inputmode="decimal" class="am" value="' + (d.stockMin[it.id] ? String(d.stockMin[it.id]).replace('.', ',') : '') + '" placeholder="—" style="width:60px;padding:4px;"></td></tr>').join('') ||
-      '<tr><td colspan="4" style="color:#777;">No hay productos con ese filtro.</td></tr>';
+    tb.innerHTML = l.slice(0, 300).map(it => '<tr data-id="' + escHtml(it.id) + '"><td>' + escHtml(it.nombre) + '</td><td>' + (typeof it.stockQty === 'number' ? String(it.stockQty).replace('.', ',') : '0') + '</td><td><select class="as" style="padding:4px;">' + opts(d.asign[it.id] || '') + '</select></td><td><input type="text" inputmode="decimal" class="am" value="' + (d.stockMin[it.id] ? String(d.stockMin[it.id]).replace('.', ',') : '') + '" placeholder="—" style="width:60px;padding:4px;"></td><td>' + (CJ[it.id] ? '<input type="text" inputmode="numeric" class="ac" value="' + (d.porCaja[it.id] || '') + '" placeholder="' + (CJ[it.id].n > 1 ? CJ[it.id].n : '¿?') + '" title="' + (CJ[it.id].caja ? 'Caja en la lista: ' + escHtml(CJ[it.id].caja.nombre) : 'No hay caja en la lista: se piden unidades') + '" style="width:52px;padding:4px;"> u' : '') + '</td></tr>').join('') ||
+      '<tr><td colspan="5" style="color:#777;">No hay productos con ese filtro.</td></tr>';
   };
   tb.addEventListener('change', e => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return; const d = mayLeer(), id = tr.dataset.id;
     if (e.target.classList.contains('as')){ if (e.target.value) d.asign[id] = e.target.value; else delete d.asign[id]; }
     if (e.target.classList.contains('am')){ const n = parsePrice(e.target.value); if (n > 0) d.stockMin[id] = n; else delete d.stockMin[id]; }
+    if (e.target.classList.contains('ac')){ const n = Math.round(parsePrice(e.target.value) || 0); if (n > 1) d.porCaja[id] = n; else delete d.porCaja[id]; }
     mayGuardar(d); mayRender();
   });
   q.addEventListener('input', pintar); f.addEventListener('change', pintar);
