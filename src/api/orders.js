@@ -56,3 +56,16 @@ export async function saveOrderDone(orderId, done) {
   if (!response.ok) throw new Error(payload?.error?.message || "No se pudo guardar.");
   return payload.order;
 }
+
+// "Pasar a Ventas": deja el pedido en cola para que el sistema del local lo cargue como venta
+export async function saveOrderToPos(orderId, queued = true) {
+  const token = getAdminToken();
+  const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/to-pos`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ queued }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error?.message || "No se pudo pasar a Ventas.");
+  return payload.order;
+}

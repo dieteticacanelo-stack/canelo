@@ -13271,6 +13271,67 @@ function nubeRefrescarPantalla(tocadas){
   if (t.indexOf('pedidos') >= 0) intentar(() => pedRecargar());
 }
 
+// ===== Pedidos de la web que se pasaron a Ventas desde Gestión: se cargan solos como una venta abierta =====
+let webPedOcupado = false;
+function webPedMedio(o){
+  const l = String((o.payment && o.payment.label) || '').toLowerCase();
+  if (o.paymentMethod === 'mercadopago') return 'qr';
+  if (l.includes('transfer')) return 'transferencia';
+  if (l.includes('qr')) return 'qr';
+  if (l.includes('débito') || l.includes('debito')) return 'debito';
+  if (l.includes('crédito') || l.includes('credito')) return 'credito';
+  return 'efectivo';
+}
+function webPedCargar(o){
+  const inP = document.getElementById('ventaProductoInput'), inC = document.getElementById('ventaCantidadInput');
+  const antP = inP.value, antC = inC.value, antSlot = slotActivo;
+  guardarEstadoSlot();
+  const todos = slotsVisibles(ventasDelDia(fechaSeleccionada));
+  const n = Math.max.apply(null, todos.concat(slotsAbiertos)) + 1;
+  slotsAbiertos.push(n);
+  slotEstado[n] = { descValor: '', descModo: 'pct', paga: '', envio: o.shippingCost > 0 ? String(o.shippingCost) : '', medio: webPedMedio(o), auto: '', promoOff: false, resta: '', webPedido: o.orderNumber || '' };
+  slotActivo = n;
+  const faltan = [];
+  (o.items || []).forEach(x => {
+    const q = Math.max(1, Number(x.quantity) || 1);
+    const it = (x.systemItemId && items.find(i => String(i.id) === String(x.systemItemId))) || null;
+    const antes = ventas.length;
+    if (it){ inP.value = it.nombre; inC.value = String(q); try{ addVenta(); }catch(e){} }
+    if (ventas.length === antes && !(it && ventas.some(v => !v.ticketNumero && slotDe(v) === n && v.nombre === it.nombre))){
+      // no está en la lista (o no se pudo agregar): queda como línea a revisar, con el precio de la web
+      const imp = Math.round((Number(x.unitPrice) || 0) * q * 100) / 100;
+      ventas.push({ id: uid(), nombre: '⚠ WEB: ' + String(x.name || '') + (x.presentation ? ' ' + x.presentation : '') + ' (revisar)', tipoVenta: 'unidad', cantidadIngresada: q, cantidad: q,
+        diffUnit: 0, gananciaLinea: 0, ingresoLinea: imp, descuentoOferta: 0, ofertaTxt: '', ventaSlot: n, fecha: fechaSeleccionada });
+      faltan.push(x.name);
+    }
+  });
+  slotActivo = antSlot; inP.value = antP; inC.value = antC;
+  cargarEstadoSlot(); scheduleSave(); renderVentas();
+  const msg = document.getElementById('ventaSuccessMsg');
+  if (msg){
+    msg.innerHTML = '🛒 Llegó el pedido web ' + (o.orderNumber ? '#' + o.orderNumber + ' ' : '') + 'de ' + escHtml(o.customerName || 'cliente') + ': quedó cargado en <b>Venta ' + n + '</b> (total web ' + fmt(o.total) + '). Revisalo y registralo.' +
+      (faltan.length ? '<br>⚠ ' + faltan.length + ' producto' + (faltan.length === 1 ? '' : 's') + ' no se encontró en la lista: quedó marcado "⚠ WEB" para revisar.' : '') +
+      ' <button type="button" id="webPedIr" style="margin-left:6px;background:#E8760C;color:#fff;border:none;border-radius:6px;padding:3px 10px;font-weight:800;cursor:pointer;">Ver Venta ' + n + '</button>';
+    msg.style.color = ''; msg.style.display = 'block';
+    const b = document.getElementById('webPedIr'); if (b) b.addEventListener('click', () => cambiarSlot(n));
+  }
+}
+async function webPedRevisar(){
+  if (webPedOcupado || document.hidden) return;
+  if (fechaSeleccionada !== todayISO()) return;   // solo se cargan en el día de hoy
+  if (!localStorage.getItem('canelo_pos_user')) return;
+  webPedOcupado = true;
+  try{
+    const d = await nubeFetch('/api/pos/web-orders');
+    for (const o of (d && d.orders) || []){
+      const c = await nubeFetch('/api/pos/web-orders/' + encodeURIComponent(o.id) + '/claim', { method: 'POST', body: '{}' });
+      if (c && c.ok) webPedCargar(o);
+    }
+  }catch(e){ /* sin conexión: se reintenta después */ }
+  finally{ webPedOcupado = false; }
+}
+setInterval(webPedRevisar, 20000);
+setTimeout(webPedRevisar, 6000);
 async function nubeCiclo(){
   if (nubeOcupada) return;
   if (nubeOcupadoEditando()){ nubeProgramar(1500); return; }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatPrice } from "../utils/whatsapp";
-import { saveOrderDone, saveOrderShipping } from "../api/orders";
+import { saveOrderDone, saveOrderShipping, saveOrderToPos } from "../api/orders";
 import { visiblePresentation } from "../utils/sizeLabel";
 
 const fmtDni = (d) => (String(d ?? "").replace(/\D/g, "") ? Number(String(d).replace(/\D/g, "")).toLocaleString("es-AR") : "");
@@ -70,6 +70,20 @@ export default function AdminOrderCard({ order, StatusBadge, onUpdated }) {
   const [doneBusy, setDoneBusy] = useState(false);
   const [verDetalle, setVerDetalle] = useState(false);
   const doneAt = order.shipping?.completedAt || null;
+  const posQueued = order.shipping?.posQueuedAt || null;
+  const posImported = order.shipping?.posImportedAt || null;
+  const [posBusy, setPosBusy] = useState(false);
+  const pasarAVentas = async (queued) => {
+    setPosBusy(true);
+    try {
+      const upd = await saveOrderToPos(order.id, queued);
+      onUpdated?.({ shipping: upd.shipping });
+    } catch (err) {
+      window.alert(err?.message || "No se pudo pasar a Ventas.");
+    } finally {
+      setPosBusy(false);
+    }
+  };
   const marcar = async (done) => {
     setDoneBusy(true);
     try {
@@ -265,7 +279,23 @@ export default function AdminOrderCard({ order, StatusBadge, onUpdated }) {
         <button type="button" className="order-card-btn" onClick={copy}>
           {copied ? "✔ Copiado" : "📋 Copiar pedido"}
         </button>
+        {!posQueued && (
+          <button type="button" className="order-card-btn is-pos-btn" disabled={posBusy} onClick={() => pasarAVentas(true)}>
+            {posBusy ? "Enviando…" : "🛒 Pasar a Ventas"}
+          </button>
+        )}
       </div>
+      {posQueued && (
+        <div className="order-card-pos">
+          {posImported
+            ? `🛒 Ya está cargado en Ventas del sistema (${fechaHora(posImported)}). Revisalo y registrá la venta desde ahí.`
+            : "🛒 Enviado a Ventas: se carga solo en el sistema del local en unos segundos (con el sistema abierto)."}
+          {" "}
+          <button type="button" className="order-card-link" disabled={posBusy} onClick={() => pasarAVentas(true)}>
+            {posImported ? "Volver a cargar" : "Reenviar"}
+          </button>
+        </div>
+      )}
     </li>
   );
 }

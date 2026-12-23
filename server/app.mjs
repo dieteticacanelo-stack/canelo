@@ -44,7 +44,7 @@ import {
   renameImportDraftCategory,
   updateImportDraftItem,
 } from "./catalogImportDraft.mjs";
-import { OrderError, createOrder, listOrders, setOrderShippingCost, setOrderDone } from "./orders.mjs";
+import { OrderError, createOrder, listOrders, setOrderShippingCost, setOrderDone, setOrderPosQueue, listPosQueue, claimPosQueued } from "./orders.mjs";
 import {
   adminTokenIssuedAt,
   createAdminToken,
@@ -794,6 +794,24 @@ app.get("/api/pos/status", requirePos, async (req, res) => {
   }
 });
 
+app.get("/api/pos/web-orders", requirePos, async (_req, res) => {
+  try {
+    res.json({ orders: await listPosQueue() });
+  } catch (err) {
+    console.error("[api/pos/web-orders]", err);
+    sendApiError(res, err, "web_orders_failed", "No se pudieron traer los pedidos de la web.");
+  }
+});
+
+app.post("/api/pos/web-orders/:id/claim", requirePos, async (req, res) => {
+  try {
+    res.json({ ok: await claimPosQueued(req.params.id) });
+  } catch (err) {
+    console.error("[api/pos/web-orders#claim]", err);
+    sendApiError(res, err, "web_orders_failed", "No se pudo tomar el pedido.");
+  }
+});
+
 app.get("/api/pos/snapshot", requirePos, async (_req, res) => {
   try {
     res.setHeader("Cache-Control", "no-store");
@@ -1510,6 +1528,16 @@ app.put("/api/orders/:id/done", requireAdminAuth, express.json(), async (req, re
     if (err?.status) return res.status(err.status).json({ error: { code: err.code, message: err.message } });
     console.error("[api/orders#done]", err);
     sendApiError(res, err, "order_update_failed", "No se pudo guardar.");
+  }
+});
+
+app.put("/api/orders/:id/to-pos", requireAdminAuth, express.json(), async (req, res) => {
+  try {
+    res.json({ order: await setOrderPosQueue(req.params.id, req.body?.queued !== false) });
+  } catch (err) {
+    if (err?.status) return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    console.error("[api/orders#to-pos]", err);
+    sendApiError(res, err, "order_update_failed", "No se pudo pasar a Ventas.");
   }
 });
 

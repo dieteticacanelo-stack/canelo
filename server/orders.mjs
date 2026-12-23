@@ -298,6 +298,85 @@ export async function setOrderShippingCost(orderId, amount) {
   return { id: rows[0].id, total: Number(rows[0].total), shippingCost: Number(rows[0].shipping_cost), shipping: rows[0].shipping };
 }
 
+// ===== "Pasar a Ventas": el pedido de la web queda en cola para que el sistema del local lo cargue como venta =====
+export async function setOrderPosQueue(orderId, queued) {
+  const sql = getSql();
+  const rows = queued
+    ? await sql`UPDATE orders SET shipping = jsonb_set(COALESCE(shipping, '{}'::jsonb) - 'posImportedAt', '{posQueuedAt}', to_jsonb(${new Date().toISOString()}::text))
+                WHERE id = ${String(orderId)} RETURNING id, shipping`
+    : await sql`UPDATE orders SET shipping = COALESCE(shipping, '{}'::jsonb) - 'posQueuedAt' - 'posImportedAt' WHERE id = ${String(orderId)} RETURNING id, shipping`;
+  if (!rows.length) throw Object.assign(new Error("No se encontró el pedido."), { status: 404, code: "order_not_found" });
+  return { id: rows[0].id, shipping: rows[0].shipping };
+}
+
+function normLabel(s) {
+  return String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "").replace(/gramos?|grs?\b/g, "g").replace(/kilos?|kgs?/g, "kg");
+}
+
+// Pedidos en cola para el sistema, con cada producto ya buscado en la lista del local (system_items)
+export async function listPosQueue() {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT id, order_number, customer_name, customer_phone, subtotal, total, shipping, shipping_cost, payment_method, created_at
+    FROM orders
+    WHERE shipping ? 'posQueuedAt' AND NOT (shipping ? 'posImportedAt')
+    ORDER BY created_at ASC
+    LIMIT 10
+  `;
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const itemRows = await sql`
+    SELECT order_id, product_id, product_name, presentation_label, unit_price, quantity
+    FROM order_items WHERE order_id = ANY(${ids}) ORDER BY id ASC
+  `;
+  const pids = [...new Set(itemRows.map((r) => r.product_id).filter(Boolean))];
+  let sys = [], prods = [];
+  if (pids.length) {
+    sys = await sql`SELECT id, nombre, product_id, presentation_label, variant_id FROM system_items WHERE product_id = ANY(${pids}) AND NOT ignored`;
+    try { prods = await sql`SELECT id, variants FROM products WHERE id = ANY(${pids})`; } catch { prods = []; }
+  }
+  const variantsOf = Object.fromEntries(prods.map((p) => [p.id, Array.isArray(p.variants) ? p.variants : []]));
+  const resolve = (it) => {
+    const cands = sys.filter((s) => s.product_id === it.product_id);
+    if (!cands.length) return null;
+    // sabor: el nombre del pedido termina en " — <sabor>"
+    const name = String(it.product_name || "");
+    const vs = variantsOf[it.product_id] || [];
+    const v = vs.find((x) => x && x.label && name.endsWith(" — " + x.label));
+    const pres = normLabel(it.presentation_label);
+    const score = (s) => (v ? (s.variant_id === v.id ? 4 : s.variant_id ? -9 : 1) : (s.variant_id ? 0 : 1)) + (pres && normLabel(s.presentation_label) === pres ? 4 : (!s.presentation_label ? 1 : -2));
+    const best = cands.slice().sort((a, b) => score(b) - score(a))[0];
+    return score(best) > 0 ? best : null;
+  };
+  return rows.map((r) => ({
+    id: r.id,
+    orderNumber: r.order_number ? Number(r.order_number) : null,
+    customerName: r.customer_name,
+    customerPhone: r.customer_phone,
+    subtotal: Number(r.subtotal),
+    total: Number(r.total),
+    shippingCost: Number(r.shipping_cost || 0),
+    payment: (r.shipping && r.shipping.payment) || null,
+    paymentMethod: r.payment_method || "whatsapp",
+    createdAt: r.created_at,
+    items: itemRows.filter((i) => i.order_id === r.id).map((i) => {
+      const s = resolve(i);
+      return { name: i.product_name, presentation: i.presentation_label, quantity: Number(i.quantity), unitPrice: Number(i.unit_price), systemItemId: s ? s.id : null, systemNombre: s ? s.nombre : null };
+    }),
+  }));
+}
+
+// Una sola PC se queda con el pedido: si ya lo cargó otra, devuelve false
+export async function claimPosQueued(orderId) {
+  const sql = getSql();
+  const rows = await sql`
+    UPDATE orders SET shipping = jsonb_set(shipping, '{posImportedAt}', to_jsonb(${new Date().toISOString()}::text))
+    WHERE id = ${String(orderId)} AND shipping ? 'posQueuedAt' AND NOT (shipping ? 'posImportedAt')
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
 // "Cobrado y entregado": se marca con fecha dentro de los datos del pedido (no cambia el estado del pago)
 export async function setOrderDone(orderId, done) {
   const sql = getSql();
