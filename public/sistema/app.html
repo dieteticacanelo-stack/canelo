@@ -1126,6 +1126,24 @@
   #pedidosPanel{ background:none !important; border:none !important; box-shadow:none !important; padding:0 !important; }
   .ped-bar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; font-family:-apple-system,'Segoe UI',sans-serif; }
   .ped-bar h2{ margin:0; font-size:20px; color:#0B4F48; } .ped-bar .sp{ flex:1; } .ped-bar small{ color:#555; }
+  #mayBox{ font-family:-apple-system,'Segoe UI',Roboto,sans-serif; } #mayBox button, #mayBox select, #mayBox input{ font-family:inherit; }
+  .may-head span{ font-size:13px; color:#5A6472; }
+  .may-tabs{ display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; }
+  .may-tab{ padding:9px 14px; border-radius:12px; background:#fff; border:2px solid #E3E8EE; font-weight:800; font-size:14px; cursor:pointer; text-align:left; color:#1F2A37; }
+  .may-tab small{ display:block; font-weight:600; color:#5A6472; font-size:11px; margin-top:2px; }
+  .may-tab.on{ background:#0c5a21; color:#fff; border-color:#0c5a21; } .may-tab.on small{ color:#cfe8d5; } .may-tab.add{ border-style:dashed; color:#0c5a21; }
+  .may-card{ background:#fff; border:1px solid #E3E8EE; border-radius:16px; padding:16px 18px; margin-bottom:16px; }
+  .may-card h3{ margin:0 0 2px; font-size:18px; } .may-card small{ color:#5A6472; }
+  .may-row{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .may-sem{ font-size:13px; color:#5A6472; } .may-sem select{ padding:6px 8px; border:2px solid #CFD8E3; border-radius:8px; font-weight:700; }
+  .may-bar{ height:12px; background:#EEF1F4; border-radius:8px; overflow:hidden; margin:10px 0 6px; } .may-bar i{ display:block; height:100%; background:linear-gradient(90deg,#E8760C,#ffa629); }
+  .may-pill{ display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:800; } .may-pill.r{ background:#FDE2DE; color:#B3261E; } .may-pill.a{ background:#FFF1D6; color:#9A5B00; } .may-pill.g{ background:#E3F4E8; color:#1E7B45; }
+  .may-t{ width:100%; border-collapse:collapse; font-size:14px; margin-top:10px; } .may-t th{ text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#5A6472; padding:7px; border-bottom:2px solid #E3E8EE; }
+  .may-t td{ padding:8px 7px; border-bottom:1px solid #EEF1F4; vertical-align:middle; } .may-t .n{ text-align:right; white-space:nowrap; }
+  .may-q{ width:56px; text-align:center; border:2px solid #CFD8E3; border-radius:8px; padding:4px; font-weight:800; }
+  .may-extra{ background:#FFF6E4; border-radius:12px; padding:10px 12px; margin-top:12px; font-size:14px; } .may-extra .may-t td{ border-bottom-color:#F3E2C0; }
+  .may-acc{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:14px; } .may-info{ font-size:12px; color:#5A6472; }
+  .may-vacio{ margin:12px 0 0; padding:12px; background:#F7F9FB; border-radius:10px; font-size:14px; }
   .cj-res{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:0 0 14px; font-family:-apple-system,'Segoe UI',sans-serif; }
   .cj-res > div{ background:#fff; border:1px solid var(--line); border-top:4px solid #E8760C; border-radius:10px; padding:10px 14px; }
   .cj-res small{ display:block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-soft); font-weight:700; }
@@ -1333,7 +1351,7 @@
     <button class="sec-card c6" id="toggleSponsors"><b>🤝 SPONSORS</b><small>Inversión por evento</small></button>
     <button class="sec-card c7" id="toggleCaja"><b>💰 CAJA</b><small>Historial de arqueos</small></button>
     <button class="sec-card c8" id="toggleFracc"><b>✂ Cálculo fraccionamiento</b><small>Precios por envase</small></button>
-    <button class="sec-card c9" id="togglePedidos"><b>🚚 Pedidos mayorista</b><small>Hojas de pedido</small></button>
+    <button class="sec-card c9" id="togglePedidos"><b>🚚 Mayoristas</b><small>Pedidos y pedido sugerido</small></button>
     <button type="button" class="sec-extra" id="splitBtn" title="Abrir dos secciones a la vez, una al lado de la otra"><b>◫ Pantalla dividida</b></button>
   </div>
   <div class="split-open"><button type="button" id="pdfListaBtn" title="Cargá el PDF semanal del mayorista: actualiza costos en la lista, fraccionamiento, mixes y pedidos" style="margin-right:8px;background:#0b4fa3;color:#fff;border:none;border-radius:8px;padding:9px 14px;font-weight:800;cursor:pointer;">📄 Cargar PDF del mayorista</button><button type="button" id="revBtn" style="margin-right:8px;background:#1E7B3A;color:#fff;border:none;border-radius:8px;padding:9px 14px;font-weight:800;cursor:pointer;">🚦 Revisión de precios</button></div>
@@ -1493,7 +1511,8 @@
   </div>
 
   <div id="pedidosPanel" class="ventas-panel" style="display:none;">
-    <div class="ped-bar"><h2>🚚 Pedidos mayorista</h2><span class="sp"></span><small id="pedMsg"></small><button class="btn-ghost" id="pedImportar" title="Trae las hojas de pedido de tu calculadora anterior (archivo guardado con el botón Guardar)">📥 Traer pedidos de la calculadora anterior</button><input type="file" id="pedFile" accept=".html,.htm,.json" style="display:none;"></div>
+    <div id="mayBox"></div>
+    <div class="ped-bar"><h2 id="pedTitulo">📄 Hojas de pedido</h2><span class="sp"></span><small id="pedMsg"></small><button class="btn-ghost" id="pedImportar" title="Trae las hojas de pedido de tu calculadora anterior (archivo guardado con el botón Guardar)">📥 Traer pedidos de la calculadora anterior</button><input type="file" id="pedFile" accept=".html,.htm,.json" style="display:none;"></div>
     <div id="pedidosHost"></div>
   </div>
   <div id="cajaPanel" class="ventas-panel" style="display:none;">
@@ -7305,7 +7324,7 @@ document.getElementById('saveFileBtn').addEventListener('click', () => {
       alert('No hay nada para guardar todavía.');
       return;
     }
-    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer(), pedidoGringo: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_gringo_v1') || 'null'); }catch(e){ return null; } })(), publicidades: pubLeer() }, null, 2);
+    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer(), pedidoGringo: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_gringo_v1') || 'null'); }catch(e){ return null; } })(), publicidades: pubLeer(), mayoristas: mayLeer() }, null, 2);
     const blob = new Blob([data], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7405,6 +7424,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
       if (!Array.isArray(parsed) && parsed.recargos && typeof parsed.recargos === 'object') recargos = { debito: parsed.recargos.debito || '', credito: parsed.recargos.credito || '', transferencia: parsed.recargos.transferencia || '', qr: parsed.recargos.qr || '' };
       if (!Array.isArray(parsed) && parsed.fraccion && Array.isArray(parsed.fraccion.prods)){ fracc = fcNormalizar(parsed.fraccion); }
       if (!Array.isArray(parsed) && parsed.giftcards && Array.isArray(parsed.giftcards.lista)){ try{ localStorage.setItem('canelo_giftcards_v1', JSON.stringify(parsed.giftcards)); }catch(e){} }
+      if (!Array.isArray(parsed) && parsed.mayoristas && Array.isArray(parsed.mayoristas.lista)){ try{ localStorage.setItem('canelo_mayoristas_v1', JSON.stringify(parsed.mayoristas)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.publicidades && Array.isArray(parsed.publicidades.lista)){ try{ localStorage.setItem('canelo_publicidades_v1', JSON.stringify(parsed.publicidades)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidoGringo && typeof parsed.pedidoGringo === 'object'){ try{ localStorage.setItem('canelo_pedido_gringo_v1', JSON.stringify(parsed.pedidoGringo)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.comisiones && typeof parsed.comisiones === 'object'){ try{ localStorage.setItem('canelo_comisiones_v1', JSON.stringify(parsed.comisiones)); }catch(e){} }
@@ -7577,7 +7597,7 @@ function pbFechaTxt(d){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); ret
 function pbEnviarPedido(r){
   let data; try{ data = JSON.parse(pedGet()); }catch(e){ data = null; }
   if (!data || !Array.isArray(data.sheets)) data = { sheets: [], activeSheetId: null };
-  const hojas = data.sheets.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const hojas = data.sheets.filter(h => (h.prov || 'flop') === 'flop').sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const hoy = new Date(), hoyIso = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
   const minTxt = r.min ? String(r.min).trim() : '', minNum = parseFloat(minTxt.replace(',', '.')) || 0, qtyIni = minNum > 0 ? String(minNum).replace('.', ',') : '1';
   const precioTxt = (+r.efvo || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -7585,7 +7605,7 @@ function pbEnviarPedido(r){
   const m = document.createElement('div'); m.className = 'cod-modal'; m.style.cssText = 'max-width:520px;width:92vw;text-align:left;';
   const opts = hojas.map(h => '<option value="' + escHtml(h.id) + '"' + (h.confirmed ? ' disabled' : '') + '>' + escHtml(pbFechaTxt(h.date)) + ' · ' + (h.products || []).filter(x => x.name).length + ' productos' + (h.confirmed ? ' (confirmada)' : '') + '</option>').join('');
   const primera = hojas.find(h => !h.confirmed);
-  m.innerHTML = '<h3 style="margin:0 0 8px;">📦 Enviar a Pedidos mayorista</h3>' +
+  m.innerHTML = '<h3 style="margin:0 0 8px;">📦 Enviar a un pedido de FLOP</h3>' +
     '<div style="background:#F3EDE3;border-radius:10px;padding:10px 12px;margin-bottom:10px;"><div style="font-weight:800;">' + escHtml(r.nombre) + '</div><div style="font-size:12px;color:#777;">' + escHtml(r.sec) + '</div><div style="margin-top:4px;">Precio en efectivo: <b style="font-size:18px;">' + fmt(r.efvo) + '</b> <span style="font-size:11px;color:#888;">' + (r.unit === 'kg' ? 'por kg' : 'por unidad') + '</span></div></div>' +
     '<label style="font-weight:700;font-size:13px;">Lista de pedidos (por fecha)</label>' +
     '<select class="pe-hoja" style="width:100%;padding:9px;border:2px solid #E3D3D3;border-radius:8px;margin:4px 0 8px;font:inherit;">' + opts + '<option value="__nueva"' + (primera ? '' : ' selected') + '>➕ Crear una lista nueva…</option></select>' +
@@ -7603,7 +7623,7 @@ function pbEnviarPedido(r){
     let hoja;
     if (sel.value === '__nueva'){
       const f = m.querySelector('.pe-fecha').value; if (!f){ msg.style.color = '#C0392B'; msg.textContent = 'Elegí la fecha de la lista nueva.'; return; }
-      hoja = { id: 'sheet-' + (data.sheets.length + 1) + '-' + Date.now(), date: f, products: [] }; data.sheets.push(hoja);
+      hoja = { id: 'sheet-' + (data.sheets.length + 1) + '-' + Date.now(), date: f, products: [], prov: 'flop' }; data.sheets.push(hoja);
     } else hoja = data.sheets.find(h => h.id === sel.value);
     if (!hoja) return;
     hoja.products = hoja.products || [];
@@ -11043,7 +11063,7 @@ tbody tr.filtered-out{ display:none; }
     others.innerHTML = '';
     if(words.length > 0){
       const found = [];
-      sheets.forEach(sh => {
+      visibles().forEach(sh => {
         if(sh.id === activeSheetId) return;
         const n = (sh.products || []).filter(p => matchesQuery(p.name, words)).length;
         if(n > 0) found.push({ sh, n });
@@ -11092,10 +11112,13 @@ tbody tr.filtered-out{ display:none; }
 
   // --- Manejo de hojas ---
 
+  // cada hoja es de un mayorista (las viejas, sin dato, son de FLOP); se ven solo las del mayorista elegido arriba
+  function provAct(){ try{ var a = window.parent && window.parent !== window && window.parent.CaneloAPI; return (a && a.mayActivo && a.mayActivo()) || 'flop'; }catch(e){ return 'flop'; } }
+  function visibles(){ var p = provAct(); return sheets.filter(function(x){ return (x.prov || 'flop') === p; }); }
   function createSheet(date, products){
     sheetCounter++;
     const id = 'sheet-' + sheetCounter + '-' + Date.now();
-    sheets.push({ id, date: date || '', products: products || [] });
+    sheets.push({ id, date: date || '', products: products || [], prov: provAct() });
     return id;
   }
 
@@ -11125,7 +11148,8 @@ tbody tr.filtered-out{ display:none; }
   function renderTabs(){
     const bar = document.getElementById('sheetTabs');
     bar.innerHTML = '';
-    sheets.forEach(sheet => {
+    const vis = visibles();
+    vis.forEach(sheet => {
       const tab = document.createElement('div');
       tab.className = 'sheet-tab' + (sheet.id === activeSheetId ? ' active' : '');
 
@@ -11135,7 +11159,7 @@ tbody tr.filtered-out{ display:none; }
 
       tab.addEventListener('click', () => switchToSheet(sheet.id));
 
-      if(sheets.length > 1){
+      if(vis.length > 1){
         const closeBtn = document.createElement('button');
         closeBtn.className = 'sheet-tab-close';
         closeBtn.textContent = '×';
@@ -11188,11 +11212,12 @@ tbody tr.filtered-out{ display:none; }
   }
 
   function goToSheetOffset(offset){
-    if(sheets.length <= 1) return;
-    const idx = sheets.findIndex(s => s.id === activeSheetId);
+    const vis = visibles();
+    if(vis.length <= 1) return;
+    const idx = vis.findIndex(s => s.id === activeSheetId);
     if(idx === -1) return;
-    const newIdx = (idx + offset + sheets.length) % sheets.length;
-    switchToSheet(sheets[newIdx].id);
+    const newIdx = (idx + offset + vis.length) % vis.length;
+    switchToSheet(vis[newIdx].id);
   }
 
   function showToast(msg, isError, ms){
@@ -11232,7 +11257,7 @@ tbody tr.filtered-out{ display:none; }
       return;
     }
 
-    const candidates = sheets
+    const candidates = visibles()
       .filter(s => s.id !== activeSheetId && s.date && (direction > 0 ? s.date > currentDate : s.date < currentDate))
       .sort((a, b) => direction > 0 ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
 
@@ -11321,14 +11346,16 @@ tbody tr.filtered-out{ display:none; }
   }
 
   function deleteSheet(id){
-    if(sheets.length <= 1) return;
+    if(visibles().length <= 1) return;
     const idx = sheets.findIndex(s => s.id === id);
     if(idx === -1) return;
+    const vIdx = visibles().findIndex(s => s.id === id);
     const wasActive = (id === activeSheetId);
     sheets.splice(idx, 1);
     delete sheetScrollPositions[id];
     if(wasActive){
-      const nextSheet = sheets[Math.max(0, idx - 1)];
+      const vis = visibles();
+      const nextSheet = vis[Math.max(0, vIdx - 1)];
       activeSheetId = null; // la hoja borrada ya no existe, no hay que sincronizarla
       switchToSheet(nextSheet.id);
     } else {
@@ -11703,7 +11730,8 @@ tbody tr.filtered-out{ display:none; }
         var o = curArr.find(function(s){ return s.id === sheets[i].id; });
         if(!o || JSON.stringify(o) !== JSON.stringify(sheets[i])){ objetivo = sheets[i].id; break; }
       }
-      if(!sheets.some(function(s){ return s.id === objetivo; })) objetivo = sheets[0].id;
+      var vis = visibles();
+      if(!vis.some(function(s){ return s.id === objetivo; })) objetivo = vis.length ? vis[vis.length - 1].id : createSheet(todayISO(), []);
       activeSheetId = null;
       switchToSheet(objetivo);
       saveState();
@@ -11860,6 +11888,8 @@ tbody tr.filtered-out{ display:none; }
   if(!hadSavedData){
     activeSheetId = createSheet(todayISO(), []);
   }
+  // la hoja activa tiene que ser de este mayorista (si no tiene ninguna todavía, se crea una)
+  { const vis = visibles(); if(!vis.some(x => x.id === activeSheetId)){ activeSheetId = vis.length ? vis.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).pop().id : createSheet(todayISO(), []); } }
 
   renderTabs();
   const initialSheet = getActiveSheet();
@@ -11905,6 +11935,7 @@ function lpPrecioPedido(nombre){
   }catch(e){ return null; }
 }
 window.CaneloAPI = {
+  mayActivo: function(){ return mayActivoId(); },
   precioPdf: function(nombre){ return lpPrecioPedido(nombre); },
   _ficha: it => ({ id: it.id, nombre: it.nombre, mayorista: isNaN(parsePrice(it.mayorista)) ? 0 : parsePrice(it.mayorista), stock: (typeof it.stockQty === 'number' && !isNaN(it.stockQty)) ? it.stockQty : 0, tipoVenta: it.tipoVenta || 'unidad' }),
   buscar: function(q){
@@ -11952,6 +11983,212 @@ window.CaneloAPI = {
   }
 };
 function pedGet(){ try{ return localStorage.getItem('pedidos-hojas') || 'null'; }catch(e){ return 'null'; } }
+// ===== Mayoristas: cada uno con su mínimo, sus productos y un pedido sugerido según lo que va faltando =====
+const MAY_KEY = 'canelo_mayoristas_v1';
+const MAY_DEF = [
+  { id: 'flop', nombre: 'FLOP', minimo: 90000, pdf: true },
+  { id: 'gringo', nombre: 'GRINGO', minimo: 0 },
+  { id: 'colo', nombre: 'COLO', minimo: 400000 },
+  { id: 'suplementos-la-plata', nombre: 'SUPLEMENTOS LA PLATA', minimo: 250000 }
+];
+let mayActivoLocal = 'flop', maySemanas = 3, maySug = null;
+function mayLeer(){
+  let d = null; try{ d = JSON.parse(localStorage.getItem(MAY_KEY) || 'null'); }catch(e){}
+  if (!d || !Array.isArray(d.lista) || !d.lista.length) d = { lista: JSON.parse(JSON.stringify(MAY_DEF)), asign: {}, stockMin: {} };
+  if (!d.asign || typeof d.asign !== 'object') d.asign = {};
+  if (!d.stockMin || typeof d.stockMin !== 'object') d.stockMin = {};
+  return d;
+}
+function mayGuardar(d){ try{ localStorage.setItem(MAY_KEY, JSON.stringify(d)); }catch(e){} try{ nubeProgramar(800); }catch(e){} }
+function mayActivoId(){ const L = mayLeer().lista; return L.some(m => m.id === mayActivoLocal) ? mayActivoLocal : (L[0] ? L[0].id : 'flop'); }
+function mayDe(it){ return it ? (mayLeer().asign[it.id] || '') : ''; }
+// Fila del PDF (FLOP) de un producto de la lista: precio, mínimo y unidad
+function mayFilaPdf(it){
+  try{
+    if (!fcPdf || !fcPdf.rows || !it) return null;
+    if (it.pdfSel === '-') return null;
+    if (it.pdfSel){ return fcPdf.rows.find(x => fcPdfClave(x) === it.pdfSel) || null; }
+    const p = lpPrecioPedido(it.nombre); if (!p) return null;
+    return fcPdf.rows.find(x => x.nombre === p.fila && Math.abs((+x.efvo || 0) - p.precio) < 0.01) || null;
+  }catch(e){ return null; }
+}
+// Ventas cobradas por nombre de producto: últimos 7, 28 y 56 días
+function mayVentasPorNombre(){
+  const hoy = todayISO(), d7 = diaMas(hoy, -7), d28 = diaMas(hoy, -28), d56 = diaMas(hoy, -56), r = {};
+  ventas.forEach(v => {
+    if (!v.ticketNumero) return; const f = v.fecha || hoy; if (f <= d56) return;
+    const k = normalizeText(v.nombre || '').trim(), q = +v.cantidad || 0; if (!k || !(q > 0)) return;
+    const x = r[k] || (r[k] = { s7: 0, s28: 0, s56: 0 });
+    x.s56 += q; if (f > d28) x.s28 += q; if (f > d7) x.s7 += q;
+  });
+  return r;
+}
+function mayCalcular(provId, semanas){
+  const D = mayLeer(), may = D.lista.find(m => m.id === provId) || { id: provId, minimo: 0 };
+  const V = mayVentasPorNombre(), vk = it => V[normalizeText(it.nombre || '').trim()] || { s7: 0, s28: 0, s56: 0 };
+  const st = it => (typeof it.stockQty === 'number' && !isNaN(it.stockQty)) ? it.stockQty : 0;
+  // fraccionados: se compra el kilo (el producto de 1 kg de la lista), se mide todo en kilos
+  const bolsas = new Set(), fr = [];
+  (fracc.prods || []).forEach(p => {
+    const k = fcKgItem(p) || fcBuscarItem(p, 1000); if (!k) return;
+    const partes = [];
+    ((FC_CATS[p.cat] || {}).pesos || []).forEach(g => { const it = fcBuscarItem(p, g); if (it && it.id !== k.id){ bolsas.add(it.id); partes.push({ it, kg: g / 1000 }); } });
+    fr.push({ p, k, partes });
+  });
+  const cands = [];
+  items.forEach(it => {
+    if (D.asign[it.id] !== provId || bolsas.has(it.id)) return;
+    const f = fr.find(x => x.k.id === it.id);
+    let s7, s28, s56, stock, unidad = 'u', nombre = it.nombre;
+    if (f){
+      const a = vk(it); s7 = a.s7; s28 = a.s28; s56 = a.s56; stock = st(it);
+      f.partes.forEach(x => { const b = vk(x.it); s7 += b.s7 * x.kg; s28 += b.s28 * x.kg; s56 += b.s56 * x.kg; stock += st(x.it) * x.kg; });
+      unidad = 'kg'; nombre = f.p.nombre + ' · fraccionado';
+    } else { const a = vk(it); s7 = a.s7; s28 = a.s28; s56 = a.s56; stock = st(it); }
+    const porSem = Math.max(s7, s28 / 4);
+    const semQueda = porSem > 0 ? stock / porSem : (stock > 0 ? 99 : 0);
+    const min = +D.stockMin[it.id] || 0;
+    let pedir = porSem * semanas - stock, motivo = '';
+    if (porSem > 0) motivo = s7 >= s28 / 4 && s7 > 0 && s28 / 4 < s7 * 0.75 ? 'se vendió mucho esta semana' : 'según lo que vendés';
+    if (min > 0 && stock < min){ pedir = Math.max(pedir, min - stock + (porSem * semanas > 0 ? 0 : 0)); motivo = 'bajó del mínimo de ' + String(min).replace('.', ','); }
+    if (stock <= 0 && s56 > 0 && pedir < 1){ pedir = 1; motivo = 'se terminó (se vendió en las últimas semanas)'; }
+    const fila = may.pdf ? mayFilaPdf(it) : null;
+    const precio = fila ? (+fila.efvo || 0) : (parsePrice(it.mayorista) || 0);
+    const minPdf = fila ? (parseFloat(String(fila.min || '').replace(',', '.')) || 0) : 0;
+    const item = { it, nombre, unidad, stock, porSem, semQueda, precio, minPdf, motivo, pedir: 0, s56 };
+    if (pedir > 0.0001){
+      let q = unidad === 'kg' ? Math.ceil(pedir * 2) / 2 : Math.ceil(pedir);
+      if (minPdf > 0 && q < minPdf){ q = minPdf; item.porMin = true; }
+      item.pedir = q;
+    }
+    cands.push(item);
+  });
+  const sug = cands.filter(x => x.pedir > 0).sort((a, b) => (a.stock > 0) - (b.stock > 0) || a.semQueda - b.semQueda || b.porSem - a.porSem);
+  const total = sug.reduce((t, x) => t + x.pedir * x.precio, 0);
+  // para llegar al mínimo: lo próximo que se va a terminar (que se venda)
+  const extra = [];
+  if (may.minimo > 0 && total < may.minimo){
+    let falta = may.minimo - total;
+    cands.filter(x => !(x.pedir > 0) && x.porSem > 0 && x.precio > 0).sort((a, b) => a.semQueda - b.semQueda).forEach(x => {
+      if (falta <= 0 || extra.length >= 6) return;
+      let q = x.unidad === 'kg' ? Math.max(1, Math.ceil(x.porSem * 2) / 2) : Math.max(1, Math.ceil(x.porSem));
+      if (x.minPdf > 0 && q < x.minPdf) q = x.minPdf;
+      extra.push(Object.assign({}, x, { pedir: q })); falta -= q * x.precio;
+    });
+  }
+  const sinAsignar = items.filter(it => !D.asign[it.id] && !bolsas.has(it.id) && it.nombre).length;
+  const asignados = items.filter(it => D.asign[it.id] === provId).length;
+  return { may, sug, extra, total, sinAsignar, asignados };
+}
+function mayFmtQ(q, u){ return String(Math.round(q * 100) / 100).replace('.', ',') + (u === 'kg' ? ' kg' : ''); }
+function mayRender(){
+  const box = document.getElementById('mayBox'); if (!box) return;
+  const D = mayLeer(), act = mayActivoId();
+  const R = mayCalcular(act, maySemanas); maySug = R;
+  const m = R.may, pct = m.minimo > 0 ? Math.min(100, R.total / m.minimo * 100) : 100;
+  const semTxt = x => x.stock <= 0 ? '<span class="may-pill r">Sin stock</span>' : x.semQueda < 1 ? '<span class="may-pill r">' + Math.max(1, Math.round(x.semQueda * 7)) + ' días</span>' : x.semQueda < 2 ? '<span class="may-pill a">1 semana</span>' : x.semQueda >= 99 ? '<span class="may-pill g">—</span>' : '<span class="may-pill ' + (x.semQueda < 3 ? 'a' : 'g') + '">' + Math.floor(x.semQueda) + ' semanas</span>';
+  const fila = (x, i, tipo) => '<tr><td><b>' + escHtml(x.nombre) + '</b>' + (x.motivo ? '<br><small>' + escHtml(x.motivo) + '</small>' : '') + (x.porMin ? '<br><small style="color:#9A5B00;">mínimo ' + escHtml(m.nombre) + ': ' + mayFmtQ(x.minPdf, x.unidad) + '</small>' : '') + '</td>' +
+    '<td class="n">' + mayFmtQ(Math.max(0, Math.round(x.stock * 100) / 100), x.unidad) + '</td><td class="n">' + mayFmtQ(Math.round(x.porSem * 10) / 10, x.unidad) + '</td><td>' + semTxt(x) + '</td>' +
+    '<td class="n"><input type="text" inputmode="decimal" class="may-q" data-t="' + tipo + '" data-i="' + i + '" value="' + String(x.pedir).replace('.', ',') + '">' + (x.unidad === 'kg' ? ' kg' : '') + '</td><td class="n">' + (x.precio > 0 ? fmt(x.pedir * x.precio) : '<small>sin precio</small>') + '</td></tr>';
+  box.innerHTML =
+    '<div class="may-head"><span>Cada mayorista con sus productos, su mínimo y un pedido sugerido según lo que va faltando.</span></div>' +
+    '<div class="may-tabs">' + D.lista.map(x => '<button type="button" class="may-tab' + (x.id === act ? ' on' : '') + '" data-id="' + escHtml(x.id) + '">' + escHtml(x.nombre) + '<small>' + (x.minimo > 0 ? 'Mínimo ' + fmt(x.minimo) : 'Sin mínimo') + '</small></button>').join('') +
+    '<button type="button" class="may-tab add" id="mayAgregar">+ Agregar mayorista</button></div>' +
+    '<div class="may-card"><div class="may-row"><div><h3>🧠 Pedido sugerido · ' + escHtml(m.nombre) + '</h3><small>Según lo que vendiste (la última semana o el promedio de 4, lo que sea más) y el stock de hoy.</small></div>' +
+    '<label class="may-sem">Que me alcance para <select id="maySemanas">' + [1, 2, 3, 4, 6].map(n => '<option value="' + n + '"' + (n === maySemanas ? ' selected' : '') + '>' + n + ' semana' + (n === 1 ? '' : 's') + '</option>').join('') + '</select></label></div>' +
+    (m.minimo > 0 ? '<div class="may-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div><div class="may-row"><b id="mayTot">' + fmt(R.total) + ' de ' + fmt(m.minimo) + '</b><span id="mayFalta">' + (R.total >= m.minimo ? '<span class="may-pill g">✔ Llegás al mínimo</span>' : '<span class="may-pill a">Te faltan ' + fmt(m.minimo - R.total) + ' para el mínimo</span>') + '</span></div>' : '<div class="may-row" style="margin-top:8px;"><b id="mayTot">Total: ' + fmt(R.total) + '</b><span id="mayFalta"><span class="may-pill g">Sin mínimo</span></span></div>') +
+    (R.sug.length ? '<div style="overflow:auto;"><table class="may-t"><thead><tr><th>Producto</th><th class="n">Stock</th><th class="n">Vendés por semana</th><th>Te alcanza</th><th class="n">Pedir</th><th class="n">Subtotal</th></tr></thead><tbody>' + R.sug.map((x, i) => fila(x, i, 's')).join('') + '</tbody></table></div>'
+      : '<p class="may-vacio">' + (R.asignados ? '✔ No hay nada que se esté por terminar en ' + escHtml(m.nombre) + '.' : 'Todavía no hay productos asignados a ' + escHtml(m.nombre) + '. Tocá <b>Asignar productos</b>.') + '</p>') +
+    (R.extra.length ? '<div class="may-extra"><b>Para llegar al mínimo podés sumar</b> (lo próximo que se va a terminar):<table class="may-t"><tbody>' + R.extra.map((x, i) => fila(x, i, 'e')).join('') + '</tbody></table><small>Si lo querés, dejá la cantidad; si no, poné 0.</small></div>' : '') +
+    '<div class="may-acc">' + (R.sug.length || R.extra.length ? '<button type="button" class="btn-add" id="mayPasar" style="background:#E8760C;">➜ Pasar a la hoja de pedido ' + escHtml(m.nombre) + '</button>' : '') +
+    '<button type="button" class="btn-ghost" id="mayAsignar">🏷️ Asignar productos</button><button type="button" class="btn-ghost" id="mayEditar">✎ Mínimo y nombre</button>' +
+    '<span class="may-info">' + R.asignados + ' productos en ' + escHtml(m.nombre) + (R.sinAsignar ? ' · <b style="color:#9A5B00;">' + R.sinAsignar + ' sin mayorista</b>' : '') + '</span></div></div>';
+  document.getElementById('pedTitulo').textContent = '📄 Hojas de pedido · ' + m.nombre;
+  box.querySelectorAll('.may-tab[data-id]').forEach(b => b.addEventListener('click', () => { mayActivoLocal = b.dataset.id; mayRender(); pedMontar(); }));
+  box.querySelector('#mayAgregar').addEventListener('click', mayAgregar);
+  box.querySelector('#maySemanas').addEventListener('change', e => { maySemanas = +e.target.value || 3; mayRender(); });
+  box.querySelector('#mayAsignar').addEventListener('click', mayAsignarAbrir);
+  box.querySelector('#mayEditar').addEventListener('click', mayEditar);
+  box.querySelectorAll('.may-q').forEach(inp => inp.addEventListener('input', () => {
+    const L = inp.dataset.t === 'e' ? R.extra : R.sug, x = L[+inp.dataset.i]; x.pedir = Math.max(0, parsePrice(inp.value) || 0);
+    inp.closest('tr').lastElementChild.innerHTML = x.precio > 0 ? fmt(x.pedir * x.precio) : '<small>sin precio</small>';
+    const t = R.sug.concat(R.extra).reduce((a, z) => a + z.pedir * z.precio, 0);
+    document.getElementById('mayTot').textContent = m.minimo > 0 ? fmt(t) + ' de ' + fmt(m.minimo) : 'Total: ' + fmt(t);
+    if (m.minimo > 0){ document.getElementById('mayFalta').innerHTML = t >= m.minimo ? '<span class="may-pill g">✔ Llegás al mínimo</span>' : '<span class="may-pill a">Te faltan ' + fmt(m.minimo - t) + ' para el mínimo</span>'; box.querySelector('.may-bar i').style.width = Math.min(100, t / m.minimo * 100).toFixed(1) + '%'; }
+  }));
+  const bp = box.querySelector('#mayPasar'); if (bp) bp.addEventListener('click', mayPasar);
+}
+function mayPasar(){
+  const R = maySug; if (!R) return;
+  const L = R.sug.concat(R.extra).filter(x => x.pedir > 0); if (!L.length) return;
+  let data; try{ data = JSON.parse(pedGet()); }catch(e){ data = null; }
+  if (!data || !Array.isArray(data.sheets)) data = { sheets: [], activeSheetId: null };
+  const prov = R.may.id, hoy = todayISO();
+  let hoja = data.sheets.filter(h => (h.prov || 'flop') === prov && !h.confirmed).sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).pop();
+  if (!hoja){ hoja = { id: 'sheet-' + (data.sheets.length + 1) + '-' + Date.now(), date: hoy, products: [], prov }; data.sheets.push(hoja); }
+  hoja.products = (hoja.products || []).filter(p => String(p.name || '').trim());
+  let n = 0;
+  L.forEach(x => {
+    const k = normalizeText(x.it.nombre).trim(), ya = hoja.products.find(p => normalizeText(p.name || '').trim() === k);
+    const precioTxt = (x.precio || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), q = String(x.pedir).replace('.', ',');
+    if (ya){ const a = parseFloat(String(ya.qty).replace(',', '.')) || 0; if (x.pedir > a) ya.qty = q; if (x.precio > 0) ya.price = precioTxt; }
+    else { hoja.products.push({ name: x.it.nombre, qty: q, price: precioTxt, antes: '', fijo: false }); }
+    n++;
+  });
+  data.activeSheetId = hoja.id;
+  try{ localStorage.setItem('pedidos-hojas', JSON.stringify(data)); }catch(e){ alert('No se pudo guardar.'); return; }
+  scheduleSave(); pedMontar(); pedMsg('✔ ' + n + ' producto' + (n === 1 ? '' : 's') + ' en la hoja del ' + pbFechaTxt(hoja.date) + ' de ' + R.may.nombre + '.');
+  setTimeout(() => { try{ document.getElementById('pedidosHost').scrollIntoView({ behavior: 'smooth' }); }catch(e){} }, 300);
+}
+function mayAgregar(){
+  const n = (prompt('Nombre del mayorista nuevo:') || '').trim(); if (!n) return;
+  const mn = parsePrice(prompt('Pedido mínimo en $ (0 si no tiene):', '0') || '0') || 0;
+  const D = mayLeer(); let id = normalizeText(n).trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('may-' + Date.now());
+  if (D.lista.some(x => x.id === id)) id += '-' + Date.now().toString(36);
+  D.lista.push({ id, nombre: n.toUpperCase(), minimo: Math.max(0, mn) }); mayGuardar(D); mayActivoLocal = id; mayRender(); pedMontar();
+}
+function mayEditar(){
+  const D = mayLeer(), m = D.lista.find(x => x.id === mayActivoId()); if (!m) return;
+  const n = (prompt('Nombre del mayorista:', m.nombre) || '').trim(); if (!n) return;
+  const mn = prompt('Pedido mínimo en $ (0 si no tiene):', String(m.minimo || 0)); if (mn === null) return;
+  m.nombre = n.toUpperCase(); m.minimo = Math.max(0, parsePrice(mn) || 0); mayGuardar(D); mayRender(); pedMontar();
+}
+function mayAsignarAbrir(){
+  const D = mayLeer(), act = mayActivoId(), actN = (D.lista.find(x => x.id === act) || {}).nombre || act;
+  const bolsas = new Set(); (fracc.prods || []).forEach(p => { const k = fcKgItem(p) || fcBuscarItem(p, 1000); ((FC_CATS[p.cat] || {}).pesos || []).forEach(g => { const it = fcBuscarItem(p, g); if (it && (!k || it.id !== k.id)) bolsas.add(it.id); }); });
+  const base = items.filter(it => it.nombre && !bolsas.has(it.id)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const box = document.createElement('div');
+  box.innerHTML = '<p style="font-size:13px;color:#5A6472;margin:0 0 8px;">Elegí de qué mayorista es cada producto y, si querés, un <b>stock mínimo</b> (si baja de ahí, entra siempre al pedido). Los fraccionados se asignan por su producto de 1 kg. Se guarda solo.</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><input type="text" class="aq" placeholder="Buscar producto…" style="flex:1;min-width:180px;padding:8px 10px;border:2px solid #E3D3D3;border-radius:8px;">' +
+    '<select class="af" style="padding:8px;border:2px solid #E3D3D3;border-radius:8px;"><option value="sin">Sin mayorista</option><option value="act">De ' + escHtml(actN) + '</option><option value="">Todos</option></select></div>' +
+    (act === 'flop' ? '<button type="button" class="btn-ghost apdf" style="margin-bottom:8px;">📄 Asignar a FLOP todo lo que está en el PDF de FLOP</button> <span class="apdfm" style="font-size:12px;color:#1E7B45;"></span>' : '') +
+    '<div class="ar" style="font-size:12px;color:#5A6472;margin-bottom:6px;"></div><div style="max-height:56vh;overflow:auto;"><table class="pv-tabla" style="width:100%;font-size:13px;"><thead><tr><th>Producto</th><th>Stock</th><th>Mayorista</th><th>Stock mínimo</th></tr></thead><tbody></tbody></table></div>';
+  rmVentana('🏷️ Asignar productos a mayoristas', box);
+  const tb = box.querySelector('tbody'), q = box.querySelector('.aq'), f = box.querySelector('.af');
+  const opts = sel => '<option value="">—</option>' + D.lista.map(x => '<option value="' + escHtml(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + escHtml(x.nombre) + '</option>').join('');
+  const pintar = () => {
+    const k = normalizeText(q.value || '').trim(), md = f.value, d = mayLeer();
+    const l = base.filter(it => (!k || normalizeText(it.nombre).includes(k)) && (md === '' || (md === 'sin' ? !d.asign[it.id] : d.asign[it.id] === act)));
+    box.querySelector('.ar').textContent = l.length + ' producto' + (l.length === 1 ? '' : 's') + (l.length > 300 ? ' (se muestran 300: buscá para encontrar otros)' : '');
+    tb.innerHTML = l.slice(0, 300).map(it => '<tr data-id="' + escHtml(it.id) + '"><td>' + escHtml(it.nombre) + '</td><td>' + (typeof it.stockQty === 'number' ? String(it.stockQty).replace('.', ',') : '0') + '</td><td><select class="as" style="padding:4px;">' + opts(d.asign[it.id] || '') + '</select></td><td><input type="text" inputmode="decimal" class="am" value="' + (d.stockMin[it.id] ? String(d.stockMin[it.id]).replace('.', ',') : '') + '" placeholder="—" style="width:60px;padding:4px;"></td></tr>').join('') ||
+      '<tr><td colspan="4" style="color:#777;">No hay productos con ese filtro.</td></tr>';
+  };
+  tb.addEventListener('change', e => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return; const d = mayLeer(), id = tr.dataset.id;
+    if (e.target.classList.contains('as')){ if (e.target.value) d.asign[id] = e.target.value; else delete d.asign[id]; }
+    if (e.target.classList.contains('am')){ const n = parsePrice(e.target.value); if (n > 0) d.stockMin[id] = n; else delete d.stockMin[id]; }
+    mayGuardar(d); mayRender();
+  });
+  q.addEventListener('input', pintar); f.addEventListener('change', pintar);
+  const bp = box.querySelector('.apdf');
+  if (bp) bp.addEventListener('click', () => {
+    if (!fcPdf || !fcPdf.rows){ box.querySelector('.apdfm').textContent = 'Primero cargá el PDF de FLOP.'; return; }
+    const d = mayLeer(); let n = 0;
+    base.forEach(it => { if (!d.asign[it.id] && mayFilaPdf(it)){ d.asign[it.id] = 'flop'; n++; } });
+    mayGuardar(d); pintar(); mayRender(); box.querySelector('.apdfm').textContent = '✔ ' + n + ' producto' + (n === 1 ? '' : 's') + ' asignado' + (n === 1 ? '' : 's') + ' a FLOP.';
+  });
+  pintar();
+}
 function pedHtml(){
   const t = document.getElementById('pedidosSrc').textContent.replace(/<\\\/script/g, '</script');
   const css = '<style>body{background:#F3EDE3 !important;padding:0 0 30px !important;display:block !important;min-height:0 !important;} .receipt{max-width:none !important;width:100% !important;box-shadow:none !important;border:1px solid #D3E3D6;border-radius:12px;box-sizing:border-box;}</style>';
@@ -11980,6 +12217,7 @@ function togglePedidosView(){
   document.getElementById('ventasPanel').style.display = 'none'; document.getElementById('cajaPanel').style.display = 'none';
   priceListSections.forEach(el => el.style.display = 'none');
   panel.style.display = 'block';
+  try{ mayRender(); }catch(e){ console.error(e); }
   if (!document.getElementById('pedidosHost').firstChild) pedMontar();
 }
 document.getElementById('togglePedidos').addEventListener('click', togglePedidosView);
@@ -12031,7 +12269,7 @@ document.getElementById('pedFile').addEventListener('change', e => {
     sponsors: { n: '🤝 Sponsors', t: '🤝 SPONSORS', c: '#2E9E57', tg: 'toggleSponsors', p: 'sponsorsPanel' },
     caja: { n: '💰 Caja', t: '💰 CAJA', c: '#F08A1C', tg: 'toggleCaja', p: 'cajaPanel' },
     fracc: { n: '✂ Fraccionamiento', t: '✂ CÁLCULO FRACCIONAMIENTO', c: '#7A1F3D', tg: 'toggleFracc', p: 'fraccPanel' },
-    pedidos: { n: '🚚 Pedidos mayorista', t: '🚚 PEDIDOS MAYORISTA', c: '#2BB3A3', tg: 'togglePedidos', p: 'pedidosPanel' }
+    pedidos: { n: '🚚 Mayoristas', t: '🚚 MAYORISTAS', c: '#2BB3A3', tg: 'togglePedidos', p: 'pedidosPanel' }
   };
   Object.keys(SEC).forEach(k => { const x = SEC[k]; if (!x.el) x.el = () => document.getElementById(x.p); });
   const visible = k => { const x = SEC[k]; if (k === 'lista') return [...document.querySelectorAll('.price-list-section')].some(e => e.style.display !== 'none'); const e = x.el(); return !!e && e.style.display !== 'none' && e.style.display !== ''; };
@@ -13101,7 +13339,8 @@ const NUBE_COLS = {
   histPrecios:  ['canelo_hist_precios_v1', 'single'],
   comisiones:   ['canelo_comisiones_v1', 'single'],
   pedidoGringo: ['canelo_pedido_gringo_v1', 'single'],
-  publicidades: ['canelo_publicidades_v1', 'single']
+  publicidades: ['canelo_publicidades_v1', 'single'],
+  mayoristas:   ['canelo_mayoristas_v1', 'single']
 };
 const NUBE_INTERVALO = 10000;
 const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
@@ -13774,7 +14013,7 @@ try{
   pdfSub();
 
   // --- encabezado: el título cambia según la sección ---
-  const TIT = { toggleVentas: '🛒 Ventas', toggleCaja: '💰 Caja', toggleFracc: '✂ Fraccionamiento', toggleMix: '🧮 Calculadora de mix', togglePedidos: '🚚 Pedidos mayorista', toggleSorteo: '🎁 Sorteos', toggleSponsors: '🤝 Sponsors', toggleMasVendidos: '🏆 Más vendidos' };
+  const TIT = { toggleVentas: '🛒 Ventas', toggleCaja: '💰 Caja', toggleFracc: '✂ Fraccionamiento', toggleMix: '🧮 Calculadora de mix', togglePedidos: '🚚 Mayoristas', toggleSorteo: '🎁 Sorteos', toggleSponsors: '🤝 Sponsors', toggleMasVendidos: '🏆 Más vendidos' };
   const header = document.querySelector('.wrap > header');
   const h1 = header && header.querySelector('h1');
   function pintarTitulo(){

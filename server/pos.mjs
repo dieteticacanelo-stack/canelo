@@ -35,6 +35,7 @@ export const POS_COLLECTIONS = {
   comisiones: "single",
   pedidoGringo: "single",
   publicidades: "single",
+  mayoristas: "single",
 };
 
 // campos que se SUMAN cuando las dos PC los cambian (ventas en paralelo)
