@@ -10,3 +10,6 @@ Para hacer un vale nuevo:
 Colores del logo: verde #0c5a21, naranja #ffa629, fondo crema #f7efdf.
 Tipografías (OFL, en fonts/): Fraunces, Caveat, DM Sans.
 Vales ya hechos: CAN-U3XD ($25.000, sorteo 17/12/2026).
+
+## Versión naranja
+Abrí `vale-naranja.html#cod=CAN-XXXX&monto=50000&vence=30/01/2027` (mismo render, cambiando vale.html por vale-naranja.html).
