@@ -64,10 +64,10 @@ html,body{width:2000px;height:900px;overflow:hidden;background:#fff}
   <div class="num" style="position:absolute;left:96px;top:390px;font-size:240px;color:var(--g)"><span style="font-size:150px;vertical-align:58px;margin-right:10px;color:var(--o)">$</span><span id="monto">25.000</span></div>
   <div style="position:absolute;left:110px;top:640px;width:1040px;display:flex;flex-direction:column;gap:22px;color:var(--g)">
     <div class="linea"><span>Para</span><span class="l"></span></div>
-    <div style="display:flex;gap:40px"><div class="linea" style="flex:1.2"><span>DNI</span><span class="l"></span></div><div class="linea" style="flex:1"><span>Vence</span><span class="l"></span></div></div>
+    <div style="display:flex;gap:40px"><div class="linea" style="flex:1.2"><span>DNI</span><span class="l"></span></div><div class="linea" style="flex:1"><span>Vence</span><span class="l" id="venceTxt" style="font-family:'DM Sans',sans-serif;font-size:30px;font-weight:700;color:var(--g);letter-spacing:.02em;padding-left:14px;line-height:1"></span></div></div>
   </div>
   <div class="cond" style="position:absolute;left:110px;top:762px;width:1100px;font-size:17px;color:#5b685d">
-    <b>Es obligatorio que se presente la persona ganadora con su DNI en mano.</b> Válido para una sola compra en Canelo (España 353, Alta Gracia). Vence a los 30 días de entregado. No se cambia por efectivo ni da vuelto; si comprás por más, abonás la diferencia. Personal e intransferible. El vale se entrega en el local al momento del canje. Cód. <span id="cod">CAN-U3XD</span>
+    <b>Es obligatorio que se presente la persona ganadora con su DNI en mano.</b> Válido para una sola compra en Canelo (España 353, Alta Gracia). <span id="venceLegal">Vence a los 30 días de entregado.</span> No se cambia por efectivo ni da vuelto; si comprás por más, abonás la diferencia. Personal e intransferible. El vale se entrega en el local al momento del canje. Cód. <span id="cod">CAN-U3XD</span>
   </div>
 </div>
 
@@ -75,6 +75,7 @@ html,body{width:2000px;height:900px;overflow:hidden;background:#fff}
 // Uso: vale.html#cod=CAN-XXXX&monto=25000
 const q = new URLSearchParams(location.hash.slice(1));
 if (q.get('cod')) document.getElementById('cod').textContent = q.get('cod').toUpperCase();
+if (q.get('vence')){ document.getElementById('venceTxt').textContent = q.get('vence'); document.getElementById('venceLegal').textContent = 'Vence el ' + q.get('vence') + '.'; }
 if (q.get('monto')) document.getElementById('monto').textContent = Number(q.get('monto')).toLocaleString('es-AR');
 </script>
 </body></html>
