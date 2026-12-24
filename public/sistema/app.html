@@ -2044,6 +2044,7 @@
       <div class="resta-info" id="restaInfo"></div>
     </div>
     <div class="ticket-bar">
+      <button class="btn-ghost" id="previaTicketBtn" style="width:100%;margin-bottom:8px;">🧾 Imprimir sin registrar</button>
       <button class="btn-add" id="imprimirTicketBtn" style="background:#2B6E63;">🖨 Imprimir ticket</button>
       <button class="btn-add" id="generarTicketBtn" style="background:#1B2430;">✅ Registrar venta</button>
       <span id="ticketPendienteInfo" class="ticket-pendiente-info"></span>
@@ -4208,9 +4209,7 @@ function addVenta(){
   if (packUnidad){
     successMsg.textContent = '✅ Venta cargada: ' + cantidadTxt + ' ' + producto.nombre + '. Se descontaron ' + packDescuento + ' u. de "' + packUnidad.nombre + '". Stock restante: ' + packStockNuevo + ' u.' + (packStockNuevo < 0 ? ' (⚠ quedó en negativo, revisá el stock cargado)' : '');
     successMsg.style.color = packStockNuevo < 0 ? '#C4432B' : '';
-  } else if (pack){
-    successMsg.textContent = '⚠ Venta cargada: ' + cantidadTxt + ' ' + producto.nombre + ', pero NO encontré el producto por unidad "' + pack.nombreUnidad + '" para descontarle ' + (pack.n * cantidadEnUnidadStock) + ' u. Se descontó del stock de la caja: ' + stockNuevoTxt + '. Revisá que los nombres sean iguales salvo "CAJA X ' + pack.n + 'U" / "X 1U".';
-    successMsg.style.color = '#C4432B';
+  // (si la caja no tiene producto por unidad, como el maple de huevos, se descuenta de la caja sin avisar nada)
   } else {
     successMsg.textContent = '✅ Venta cargada: ' + cantidadTxt + ' ' + producto.nombre + sumaTxt + '. Stock restante: ' + stockNuevoTxt + (stockNuevo < 0 ? ' (⚠ quedó en negativo, revisá el stock cargado)' : '');
     successMsg.style.color = stockNuevo < 0 ? '#C4432B' : '';
@@ -6573,7 +6572,7 @@ function mostrarErrorTicket(msg){
 }
 
 function generarTicket(modo){
-  modo = (modo === 'imprimir') ? 'imprimir' : (modo === 'registrar' ? 'registrar' : 'pdf');
+  modo = (modo === 'imprimir' || modo === 'previa') ? modo : (modo === 'registrar' ? 'registrar' : 'pdf');
   mostrarErrorTicket('');
 
   if (modo === 'pdf' && (!window.jspdf || !window.jspdf.jsPDF)){
@@ -6599,57 +6598,71 @@ function generarTicket(modo){
     if (errMx){ mostrarErrorTicket('Pago con 2 medios: ' + errMx); try{ document.getElementById('mixMonto1').focus(); }catch(e){} return; }
   }
 
+  // arma las líneas cobradas (descuento, medio, recargo, envío); se usa también para el ticket sin registrar (sobre copias)
+  const armarLineas = (L, numero, emitidoEn) => {
+    // Descuento de la venta: se reparte entre las lineas en proporcion a su importe
+    const bruto = L.reduce((s, v) => s + ingresoTrasProducto(v), 0);
+    const desc = calcDescuentoActual(bruto);
+    const eTk = estadoSlotAct();
+    const medioTicket = medioValido(eTk.medio);
+    const rPct = recargoPctDe(medioTicket);
+    const cuoTk = cuotasActuales();
+    const promoTicket = eTk.auto ? promos.find(x => x.id === eTk.auto) : null;
+    let repartido = 0;
+    L.forEach((v, i) => {
+      let parte = 0;
+      if (desc.monto > 0){
+        parte = (i === L.length - 1)
+          ? desc.monto - repartido
+          : Math.round(desc.monto * ingresoTrasProducto(v) / bruto * 100) / 100;
+        repartido += parte;
+      }
+      v.descuentoLinea = parte;
+      const restaOc = !!(eTk.restaOculta && desc.resta > 0);
+      if (restaOc && parte > 0) v.restaOcultaLinea = Math.round(parte * desc.resta / desc.monto * 100) / 100; else delete v.restaOcultaLinea;
+      v.ticketDescuentoTxt = desc.monto > 0 ? (desc.resta > 0 ? (restaOc ? (desc.txtBase || '') : 'especial') : desc.txt) : '';
+      v.ticketDescModo = desc.monto > 0 ? (desc.resta > 0 ? '$' : document.getElementById('descuentoModo').value) : '';
+      v.ticketDescValor = desc.monto > 0 ? (desc.resta > 0 ? String(desc.monto) : document.getElementById('descuentoInput').value) : '';
+      v.medioPago = medioTicket;
+      v.ticketRecargoPct = (rPct + cuoTk.pct) > 0 ? String(rPct + cuoTk.pct) : '';
+      v.ticketCuotasPct = cuoTk.pct > 0 ? String(cuoTk.pct) : '';
+      v.ticketPromo = (desc.monto > 0 && promoTicket && !(desc.resta > 0)) ? promoTicket.nombre : '';
+      v.ticketNumero = numero;
+      v.ticketEmitidoEn = emitidoEn;
+    });
+    repartirRecargo(L, rPct + cuoTk.pct);
+    const envTk = envioCobrable(bruto - desc.monto), envioTk = envTk.monto;
+    L.forEach((v, i) => { v.envioLinea = (i === 0 ? envioTk : 0); });
+    if (medioTicket === 'mixto' && eTk.mixto){
+      const mx = eTk.mixto, n = parsePrice(mx.monto1);
+      const rawD = parsePrice(L[0].ticketDescValor);
+      const dsc = ((mx.descA === '1' || mx.descA === '2') && L[0].ticketDescModo === 'pct' && rawD > 0)
+        ? { dPct: Math.min(rawD, 100) / 100, dFijo: 0 } : { dPct: 0, dFijo: desc.monto };
+      mixtoAplicarLineas(L, { m1: mx.m1, m2: mx.m2, paga1: isNaN(n) ? 0 : n, rec1: !!mx.rec1, rec2: !!mx.rec2, descA: mx.descA || 'todo' }, dsc, envioTk);
+    } else L.forEach(v => { delete v.pagoMixto; });
+    (function(){
+      const tot = L.reduce((t, v) => t + ingresoNeto(v), 0), notas = [];
+      if (cuoTk.n) notas.push(cuoTk.n + ' cuotas ' + (cuoTk.pct > 0 ? 'con recargo ' + formatEsAR(cuoTk.pct) + '%' : 'sin interés') + ' de ' + fmt(tot / cuoTk.n));
+      if (envTk.gratis) notas.push('Envío gratis');
+      L.forEach(v => { v.ticketNota = notas.join('|'); });
+    })();
+  };
+  if (modo === 'previa'){
+    // ticket para mostrar o dar al cliente SIN registrar la venta: no toca el carrito, ni la caja, ni el stock
+    const copias = pendientes.map(v => JSON.parse(JSON.stringify(v))), ahora = new Date().toISOString();
+    armarLineas(copias, 'SIN REGISTRAR', ahora);
+    try{ imprimirTicketDirecto('SIN REGISTRAR', copias, ahora); }catch(err){ mostrarErrorTicket('No se pudo imprimir (' + err.message + ').'); return; }
+    const msg = document.getElementById('ventaSuccessMsg');
+    msg.textContent = '🧾 Se imprimió el ticket SIN registrar la venta. Sigue abierta en el carrito: cuando cobres, tocá "Registrar venta".';
+    msg.style.color = ''; msg.style.display = 'block';
+    return;
+  }
   snapshot();
   const numero = nubeSiguienteTicket(); // NO BORRAR: nube
   ticketCounter = Math.max(Number(ticketCounter) || 0, numero);
   const emitidoEn = new Date().toISOString();
 
-  // Descuento de la venta: se reparte entre las lineas en proporcion a su importe
-  const bruto = pendientes.reduce((s, v) => s + ingresoTrasProducto(v), 0);
-  const desc = calcDescuentoActual(bruto);
-  const eTk = estadoSlotAct();
-  const medioTicket = medioValido(eTk.medio);
-  const rPct = recargoPctDe(medioTicket);
-  const cuoTk = cuotasActuales();
-  const promoTicket = eTk.auto ? promos.find(x => x.id === eTk.auto) : null;
-  let repartido = 0;
-  pendientes.forEach((v, i) => {
-    let parte = 0;
-    if (desc.monto > 0){
-      parte = (i === pendientes.length - 1)
-        ? desc.monto - repartido
-        : Math.round(desc.monto * ingresoTrasProducto(v) / bruto * 100) / 100;
-      repartido += parte;
-    }
-    v.descuentoLinea = parte;
-    const restaOc = !!(eTk.restaOculta && desc.resta > 0);
-    if (restaOc && parte > 0) v.restaOcultaLinea = Math.round(parte * desc.resta / desc.monto * 100) / 100; else delete v.restaOcultaLinea;
-    v.ticketDescuentoTxt = desc.monto > 0 ? (desc.resta > 0 ? (restaOc ? (desc.txtBase || '') : 'especial') : desc.txt) : '';
-    v.ticketDescModo = desc.monto > 0 ? (desc.resta > 0 ? '$' : document.getElementById('descuentoModo').value) : '';
-    v.ticketDescValor = desc.monto > 0 ? (desc.resta > 0 ? String(desc.monto) : document.getElementById('descuentoInput').value) : '';
-    v.medioPago = medioTicket;
-    v.ticketRecargoPct = (rPct + cuoTk.pct) > 0 ? String(rPct + cuoTk.pct) : '';
-    v.ticketCuotasPct = cuoTk.pct > 0 ? String(cuoTk.pct) : '';
-    v.ticketPromo = (desc.monto > 0 && promoTicket && !(desc.resta > 0)) ? promoTicket.nombre : '';
-    v.ticketNumero = numero;
-    v.ticketEmitidoEn = emitidoEn;
-  });
-  repartirRecargo(pendientes, rPct + cuoTk.pct);
-  const envTk = envioCobrable(bruto - desc.monto), envioTk = envTk.monto;
-  pendientes.forEach((v, i) => { v.envioLinea = (i === 0 ? envioTk : 0); });
-  if (medioTicket === 'mixto' && eTk.mixto){
-    const mx = eTk.mixto, n = parsePrice(mx.monto1);
-    const rawD = parsePrice(pendientes[0].ticketDescValor);
-    const dsc = ((mx.descA === '1' || mx.descA === '2') && pendientes[0].ticketDescModo === 'pct' && rawD > 0)
-      ? { dPct: Math.min(rawD, 100) / 100, dFijo: 0 } : { dPct: 0, dFijo: desc.monto };
-    mixtoAplicarLineas(pendientes, { m1: mx.m1, m2: mx.m2, paga1: isNaN(n) ? 0 : n, rec1: !!mx.rec1, rec2: !!mx.rec2, descA: mx.descA || 'todo' }, dsc, envioTk);
-  } else pendientes.forEach(v => { delete v.pagoMixto; });
-  (function(){
-    const tot = pendientes.reduce((t, v) => t + ingresoNeto(v), 0), notas = [];
-    if (cuoTk.n) notas.push(cuoTk.n + ' cuotas ' + (cuoTk.pct > 0 ? 'con recargo ' + formatEsAR(cuoTk.pct) + '%' : 'sin interés') + ' de ' + fmt(tot / cuoTk.n));
-    if (envTk.gratis) notas.push('Envío gratis');
-    pendientes.forEach(v => { v.ticketNota = notas.join('|'); });
-  })();
+  armarLineas(pendientes, numero, emitidoEn);
   document.getElementById('envioInput').value = '';
   (function(){
     const totalVenta = pendientes.reduce((t, v) => t + ingresoNeto(v), 0);
@@ -8375,6 +8388,7 @@ document.getElementById('reabrirCajaBtn').addEventListener('click', reabrirCaja)
 
 document.getElementById('generarTicketBtn').addEventListener('click', () => generarTicket('registrar'));
 document.getElementById('imprimirTicketBtn').addEventListener('click', () => generarTicket('imprimir'));
+document.getElementById('previaTicketBtn').addEventListener('click', () => generarTicket('previa'));
 document.getElementById('ticketVentanaBtn').addEventListener('click', abrirTicketEnVentana);
 
 document.getElementById('tiendaToggleBtn').addEventListener('click', () => {
