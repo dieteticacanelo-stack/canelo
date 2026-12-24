@@ -6649,16 +6649,23 @@ function generarTicket(modo){
   };
   if (modo === 'previa'){
     // ticket para mostrar o dar al cliente SIN registrar la venta: no toca el carrito, ni la caja, ni el stock
+    // se reserva el número de ticket (el mismo se usa al registrarla después)
+    let res = pendientes.map(v => +v.ticketReservado || 0).find(n => n > 0) || 0;
+    if (!res){ res = nubeSiguienteTicket(); ticketCounter = Math.max(Number(ticketCounter) || 0, res); }
+    pendientes.forEach(v => { v.ticketReservado = res; });
+    scheduleSave();
     const copias = pendientes.map(v => JSON.parse(JSON.stringify(v))), ahora = new Date().toISOString();
-    armarLineas(copias, 'SIN REGISTRAR', ahora);
-    try{ imprimirTicketDirecto('SIN REGISTRAR', copias, ahora); }catch(err){ mostrarErrorTicket('No se pudo imprimir (' + err.message + ').'); return; }
+    armarLineas(copias, res, ahora);
+    try{ imprimirTicketDirecto(res, copias, ahora); }catch(err){ mostrarErrorTicket('No se pudo imprimir (' + err.message + ').'); return; }
     const msg = document.getElementById('ventaSuccessMsg');
-    msg.textContent = '🧾 Se imprimió el ticket SIN registrar la venta. Sigue abierta en el carrito: cuando cobres, tocá "Registrar venta".';
+    msg.textContent = '🧾 Ticket #' + formatNumeroTicket(res) + ' impreso sin registrar la venta. Sigue abierta en el carrito (no suma en Caja): cuando te transfieran, tocá "Registrar venta" y se guarda con este mismo número.';
     msg.style.color = ''; msg.style.display = 'block';
     return;
   }
   snapshot();
-  const numero = nubeSiguienteTicket(); // NO BORRAR: nube
+  const reservado = pendientes.map(v => +v.ticketReservado || 0).find(n => n > 0) || 0;
+  const numero = reservado || nubeSiguienteTicket(); // NO BORRAR: nube (si se imprimió antes sin registrar, usa ese número)
+  pendientes.forEach(v => { delete v.ticketReservado; });
   ticketCounter = Math.max(Number(ticketCounter) || 0, numero);
   const emitidoEn = new Date().toISOString();
 
@@ -7420,6 +7427,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
         ticketNota: v.ticketNota || '',
         ticketPromo: v.ticketPromo || '',
         ocultarTicket: v.ocultarTicket ? true : undefined,
+        ticketReservado: (+v.ticketReservado > 0 && !v.ticketNumero) ? +v.ticketReservado : undefined,
         restaOcultaLinea: (typeof v.restaOcultaLinea === 'number' && v.restaOcultaLinea !== 0 && !isNaN(v.restaOcultaLinea)) ? v.restaOcultaLinea : undefined
       }));
       arqueos = (rawArqueos && typeof rawArqueos === 'object') ? rawArqueos : {};
