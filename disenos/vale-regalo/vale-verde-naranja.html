@@ -1,0 +1,81 @@
+<!-- Vale de regalo Canelo (opción A, cinta y moño). Ver LEEME.md -->
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Fraunces;src:url(fonts/fraunces-latin-full-normal.woff2) format('woff2');font-weight:100 900;}
+@font-face{font-family:FrauncesI;src:url(fonts/fraunces-latin-full-italic.woff2) format('woff2');font-weight:100 900;}
+@font-face{font-family:Caveat;src:url(fonts/caveat-latin-700-normal.woff2) format('woff2');font-weight:700;}
+@font-face{font-family:DMS;src:url(fonts/dm-sans-latin-wght-normal.woff2) format('woff2');font-weight:100 1000;}
+:root{--g:#0c5a21;--g2:#0a4a1b;--o:#ffa629;--cr:#f7efdf;--cr2:#efe3cb;--ink:#1d2a1f;}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:2000px;height:900px;overflow:hidden;background:#fff}
+.v{position:relative;width:2000px;height:900px;overflow:hidden;font-family:DMS,sans-serif;color:var(--ink)}
+.cond{font-family:DMS;font-size:19px;line-height:1.5;letter-spacing:.1px}
+.cond b{font-weight:800}
+.num{font-family:Fraunces;font-variation-settings:'SOFT' 100,'WONK' 1;font-weight:800;letter-spacing:-4px;line-height:.9}
+.linea{display:flex;gap:14px;align-items:flex-end;font-family:DMS;font-weight:700;font-size:22px;text-transform:uppercase;letter-spacing:3px}
+.linea span.l{flex:1;border-bottom:2px solid currentColor;opacity:.55;height:30px}
+.hide{display:none}
+</style></head><body>
+<!-- ============ OPCIÓN A: cinta y moño ============ -->
+<div class="v" id="A" style="background:var(--cr)">
+  <svg width="2000" height="900" style="position:absolute;inset:0">
+    <defs>
+      <pattern id="pt" width="46" height="46" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.2" fill="#0c5a21" opacity=".07"/></pattern>
+      <linearGradient id="rib" x1="0" x2="1"><stop offset="0" stop-color="#ffb648"/><stop offset=".5" stop-color="#ffa629"/><stop offset="1" stop-color="#ef8e12"/></linearGradient>
+      <linearGradient id="ribv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffb648"/><stop offset="1" stop-color="#ef8e12"/></linearGradient>
+      <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".22"/></filter>
+    </defs>
+    <rect width="2000" height="900" fill="url(#pt)"/><defs><radialGradient id="gv" cx=".25" cy=".3" r=".9"><stop offset="0" stop-color="#11712b"/><stop offset="1" stop-color="#0a4a1b"/></radialGradient></defs><path d="M0 0 H1180 Q1240 450 1180 900 H0 Z" fill="url(#gv)"/><path d="M1180 0 Q1240 450 1180 900" fill="none" stroke="#ffa629" stroke-width="12"/>
+    <!-- cinta vertical y horizontal -->
+    <rect x="1330" y="0" width="120" height="900" fill="url(#rib)"/>
+    <rect x="1330" y="0" width="10" height="900" fill="#0c5a21" opacity=".9"/>
+    <rect x="1440" y="0" width="10" height="900" fill="#0c5a21" opacity=".9"/>
+    <rect x="1450" y="370" width="550" height="120" fill="url(#ribv)"/>
+    <rect x="1450" y="370" width="550" height="9" fill="#0c5a21" opacity=".9"/>
+    <rect x="1450" y="481" width="550" height="9" fill="#0c5a21" opacity=".9"/>
+    <!-- moño -->
+    <g transform="translate(1390,430)" filter="url(#sh)">
+      <path d="M0 0 C -60 -170, -300 -190, -290 -60 C -285 30, -120 40, 0 0 Z" fill="#f39a1c"/>
+      <path d="M0 0 C -80 -120, -230 -140, -232 -64 C -233 -10, -120 10, 0 0 Z" fill="#ffb648"/>
+      <path d="M0 0 C 60 -170, 300 -190, 290 -60 C 285 30, 120 40, 0 0 Z" fill="#f39a1c"/>
+      <path d="M0 0 C 80 -120, 230 -140, 232 -64 C 233 -10, 120 10, 0 0 Z" fill="#ffb648"/>
+      <path d="M-20 10 C -60 120, -110 250, -170 330 L -110 300 L -80 360 C -40 250, -10 120, 10 14 Z" fill="#e0820c"/>
+      <path d="M20 10 C 60 120, 120 240, 190 320 L 125 300 L 100 362 C 50 250, 15 120, -10 14 Z" fill="#ea8b10"/>
+      <ellipse cx="0" cy="2" rx="62" ry="54" fill="#0c5a21"/>
+      <ellipse cx="-14" cy="-12" rx="22" ry="14" fill="#fff" opacity=".35"/>
+    </g>
+    <!-- papel picado -->
+    <g fill="#ffa629">
+      <circle cx="1080" cy="120" r="9"/><circle cx="1260" cy="840" r="7"/><circle cx="1650" cy="150" r="8"/><circle cx="1880" cy="700" r="10"/><circle cx="1050" cy="40" r="6"/>
+      <rect x="1150" y="200" width="26" height="9" rx="4" transform="rotate(30 1160 205)"/>
+      <rect x="1760" y="600" width="26" height="9" rx="4" transform="rotate(-40 1770 605)"/>
+      <rect x="1560" y="760" width="26" height="9" rx="4" transform="rotate(60 1570 765)"/>
+    </g>
+    <g fill="#0c5a21"><circle cx="1240" cy="90" r="6"/><circle cx="1900" cy="90" r="7"/><rect x="1120" y="560" width="24" height="8" rx="4" transform="rotate(-25 1130 564)"/><rect x="1820" y="250" width="24" height="8" rx="4" transform="rotate(45 1830 254)"/></g>
+  </svg>
+  <div style="position:absolute;left:84px;top:62px;width:486px;height:186px;background:#f7efdf;border-radius:34px"></div><img src="logo.svg" style="position:absolute;left:112px;top:84px;width:430px">
+  <div style="position:absolute;right:56px;bottom:46px;display:flex;align-items:center;gap:12px;background:#f7efdf;padding:10px 16px;border-radius:999px;border:2px solid #0c5a21;color:#0c5a21;font-family:DMS;font-weight:800;font-size:24px">
+    <svg width="30" height="30" viewBox="0 0 30 30"><rect x="2.5" y="2.5" width="25" height="25" rx="7.5" fill="none" stroke="#0c5a21" stroke-width="3"/><circle cx="15" cy="15" r="5.6" fill="none" stroke="#0c5a21" stroke-width="3"/><circle cx="22" cy="8" r="1.9" fill="#ffa629"/></svg>
+    @canelo.tiendasaludable
+  </div>
+  <div style="position:absolute;left:110px;top:270px;font-family:Caveat;font-size:72px;color:#ffa629;transform:rotate(-3deg);transform-origin:left">¡Te ganaste un vale!</div>
+  <div style="position:absolute;left:104px;top:360px;font-family:DMS;font-weight:800;font-size:30px;letter-spacing:10px;color:#f7efdf">VALE POR</div>
+  <div class="num" style="position:absolute;left:96px;top:390px;font-size:240px;color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.18)"><span style="font-size:150px;vertical-align:58px;margin-right:10px;color:#ffa629">$</span><span id="monto">25.000</span></div>
+  <div style="position:absolute;left:110px;top:640px;width:1000px;display:flex;flex-direction:column;gap:22px;color:#f7efdf">
+    <div class="linea"><span>Para</span><span class="l"></span></div>
+    <div style="display:flex;gap:40px"><div class="linea" style="flex:1.2"><span>DNI</span><span class="l"></span></div><div class="linea" style="flex:1"><span>Vence</span><span class="l" id="venceTxt" style="font-family:'DM Sans',sans-serif;font-size:30px;font-weight:700;color:#ffa629;opacity:1;border-bottom-color:rgba(247,239,223,.7);letter-spacing:.02em;padding-left:14px;line-height:1"></span></div></div>
+  </div>
+  <div class="cond" style="position:absolute;left:110px;top:762px;width:1040px;font-size:17px;color:#e9dfc9">
+    <b>Es obligatorio que se presente la persona ganadora con su DNI en mano.</b> Válido para una sola compra en Canelo (España 353, Alta Gracia). <span id="venceLegal">Vence a los 30 días de entregado.</span> No se cambia por efectivo ni da vuelto; si comprás por más, abonás la diferencia. Personal e intransferible. El vale se entrega en el local al momento del canje. Cód. <span id="cod">CAN-U3XD</span>
+  </div>
+</div>
+
+<script>
+// Uso: vale.html#cod=CAN-XXXX&monto=25000
+const q = new URLSearchParams(location.hash.slice(1));
+if (q.get('cod')) document.getElementById('cod').textContent = q.get('cod').toUpperCase();
+if (q.get('vence')){ document.getElementById('venceTxt').textContent = q.get('vence'); document.getElementById('venceLegal').textContent = 'Vence el ' + q.get('vence') + '.'; }
+if (q.get('monto')) document.getElementById('monto').textContent = Number(q.get('monto')).toLocaleString('es-AR');
+</script>
+</body></html>
