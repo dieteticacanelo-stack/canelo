@@ -1530,6 +1530,7 @@
           <button type="button" data-a="pgr">📦 Pedidos Gringo</button>
           <button type="button" data-a="pdf">📄 Descargar PDF del día</button>
           <button type="button" data-a="mes">📊 Registro mensual</button>
+          <button type="button" data-a="div">💰 División de ganancias</button>
         </div>
       </div>
       <button type="button" id="pmaBtn" style="display:none;">🚚 Pedidos Ma</button><button type="button" id="pgrBtn" style="display:none;">📦 Pedidos Gringo</button><button type="button" id="descargarPdfBtn" style="display:none;">📄 Descargar PDF del día</button>
@@ -6038,6 +6039,7 @@ function cerrarCaja(){
   const nPas = pasarPendientes(fechaSeleccionada, diaMas(fechaSeleccionada, 1));
   scheduleSave();
   renderVentas();
+  try{ divisionGanancias(fechaSeleccionada); }catch(e){}
   if (nPas){ const msg = document.getElementById('ventaSuccessMsg'); if (msg){ msg.textContent = '↪ Las ventas que quedaron sin cobrar (' + nPas.v + ') pasaron al ' + formatFechaLarga(diaMas(fechaSeleccionada, 1)) + '.'; msg.style.color = ''; msg.style.display = 'block'; } }
 }
 // Fecha + n días (YYYY-MM-DD)
@@ -7347,7 +7349,7 @@ document.getElementById('saveFileBtn').addEventListener('click', () => {
       alert('No hay nada para guardar todavía.');
       return;
     }
-    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer(), pedidoGringo: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_gringo_v1') || 'null'); }catch(e){ return null; } })(), publicidades: pubLeer(), mayoristas: mayLeer() }, null, 2);
+    const data = JSON.stringify({ items: items, ventas: ventas, arqueos: arqueos, tienda: tienda, ticketCounter: ticketCounter, mixes: mixes, mixRefs: mixRefs, sorteo: sorteos, promos: promos, recargos: recargos, sponsors: sponsors, bloqueos: bloqueos, cajaDia: cajaDia, fraccion: (function(){ try{ return fracc; }catch(e){ return null; } })(), pedidos: (function(){ try{ return JSON.parse(pedGet()); }catch(e){ return null; } })(), giftcards: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_giftcards_v1') || 'null'); }catch(e){ return null; } })(), pedidoMa: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_ma_v1') || 'null'); }catch(e){ return null; } })(), histPrecios: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_hist_precios_v1') || 'null'); }catch(e){ return null; } })(), comisiones: comisionesLeer(), pedidoGringo: (function(){ try{ return JSON.parse(localStorage.getItem('canelo_pedido_gringo_v1') || 'null'); }catch(e){ return null; } })(), publicidades: pubLeer(), mayoristas: mayLeer(), division: divLeer() }, null, 2);
     const blob = new Blob([data], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7448,6 +7450,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
       if (!Array.isArray(parsed) && parsed.recargos && typeof parsed.recargos === 'object') recargos = { debito: parsed.recargos.debito || '', credito: parsed.recargos.credito || '', transferencia: parsed.recargos.transferencia || '', qr: parsed.recargos.qr || '' };
       if (!Array.isArray(parsed) && parsed.fraccion && Array.isArray(parsed.fraccion.prods)){ fracc = fcNormalizar(parsed.fraccion); }
       if (!Array.isArray(parsed) && parsed.giftcards && Array.isArray(parsed.giftcards.lista)){ try{ localStorage.setItem('canelo_giftcards_v1', JSON.stringify(parsed.giftcards)); }catch(e){} }
+      if (!Array.isArray(parsed) && parsed.division && typeof parsed.division === 'object'){ try{ localStorage.setItem('canelo_division_v1', JSON.stringify(parsed.division)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.mayoristas && Array.isArray(parsed.mayoristas.lista)){ try{ localStorage.setItem('canelo_mayoristas_v1', JSON.stringify(parsed.mayoristas)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.publicidades && Array.isArray(parsed.publicidades.lista)){ try{ localStorage.setItem('canelo_publicidades_v1', JSON.stringify(parsed.publicidades)); }catch(e){} }
       if (!Array.isArray(parsed) && parsed.pedidoGringo && typeof parsed.pedidoGringo === 'object'){ try{ localStorage.setItem('canelo_pedido_gringo_v1', JSON.stringify(parsed.pedidoGringo)); }catch(e){} }
@@ -8320,8 +8323,67 @@ document.getElementById('descargarPdfBtn').addEventListener('click', descargarPd
     else if (b.dataset.a === 'pgr') document.getElementById('pgrBtn').click();
     else if (b.dataset.a === 'pdf') document.getElementById('descargarPdfBtn').click();
     else if (b.dataset.a === 'mes') registroMensual();
+    else if (b.dataset.a === 'div') divisionGanancias();
   });
 })();
+// ===== División de ganancias (ganancia del día → gastos del local y sueldo, en proporción a las metas del mes) =====
+const DIV_KEY = 'canelo_division_v1';
+function divLeer(){
+  let o = null; try{ o = JSON.parse(localStorage.getItem(DIV_KEY) || 'null'); }catch(e){}
+  const n = (x, d) => { const v = parseFloat(String(x == null ? '' : x).replace(',', '.')); return isNaN(v) || v < 0 ? d : v; };
+  return { gastos: n(o && o.gastos, 450000), sueldo: n(o && o.sueldo, 700000) };
+}
+function divGuardar(o){ try{ localStorage.setItem(DIV_KEY, JSON.stringify(o)); }catch(e){} try{ nubeProgramar(800); }catch(e){} }
+function divCalc(vs){
+  const ing = vs.reduce((t, v) => t + ingresoNeto(v), 0), gan = vs.reduce((t, v) => t + gananciaNeta(v), 0), com = vs.reduce((t, v) => t + comisionLinea(v), 0);
+  const d = divLeer(), tot = d.gastos + d.sueldo, pg = tot > 0 ? d.gastos / tot : 0.5;
+  const gastos = Math.round(gan * pg * 100) / 100;
+  return { ing, gan, com, rep: ing - gan - com, gastos, sueldo: Math.round((gan - gastos) * 100) / 100, pg };
+}
+function divisionGanancias(fecha){
+  fecha = fecha || fechaSeleccionada || todayISO();
+  const box = document.createElement('div');
+  box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><label style="font-weight:700;">Día:</label><input type="date" class="dv-fecha" style="width:auto;max-width:200px;padding:7px 10px;border:2px solid #E3D3D3;border-radius:8px;font-size:15px;font-weight:700;"><span class="dv-estado" style="font-size:13px;color:#5A6472;"></span></div>' +
+    '<div class="dv-cols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;"></div><div class="dv-barras" style="margin-top:14px;"></div>' +
+    '<div style="margin-top:14px;padding:10px 12px;background:#F7F9FB;border:1px solid #E3E8EE;border-radius:12px;"><b>Metas del mes</b><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;align-items:center;">' +
+    '<label>Gastos del local $ <input type="text" inputmode="decimal" class="dv-mg" style="width:120px;padding:6px 8px;border:1px solid #CBD2D9;border-radius:6px;"></label>' +
+    '<label>Sueldo $ <input type="text" inputmode="decimal" class="dv-ms" style="width:120px;padding:6px 8px;border:1px solid #CBD2D9;border-radius:6px;"></label><span class="dv-pct" style="font-size:13px;color:#5A6472;"></span></div></div>' +
+    '<p style="font-size:12px;color:#5A6472;margin:8px 0 0;">Cuenta solo las ventas cobradas (con ticket). Reposición = lo que cuesta volver a comprar lo vendido (precio de lista de hoy, fraccionados con bolsa y sticker). La ganancia se reparte en la misma proporción que tus metas.</p>';
+  rmVentana('💰 División de ganancias', box);
+  const inF = box.querySelector('.dv-fecha'), cols = box.querySelector('.dv-cols'), barras = box.querySelector('.dv-barras'), mg = box.querySelector('.dv-mg'), ms = box.querySelector('.dv-ms');
+  inF.value = fecha;
+  const fmtN = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const tarjeta = (titulo, r, extra) => {
+    const p = Math.round(r.pg * 100), fila = (n, v, st) => '<tr' + (st ? ' style="' + st + '"' : '') + '><td>' + n + '</td><td class="num">' + v + '</td></tr>';
+    return '<div style="border:2px solid #E3E8EE;border-radius:12px;padding:10px 12px;"><h4 style="margin:0 0 6px;">' + titulo + '</h4><table class="pv-tabla" style="width:100%;font-size:14px;"><tbody>' +
+      fila('<b>Total ingresos</b>', '<b>' + fmt(r.ing) + '</b>') +
+      fila('📦 Reposición de mercadería', '−' + fmt(r.rep)) +
+      (r.com > 0.005 ? fila('💳 Comisiones (bancos / MP)', '−' + fmt(r.com)) : '') +
+      fila('<b>= Ganancia</b>', '<b>' + fmt(r.gan) + '</b>', 'border-top:2px solid #1F2A37;') +
+      fila('🏠 Gastos del local (' + p + '%)', '<b style="color:#0b4fa3;">' + fmt(r.gastos) + '</b>') +
+      fila('👤 Sueldo (' + (100 - p) + '%)', '<b style="color:#1E7B3A;">' + fmt(r.sueldo) + '</b>') +
+      '</tbody></table>' + (extra || '') + '</div>';
+  };
+  const barra = (n, v, meta, color) => { const p = meta > 0 ? Math.max(0, Math.min(100, v / meta * 100)) : 0;
+    return '<div style="margin:6px 0;"><div style="display:flex;justify-content:space-between;font-size:13px;"><span><b>' + n + '</b></span><span>' + fmt(v) + ' de ' + fmt(meta) + ' (' + Math.round(meta > 0 ? v / meta * 100 : 0) + '%)</span></div><div style="height:12px;background:#EEF1F4;border-radius:6px;overflow:hidden;"><div style="height:100%;width:' + p + '%;background:' + color + ';"></div></div></div>'; };
+  const pintar = () => {
+    const f = inF.value || todayISO(), mes = f.slice(0, 7), d = divLeer();
+    const vsDia = ventasCobradasDelDia(f), vsMes = ventas.filter(v => v.ticketNumero && (v.fecha || todayISO()).slice(0, 7) === mes && (v.fecha || todayISO()) <= f);
+    const rD = divCalc(vsDia), rM = divCalc(vsMes);
+    let pagados = 0; [...new Set(vsMes.map(v => v.fecha))].concat(Object.keys(cajaDia || {}).filter(k => k.slice(0, 7) === mes && k <= f)).filter((k, i, a) => a.indexOf(k) === i).forEach(k => { try{ pagados += cdResumen(k).gLocal; }catch(e){} });
+    box.querySelector('.dv-estado').textContent = arqueos[f] ? '✔ Caja cerrada' : 'Caja abierta (puede cambiar)';
+    cols.innerHTML = tarjeta('Día ' + f.split('-').reverse().join('/'), rD) +
+      tarjeta('Mes de ' + rmNombreMes(mes) + ' (hasta este día)', rM, pagados > 0 ? '<div style="font-size:12px;color:#5A6472;margin-top:6px;">Gastos del local ya pagados desde la caja este mes: <b>' + fmt(pagados) + '</b></div>' : '');
+    barras.innerHTML = '<h4 style="margin:0 0 4px;">¿Cuánto juntaste en el mes?</h4>' + barra('🏠 Gastos del local', rM.gastos, d.gastos, '#0b4fa3') + barra('👤 Sueldo', rM.sueldo, d.sueldo, '#1E7B3A') +
+      (rM.gan < d.gastos + d.sueldo ? '<div style="font-size:13px;color:#8A5A00;margin-top:4px;">Para llegar a las dos metas faltan ' + fmt(d.gastos + d.sueldo - Math.max(0, rM.gan)) + ' de ganancia.</div>' : '<div style="font-size:13px;color:#1E7B3A;margin-top:4px;">✔ Este mes ya cubriste las dos metas.</div>');
+    if (document.activeElement !== mg) mg.value = fmtN(d.gastos);
+    if (document.activeElement !== ms) ms.value = fmtN(d.sueldo);
+    box.querySelector('.dv-pct').textContent = 'Reparto: ' + Math.round(rD.pg * 100) + '% gastos · ' + (100 - Math.round(rD.pg * 100)) + '% sueldo';
+  };
+  const guardarMeta = () => { const o = divLeer(), a = parsePrice(mg.value), b = parsePrice(ms.value); if (!isNaN(a) && a >= 0) o.gastos = a; if (!isNaN(b) && b >= 0) o.sueldo = b; divGuardar(o); pintar(); };
+  mg.addEventListener('change', guardarMeta); ms.addEventListener('change', guardarMeta); inF.addEventListener('change', pintar);
+  pintar();
+}
 // ===== Registro mensual =====
 function rmNombresFracc(){
   const set = new Set();
@@ -13459,7 +13521,8 @@ const NUBE_COLS = {
   comisiones:   ['canelo_comisiones_v1', 'single'],
   pedidoGringo: ['canelo_pedido_gringo_v1', 'single'],
   publicidades: ['canelo_publicidades_v1', 'single'],
-  mayoristas:   ['canelo_mayoristas_v1', 'single']
+  mayoristas:   ['canelo_mayoristas_v1', 'single'],
+  division:     ['canelo_division_v1', 'single']
 };
 const NUBE_INTERVALO = 10000;
 const NUBE_REPOSO = 15 * 60 * 1000; // 15 minutos sin tocar la PC
