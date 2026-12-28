@@ -9468,7 +9468,12 @@ function lpVinculo(it){
   }catch(e){ return null; }
 }
 // cambio pendiente: precio mayorista de la lista vs lo que dice el PDF
+// bolsitas de fraccionados: su costo lo arma el sistema (kilo + merma + bolsa + sticker), no se comparan con el PDF
+function lpEsBolsa(it){
+  try{ return (fracc.prods || []).some(p => ((FC_CATS[p.cat] || {}).pesos || []).some(g => { if (g >= 1000) return false; const b = fcBuscarItem(p, g); return b && b.id === it.id; })); }catch(e){ return false; }
+}
 function lpCambio(it){
+  if (lpEsBolsa(it)) return null;
   const v = lpVinculo(it); if (!v || v.estado !== 'ok') return null;
   const may = parsePrice(it.mayorista); if (!(may > 0)) return null;
   const dif = v.esp - may, pct = dif / may * 100;
@@ -9479,6 +9484,7 @@ function lpCambio(it){
 // Al cargar el PDF: el mayorista de TODA la lista se actualiza solo y queda marcado cuánto cambió
 // Aplica el precio del PDF a un solo producto. Si no tenia mayorista cargado, lo completa; si tenia, lo actualiza y marca el cambio.
 function lpAplicarUno(it){
+  if (lpEsBolsa(it)){ delete it.mayCambio; return false; }
   const v = lpVinculo(it); if (!v || v.estado !== 'ok') return false;
   const may = parsePrice(it.mayorista);
   if (!(may > 0)){ it.mayorista = v.esp; delete it.mayCambio; return true; }
@@ -9502,6 +9508,7 @@ function hpAnotar(nuevos){
 function lpAplicarPDF(){
   let n = 0; const hist = [], t = Date.now(), lista = (fcPdf && (fcPdf.fecha || fcPdf.nombre)) || '';
   items.forEach(it => {
+    if (lpEsBolsa(it)){ delete it.mayCambio; return; }
     if (!(parsePrice(it.mayorista) > 0)){ if (lpAplicarUno(it)) n++; return; }
     const c = lpCambio(it); if (!c) return;
     const ant = parsePrice(it.mayorista);
@@ -9910,6 +9917,7 @@ function fcSyncCostos(){
       if (g >= 1000) return;
       const it = fcBuscarItem(p, g), c = fcCostoReal(p, i); if (!it || c == null) return;
       const nuevo = Math.round(c * 100) / 100;
+      if (it.mayCambio){ delete it.mayCambio; n++; }
       if (Math.abs((parsePrice(it.mayorista) || 0) - nuevo) >= 0.01){ it.mayorista = nuevo; n++; }
     });
   });
