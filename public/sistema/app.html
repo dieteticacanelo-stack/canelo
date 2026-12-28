@@ -9451,7 +9451,12 @@ function lpVinculo(it){
     if (it.pdfSel === '-') res = { estado: 'nada' };
     else if (it.pdfSel){
       const r = fcPdf.rows.find(x => fcPdfClave(x) === it.pdfSel);
-      if (r){ let e = lpEsperado(it, r); if (e === null) e = r.efvo; res = { estado: 'ok', r, esp: e, manual: true }; }
+      if (r){
+        let e = lpEsperado(it, r);
+        // vinculado a mano con otro tamaño (ej. 150 g contra la fila de 1 kg): se lleva el precio a los gramos del producto
+        if (e === null){ const ti = lpTam(it.nombre), tr = lpTam(r.nombre); e = ti && tr && ti.t === tr.t && ti.t !== 'u' && tr.v > 0 ? Math.round(r.efvo * ti.v / tr.v * 100) / 100 : r.efvo; }
+        res = { estado: 'ok', r, esp: e, manual: true };
+      }
     } else {
       const c = fcPdfCands({ cat: null }, true, it.nombre);
       if (c.length){
