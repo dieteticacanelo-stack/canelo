@@ -3361,6 +3361,18 @@ function renderSlotTabs(ventasHoy){
   });
   const nv = document.createElement('button'); nv.className = 'venta-tab nueva'; nv.textContent = '+ Nueva venta';
   nv.addEventListener('click', nuevaVenta); cont.appendChild(nv);
+  // Día anterior con ventas sin cobrar: botón para pasarlas a hoy
+  const hoy = todayISO();
+  if (fechaSeleccionada < hoy && ventas.some(v => !v.ticketNumero && (v.fecha || hoy) === fechaSeleccionada)){
+    const ph = document.createElement('button'); ph.className = 'venta-tab'; ph.style.cssText = 'background:#E8760C;color:#fff;border-color:#E8760C;font-weight:800;';
+    ph.textContent = '↪ Pasar estas ventas a hoy';
+    ph.addEventListener('click', () => {
+      snapshot(); const r = pasarPendientes(fechaSeleccionada, hoy); scheduleSave();
+      cambiarFecha(hoy);
+      const msg = document.getElementById('ventaSuccessMsg'); if (msg && r){ msg.textContent = '↪ ' + (r.v === 1 ? 'Pasó 1 venta' : 'Pasaron ' + r.v + ' ventas') + ' sin cobrar a hoy.'; msg.style.color = ''; msg.style.display = 'block'; }
+    });
+    cont.appendChild(ph);
+  }
 }
 
 // Valores netos (ya con el descuento del ticket repartido en cada linea)
@@ -6036,11 +6048,12 @@ function cerrarCaja(){
     efectivoApertura: rr.ap, efectivoAgregado: rr.iTot, gastosEfectivo: rr.gTot, gastosLocal: rr.gLocal, gananciaNeta: totalGanancia - rr.gLocal,
     cobrosApp: JSON.parse(JSON.stringify(rr.d.cobros || {})), cobrosSistema: rr.medios
   };
-  const nPas = pasarPendientes(fechaSeleccionada, diaMas(fechaSeleccionada, 1));
+  const destPend = diaMas(fechaSeleccionada, 1) < todayISO() ? todayISO() : diaMas(fechaSeleccionada, 1);
+  const nPas = pasarPendientes(fechaSeleccionada, destPend);
   scheduleSave();
   renderVentas();
   try{ divisionGanancias(fechaSeleccionada); }catch(e){}
-  if (nPas){ const msg = document.getElementById('ventaSuccessMsg'); if (msg){ msg.textContent = '↪ Las ventas que quedaron sin cobrar (' + nPas.v + ') pasaron al ' + formatFechaLarga(diaMas(fechaSeleccionada, 1)) + '.'; msg.style.color = ''; msg.style.display = 'block'; } }
+  if (nPas){ const msg = document.getElementById('ventaSuccessMsg'); if (msg){ msg.textContent = '↪ Las ventas que quedaron sin cobrar (' + nPas.v + ') pasaron al ' + formatFechaLarga(destPend) + '.'; msg.style.color = ''; msg.style.display = 'block'; } }
 }
 // Fecha + n días (YYYY-MM-DD)
 function diaMas(f, n){ const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
