@@ -9468,12 +9468,20 @@ function lpVinculo(it){
   }catch(e){ return null; }
 }
 // cambio pendiente: precio mayorista de la lista vs lo que dice el PDF
-// bolsitas de fraccionados: su costo lo arma el sistema (kilo + merma + bolsa + sticker), no se comparan con el PDF
-function lpEsBolsa(it){
-  try{ return (fracc.prods || []).some(p => ((FC_CATS[p.cat] || {}).pesos || []).some(g => { if (g >= 1000) return false; const b = fcBuscarItem(p, g); return b && b.id === it.id; })); }catch(e){ return false; }
+// productos de Fraccionamiento: los cambios del PDF se avisan en la sección Fraccionamiento, no en la lista
+// 'bolsa' = bolsita (su costo lo arma el sistema: kilo + merma + bolsa + sticker) · 'kg' = el kilo que se compra
+function lpEsFracc(it){
+  try{
+    for (const p of (fracc.prods || [])){
+      const k = fcKgItem(p) || fcBuscarItem(p, 1000); if (k && k.id === it.id) return 'kg';
+      if (((FC_CATS[p.cat] || {}).pesos || []).some(g => { if (g >= 1000) return false; const b = fcBuscarItem(p, g); return b && b.id === it.id; })) return 'bolsa';
+    }
+  }catch(e){}
+  return null;
 }
-function lpCambio(it){
-  if (lpEsBolsa(it)) return null;
+function lpEsBolsa(it){ return lpEsFracc(it) === 'bolsa'; }
+function lpCambio(it, aunFracc){
+  if (!aunFracc && lpEsFracc(it)) return null;
   const v = lpVinculo(it); if (!v || v.estado !== 'ok') return null;
   const may = parsePrice(it.mayorista); if (!(may > 0)) return null;
   const dif = v.esp - may, pct = dif / may * 100;
@@ -9484,7 +9492,7 @@ function lpCambio(it){
 // Al cargar el PDF: el mayorista de TODA la lista se actualiza solo y queda marcado cuánto cambió
 // Aplica el precio del PDF a un solo producto. Si no tenia mayorista cargado, lo completa; si tenia, lo actualiza y marca el cambio.
 function lpAplicarUno(it){
-  if (lpEsBolsa(it)){ delete it.mayCambio; return false; }
+  if (lpEsFracc(it)){ delete it.mayCambio; return false; }
   const v = lpVinculo(it); if (!v || v.estado !== 'ok') return false;
   const may = parsePrice(it.mayorista);
   if (!(may > 0)){ it.mayorista = v.esp; delete it.mayCambio; return true; }
@@ -9508,14 +9516,16 @@ function hpAnotar(nuevos){
 function lpAplicarPDF(){
   let n = 0; const hist = [], t = Date.now(), lista = (fcPdf && (fcPdf.fecha || fcPdf.nombre)) || '';
   items.forEach(it => {
-    if (lpEsBolsa(it)){ delete it.mayCambio; return; }
+    const ef = lpEsFracc(it);
+    if (ef === 'bolsa'){ delete it.mayCambio; return; }
     if (!(parsePrice(it.mayorista) > 0)){ if (lpAplicarUno(it)) n++; return; }
-    const c = lpCambio(it); if (!c) return;
+    const c = lpCambio(it, true); if (!c) return;
     const ant = parsePrice(it.mayorista);
     if (ant > 0 && Math.abs(c.a - ant) >= 0.01) hist.push({ id: 'p_' + t + '_' + hist.length + '_' + Math.random().toString(36).slice(2, 5), t, iid: String(it.id || ''), prod: String(it.nombre || ''), de: Math.round(ant * 100) / 100, a: Math.round(c.a * 100) / 100, lista });
     const de = it.mayCambio ? it.mayCambio.de : c.de;
     it.mayorista = c.a;
-    if (Math.abs(c.a - de) < 0.01) delete it.mayCambio;
+    // el kilo de un fraccionado se actualiza igual, pero el aviso queda en Fraccionamiento
+    if (ef === 'kg' || Math.abs(c.a - de) < 0.01) delete it.mayCambio;
     else it.mayCambio = { de, a: c.a, pct: (c.a - de) / de * 100, lista: (fcPdf && (fcPdf.fecha || fcPdf.nombre)) || '' };
     n++;
   });
@@ -10242,7 +10252,7 @@ function fcArandanos(p){
 function fcGemelo(p, nombre){ return Object.assign({}, p, { nombre: nombre, listaNombre: undefined, pdfNombre: undefined, gemelos: undefined, kgItemId: null, _gemelo: true }); }
 (function fcInicio(){
   // al abrir el sistema, deja el costo de las bolsitas al día (kilo de hoy + merma + bolsa)
-  setTimeout(() => { try{ if (fcSyncCostos()){ scheduleSave(); try{ render(); }catch(e){} } }catch(e){} }, 2500);
+  setTimeout(() => { try{ let n = fcSyncCostos(); items.forEach(it => { if (it.mayCambio && lpEsFracc(it) === 'kg'){ delete it.mayCambio; n++; } }); if (n){ scheduleSave(); try{ render(); }catch(e){} } }catch(e){} }, 2500);
   if (window.__fraccCargado) fracc = fcNormalizar(window.__fraccCargado);
   else {
     fracc.prods = FC_SEED.map((x, i) => ({ id: 'f_seed_' + i, nombre: x[1], cat: x[0], kg: x[2], kgItemId: null, merma: true }));
