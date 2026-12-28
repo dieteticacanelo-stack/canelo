@@ -4999,3 +4999,87 @@ html {
 
 .order-card-btn.is-pos-btn { background: #E8760C; border-color: #E8760C; color: #fff; }
 .order-card-pos { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: #FFF6E4; color: #7A4A1E; font-size: 13px; font-weight: 600; }
+
+/* ===== Opiniones de Google ===== */
+.g-reviews {
+  margin: 2rem 0 0;
+  padding: 1.1rem;
+  border-radius: 16px;
+  background: #fff8ee;
+  border: 1px solid #f3dfc0;
+}
+.g-reviews-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+.g-reviews-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.g-reviews-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.9rem;
+  color: #5a6472;
+}
+.g-stars {
+  color: #f4a300;
+  letter-spacing: 1px;
+}
+.g-reviews-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.8rem;
+}
+.g-review {
+  margin: 0;
+  padding: 0.9rem;
+  background: #fff;
+  border: 1px solid #eadcc6;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.g-review-who {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.g-review-who figcaption {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.g-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.g-review blockquote {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #2b2f33;
+}
+@media (max-width: 600px) {
+  .g-reviews-row {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 82%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 0.3rem;
+  }
+  .g-review {
+    scroll-snap-align: start;
+  }
+}

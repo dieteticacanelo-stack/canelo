@@ -44,6 +44,7 @@ import CartAddToast from "./components/CartAddToast";
 import CartDrawer from "./components/CartDrawer";
 import ExitConfirmDialog from "./components/ExitConfirmDialog";
 import SiteFooter from "./components/SiteFooter";
+import GoogleReviews from "./components/GoogleReviews";
 import { useCart } from "./context/CartContext";
 import useBodyScrollLock from "./hooks/useBodyScrollLock";
 import useBrowserBackNavigation from "./hooks/useBrowserBackNavigation";
@@ -1946,6 +1947,7 @@ export default function App() {
   // Mapa y pie de página (catálogo y ficha de producto)
   const renderSiteBottom = () => (
     <>
+      <GoogleReviews />
       <StoreMap address={site.legal?.domicilio} />
       <SiteFooter
         whatsappPhone={whatsappPhone}
