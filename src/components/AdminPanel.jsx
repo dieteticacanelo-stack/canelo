@@ -27,7 +27,9 @@ import { formatAdminPresentationsSummary } from "../utils/adminPromo";
 import { formatPrice } from "../utils/whatsapp";
 
 
-function ProductListItem({ product, categoryOptions, onMoveProduct, onToggleProductFlag, isActionDisabled }) {
+function ProductListItem({ product, categoryOptions, onMoveProduct, onToggleProductFlag, onSetExtraCategories, isActionDisabled }) {
+  const extras = Array.isArray(product.extraCategories) ? product.extraCategories : [];
+  const extraOptions = (categoryOptions ?? []).filter((c) => c !== product.category && !extras.includes(c));
   return (
     <li className="admin-product-list-item">
       <div className="admin-product-list-row">
@@ -99,6 +101,39 @@ function ProductListItem({ product, categoryOptions, onMoveProduct, onToggleProd
             </select>
           </label>
         </div>
+      </div>
+      <div className="admin-product-extra">
+        <span className="admin-product-extra-label">También en:</span>
+        {extras.map((c) => (
+          <span key={c} className="admin-product-extra-chip">
+            {c}
+            <button
+              type="button"
+              aria-label={`Sacar de ${c}`}
+              disabled={isActionDisabled}
+              onClick={() => onSetExtraCategories?.(product, extras.filter((x) => x !== c))}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        {extraOptions.length > 0 && (
+          <select
+            className="select-field admin-product-extra-add"
+            value=""
+            disabled={isActionDisabled}
+            onChange={(event) => {
+              if (event.target.value) onSetExtraCategories?.(product, [...extras, event.target.value]);
+            }}
+          >
+            <option value="">+ Sumar a otra categoría</option>
+            {extraOptions.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
     </li>
   );
@@ -316,6 +351,7 @@ export default function AdminPanel({
   onDeleteProduct,
   onMoveProduct,
   onToggleProductFlag,
+  onSetExtraCategories,
   onLogout,
   normalizeCategoryName,
   onCatalogRefresh,
@@ -513,6 +549,7 @@ export default function AdminPanel({
                         categoryOptions={productCategoryOptions}
                         onMoveProduct={onMoveProduct}
                         onToggleProductFlag={onToggleProductFlag}
+                        onSetExtraCategories={onSetExtraCategories}
                         isActionDisabled={isActionDisabled}
                       />
                     ))}

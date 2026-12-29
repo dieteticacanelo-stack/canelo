@@ -166,6 +166,11 @@ const slugify = (value) =>
     .replace(/^-+|-+$/g, "");
 
 // cuánto coincide un producto con la búsqueda: 0 = todas las palabras en el nombre, 1 = nombre o marca, 2 = solo por la categoría
+// el producto está en esa categoría (la principal o una de las "otras categorías")
+function inCategory(product, category) {
+  return product?.category === category || (Array.isArray(product?.extraCategories) && product.extraCategories.includes(category));
+}
+
 function searchScore(product, words) {
   const name = normText(product?.name ?? "");
   const nameBrand = normText(`${product?.name ?? ""} ${product?.brand ?? ""}`);
@@ -820,7 +825,7 @@ export default function App() {
       } else if (isKetoFilterCategory(selectedCategory)) {
         filtered = filtered.filter((product) => product.isKeto);
       } else {
-        filtered = filtered.filter((product) => product.category === selectedCategory);
+        filtered = filtered.filter((product) => inCategory(product, selectedCategory));
       }
     }
 
@@ -852,7 +857,7 @@ export default function App() {
     const filter = findFilter(storeFilters, selectedCategory);
     const counts = new Map();
     for (const p of catalogProducts) {
-      const inCat = filter ? productInFilter(p, filter) : p.category === selectedCategory;
+      const inCat = filter ? productInFilter(p, filter) : inCategory(p, selectedCategory);
       if (inCat && p.brand) counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"));
@@ -898,10 +903,12 @@ export default function App() {
 
   const groupedProducts = useMemo(() => {
     const grouped = visibleProducts.reduce((acc, product) => {
-      if (!acc[product.category]) {
-        acc[product.category] = [];
+      // categoría elegida: los que están ahí como "otra categoría" se muestran junto con el resto
+      const groupKey = selectedCategory !== "Todas" && product.category !== selectedCategory && inCategory(product, selectedCategory) ? selectedCategory : product.category;
+      if (!acc[groupKey]) {
+        acc[groupKey] = [];
       }
-      acc[product.category].push(product);
+      acc[groupKey].push(product);
       return acc;
     }, {});
 
@@ -914,7 +921,7 @@ export default function App() {
       .map((entry, i) => ({ entry, i, score: best(entry[1]) }))
       .sort((a, b) => a.score - b.score || a.i - b.i)
       .map((x) => x.entry);
-  }, [sortCategoryEntries, visibleProducts, categorySearch]);
+  }, [sortCategoryEntries, visibleProducts, categorySearch, selectedCategory]);
 
   // Inicio sin categoría elegida: abajo se muestran solo algunas categorías (el resto, desde las tarjetas)
   const isHomeOverview = route.kind === "home" && selectedCategory === "Todas" && !categorySearch.trim() && !selectedProductId;
@@ -2501,6 +2508,7 @@ export default function App() {
             onStartEditProduct={handleStartEditProduct}
             onMoveProduct={handleMoveProductCategory}
             onToggleProductFlag={handleToggleProductFlag}
+            onSetExtraCategories={(product, extraCategories) => handleToggleProductFlag(product, { extraCategories })}
             onEditProductField={handleEditProductField}
             onEditProductPresentationField={handleEditProductPresentationField}
             onAddPresentationToDraft={handleAddPresentationToDraft}

@@ -8,7 +8,7 @@ function belongs(product, category, filters) {
   if (isVeganFilterCategory(category)) return product.isVegan;
   if (isKetoFilterCategory(category)) return product.isKeto;
   if (isGlutenFreeFilterCategory(category)) return product.isGlutenFree || product.category === category;
-  return product.category === category;
+  return product.category === category || (Array.isArray(product.extraCategories) && product.extraCategories.includes(category));
 }
 
 // Foto de la categoría: la del primer producto con foto (preferimos uno con stock).

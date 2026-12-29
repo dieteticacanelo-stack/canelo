@@ -184,6 +184,7 @@ export function sanitizeProducts(productList, { defaultImage = DEFAULT_PRODUCT_I
           isGlutenFree,
           ...(product?.byOrder ? { byOrder: true } : {}),
           ...(product?.pickupOnly ? { pickupOnly: true } : {}),
+          ...(Array.isArray(product?.extraCategories) && product.extraCategories.length ? { extraCategories: product.extraCategories.map(String) } : {}),
           outOfStock: Boolean(product?.outOfStock),
         };
       }
@@ -205,6 +206,7 @@ export function sanitizeProducts(productList, { defaultImage = DEFAULT_PRODUCT_I
         isGlutenFree,
         ...(product?.byOrder ? { byOrder: true } : {}),
           ...(product?.pickupOnly ? { pickupOnly: true } : {}),
+          ...(Array.isArray(product?.extraCategories) && product.extraCategories.length ? { extraCategories: product.extraCategories.map(String) } : {}),
         outOfStock: Boolean(product?.outOfStock),
         ...(shelfNote ? { shelfNote } : {}),
       };
