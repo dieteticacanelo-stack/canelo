@@ -7705,14 +7705,41 @@ window.addEventListener('beforeunload', e => {
   }
 });
 
+// Ctrl+Z / Ctrl+Y respetan lo que estás haciendo:
+// 1) escribiendo en un casillero (cualquiera, también en ventanas): deshace SOLO el texto de ese casillero (lo hace el navegador)
+// 2) con una ventana abierta (agregar producto, pedidos, etc.): no toca la lista
+// 3) si no: deshace el último cambio de la lista / ventas / caja
+function undoEsCampoTexto(el){
+  if (!el || el === document.body || el === document.documentElement) return false;
+  if (el.isContentEditable) return true;
+  if (el.tagName === 'TEXTAREA') return !el.readOnly && !el.disabled;
+  if (el.tagName !== 'INPUT' || el.readOnly || el.disabled) return false;
+  const t = String(el.type || 'text').toLowerCase();
+  return ['text', 'search', 'number', 'tel', 'email', 'url', 'password', 'date', 'time', 'datetime-local', 'month', 'week'].includes(t);
+}
+// ¿escribiste algo en el casillero donde estás parado? (desde que entraste)
+let undoCampoEscrito = null;
+document.addEventListener('focusin', e => { if (e.target !== undoCampoEscrito) undoCampoEscrito = null; }, true);
+document.addEventListener('input', e => { if (e.isTrusted && undoEsCampoTexto(e.target)) undoCampoEscrito = e.target; }, true);
+function undoVentanaAbierta(){
+  return Array.from(document.querySelectorAll('.ap-ov, .cod-overlay, .cf-ov')).some(o => o.isConnected && o.getClientRects().length > 0);
+}
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-  const key = e.key.toLowerCase();
-  if (e.target && e.target.type === 'password') return;
-  if (key === 'z' && !e.shiftKey){ e.preventDefault(); if (!e.repeat) undo(); }
-  else if (key === 'y' || (key === 'z' && e.shiftKey)){ e.preventDefault(); if (!e.repeat) rehacer(); }
+  const key = String(e.key || '').toLowerCase();
+  const esDeshacer = key === 'z' && !e.shiftKey, esRehacer = key === 'y' || (key === 'z' && e.shiftKey);
+  if (!esDeshacer && !esRehacer) return;
+  const act = document.activeElement;
+  // 1) el navegador deshace el texto del casillero: si escribiste ahí, o si es un casillero de una ventana
+  if (undoEsCampoTexto(act) && (undoCampoEscrito === act || act.closest('.ap-ov, .cod-overlay, .cf-ov'))) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (undoVentanaAbierta()){                                // 2) no tocar la lista con una ventana abierta
+    toastMsg('Ctrl+Z en pausa', 'Con esta ventana abierta, Ctrl+Z solo deshace lo que escribís en un casillero. Para deshacer cambios de la lista, cerrá la ventana.', 3500);
+    return;
+  }
+  if (esDeshacer) undo(); else rehacer();                   // 3)
 });
-document.addEventListener('beforeinput', e => { if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') e.preventDefault(); }, true);
 
 document.getElementById('toggleVentas').addEventListener('click', toggleVentasView);
 document.getElementById('toggleMasVendidos').addEventListener('click', toggleMasVendidosView);
@@ -11886,15 +11913,16 @@ tbody tr.filtered-out{ display:none; }
     pdAplicar(sig, null, JSON.parse(cur));
     showToast('↪ Rehecho: ' + det, false, 4200);
   }
+  // Ctrl+Z / Ctrl+Y: escribiendo en un casillero deshace solo ese texto (lo hace el navegador); si no, deshace el ultimo cambio de la hoja
   document.addEventListener('keydown', function(e){
     if(!((e.ctrlKey || e.metaKey) && !e.altKey)) return;
-    var k = e.key.toLowerCase();
-    if(k === 'z' && !e.shiftKey){ e.preventDefault(); if(!e.repeat) pdDeshacer(); }
-    else if(k === 'y' || (k === 'z' && e.shiftKey)){ e.preventDefault(); if(!e.repeat) pdRehacer(); }
-  });
-  // el deshacer nativo del navegador (menu, clic derecho) tambien se bloquea: manda este
-  document.addEventListener('beforeinput', function(e){
-    if(e.inputType === 'historyUndo' || e.inputType === 'historyRedo') e.preventDefault();
+    var k = String(e.key || '').toLowerCase();
+    var des = k === 'z' && !e.shiftKey, reh = k === 'y' || (k === 'z' && e.shiftKey);
+    if(!des && !reh) return;
+    var el = document.activeElement;
+    if(el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|number|tel|email|url|date|)$/i.test(el.type || 'text'))) && !el.readOnly && !el.disabled) return;
+    e.preventDefault(); if(e.repeat) return;
+    if(des) pdDeshacer(); else pdRehacer();
   });
 
   // ===== Conexion con el sistema Canelo: sugerencias de la lista y confirmacion del pedido (suma stock) =====
