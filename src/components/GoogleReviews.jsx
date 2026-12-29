@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { googleReviews, googleReviewsUrl } from "../data/googleReviews";
 
-const COLORS = ["#0c5921", "#e8760c", "#7a4b2a", "#2f6f9f", "#8e3b6b", "#4f6b2a", "#b3541e"];
+// colores del logo de Canelo
+const COLORS = ["#0c5a21", "#ffa629", "#3d7a3f", "#f9b644", "#0c5a21", "#e8892a"];
 
 // Opiniones de Google Maps antes del mapa del local
 export default function GoogleReviews({ reviews = googleReviews, url = googleReviewsUrl }) {
@@ -22,14 +23,20 @@ export default function GoogleReviews({ reviews = googleReviews, url = googleRev
     <section className="g-reviews" aria-label="Opiniones en Google">
       <div className="g-reviews-head">
         <div>
-          <h2>⭐ Lo que dicen nuestros clientes</h2>
+          <h2 className="g-reviews-title">La comunidad de Canelo</h2>
           <p className="g-reviews-sub">
-            <span className="g-stars" aria-label="5 estrellas">★★★★★</span> Opiniones reales en Google Maps
+            <span className="g-stars" aria-label="5 estrellas">★★★★★</span> Lo que dicen nuestros clientes en Google Maps
           </p>
         </div>
-        <a className="button" href={url} target="_blank" rel="noopener noreferrer">
-          Ver todas en Google
-        </a>
+        <div className="g-reviews-side">
+          <div className="g-reviews-badge">
+            <b>+1.500</b>
+            <span>clientes confían en nuestros productos</span>
+          </div>
+          <a className="g-reviews-all" href={url} target="_blank" rel="noopener noreferrer">
+            Ver todas en Google →
+          </a>
+        </div>
       </div>
       <div className="g-reviews-wrap">
       {!pos.start && <button type="button" className="g-nav prev" onClick={() => mover(-1)} aria-label="Opiniones anteriores">‹</button>}
