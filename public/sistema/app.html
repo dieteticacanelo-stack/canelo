@@ -13173,6 +13173,7 @@ async function apAbrir(itemBase, opts){
     nombre: prod ? prod.name : (itemBase ? String(itemBase.nombre || '') : ''),
     marca: prod ? (prod.brand || '') : '',
     categoria: prod ? prod.category : '',
+    otrasCats: prod && Array.isArray(prod.extraCategories) ? prod.extraCategories.slice() : [],
     descripcion: '', descCargada: !prod,
     foto: null, fotoUrl: prod ? prod.image : '',
     sinTacc: prod ? !!prod.isGlutenFree : false, vegano: prod ? !!prod.isVegan : false, keto: prod ? !!prod.isKeto : false,
@@ -13230,6 +13231,7 @@ async function apAbrir(itemBase, opts){
       '<div class="ap-g"><div><label class="l">Nombre en la web</label><input type="text" class="ap-nombre" placeholder="Ej: Salsa de soja Tradicional"></div>' +
       '<div><label class="l">Marca</label><input type="text" class="ap-marca" placeholder="Ej: Bitarwan"></div>' +
       '<div><label class="l">Categoría en la web</label><select class="ap-cat"></select></div></div>' +
+      '<div class="ap-extra" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;"></div>' +
       '<div style="margin-top:8px"><label class="l">Descripción (opcional)</label><textarea class="ap-desc" placeholder="Para qué sirve, cómo se usa, ingredientes, si es apto celíacos…"></textarea></div>' +
       '<label class="ap-chk"><input type="checkbox" class="ap-tacc"> Sin TACC</label><label class="ap-chk"><input type="checkbox" class="ap-veg"> Vegano</label><label class="ap-chk"><input type="checkbox" class="ap-keto"> Keto</label>' +
       '<label class="ap-chk" title="La web muestra «Encargar» y deja pedirlo aunque tenga stock 0"><input type="checkbox" class="ap-enc"> Por encargo</label><label class="ap-chk" title="Si está en el carrito, el cliente no puede elegir envío"><input type="checkbox" class="ap-ret"> Solo retiro (no se envía)</label>' +
@@ -13253,6 +13255,19 @@ async function apAbrir(itemBase, opts){
   const cats = (cat.categories || []).filter(c => !/^(todos|ofertas|nuevos)$/i.test(c));
   $('.ap-cat').innerHTML = '<option value="">— Elegí la categoría —</option>' + cats.map(c => '<option>' + apEsc(c) + '</option>').join('');
   $('.ap-cat').value = st.categoria || '';
+  // "También en": otras categorías de la web donde aparece el producto
+  const pintarExtra = () => {
+    const box = $('.ap-extra'); const principal = $('.ap-cat').value;
+    st.otrasCats = st.otrasCats.filter(c => c !== principal && cats.includes(c));
+    const libres = cats.filter(c => c !== principal && !st.otrasCats.includes(c));
+    box.innerHTML = '<span style="color:#5a6472;">También en:</span>' +
+      st.otrasCats.map((c, i) => '<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 4px 2px 10px;border-radius:999px;background:#e8f3ea;border:1px solid #b9d9c0;color:#0c5921;">' + apEsc(c) + '<button type="button" data-i="' + i + '" class="ap-extra-x" style="border:0;background:none;color:#0c5921;font-size:15px;cursor:pointer;padding:0 4px;" title="Sacar">×</button></span>').join('') +
+      (libres.length ? '<select class="ap-extra-add" style="width:auto;padding:3px 6px;font-size:13px;"><option value="">+ Sumar a otra categoría</option>' + libres.map(c => '<option>' + apEsc(c) + '</option>').join('') + '</select>' : '');
+    box.querySelectorAll('.ap-extra-x').forEach(b => b.onclick = () => { st.otrasCats.splice(+b.dataset.i, 1); pintarExtra(); });
+    const sel = box.querySelector('.ap-extra-add'); if (sel) sel.onchange = () => { if (sel.value){ st.otrasCats.push(sel.value); pintarExtra(); } };
+  };
+  pintarExtra();
+  $('.ap-cat').addEventListener('change', pintarExtra);
   const pintarFoto = () => { const ph = $('.ap-ph'); const u = st.foto || st.fotoUrl; ph.style.backgroundImage = u ? 'url("' + u + '")' : ''; ph.innerHTML = u ? '' : '📷<br>Elegir foto'; };
   pintarFoto();
   $('.ap-ph').onclick = () => $('.ap-file').click();
@@ -13533,7 +13548,7 @@ async function apAbrir(itemBase, opts){
     try{
       const d = await nubeFetch('/api/pos/product-save', { method: 'POST', body: JSON.stringify({
         productId: st.productId,
-        product: { name: st.nombre.trim(), category: st.categoria, image: st.foto || undefined, isGlutenFree: st.sinTacc, isVegan: st.vegano, isKeto: st.keto, byOrder: st.encargo, pickupOnly: st.soloRetiro, presentations: sizes, variants },
+        product: { name: st.nombre.trim(), category: st.categoria, extraCategories: st.otrasCats, image: st.foto || undefined, isGlutenFree: st.sinTacc, isVegan: st.vegano, isKeto: st.keto, byOrder: st.encargo, pickupOnly: st.soloRetiro, presentations: sizes, variants },
         brand: st.marca.trim(), description: st.descripcion,
         items: enviar, unlink
       }) });

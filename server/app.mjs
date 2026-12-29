@@ -957,6 +957,7 @@ app.get("/api/pos/catalog", requirePos, requirePosOwner, async (_req, res) => {
         isKeto: p.isKeto,
         ...(p.byOrder ? { byOrder: true } : {}),
         ...(p.pickupOnly ? { pickupOnly: true } : {}),
+        ...(p.extraCategories?.length ? { extraCategories: p.extraCategories } : {}),
         presentations: p.presentations,
         variants: (p.variants ?? []).map((v) => ({ id: v.id, label: v.label, prices: v.prices, outOfStock: v.outOfStock, image: v.image })),
         brand: brands?.[p.id] ?? "",
@@ -1010,6 +1011,7 @@ app.post("/api/pos/product-save", requirePos, requirePosOwner, async (req, res) 
       isKeto: Boolean(p.isKeto),
       ...(p.byOrder !== undefined ? { byOrder: Boolean(p.byOrder) } : {}),
       ...(p.pickupOnly !== undefined ? { pickupOnly: Boolean(p.pickupOnly) } : {}),
+      ...(Array.isArray(p.extraCategories) ? { extraCategories: p.extraCategories.map(String).slice(0, 6) } : {}),
       presentations: sizes.map((s) => {
         const prev = (current?.presentations ?? []).find((x) => x.label === s.label);
         return prev ? { ...prev, label: s.label, price: s.price } : s;
