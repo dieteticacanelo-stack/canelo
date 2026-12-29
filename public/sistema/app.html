@@ -387,8 +387,8 @@
   .fc-pz.off b{ text-decoration:line-through; } .fc-pz .pzon{ cursor:pointer; display:inline-flex; align-items:center; gap:3px; } .fc-pz .pzc{ width:13px; height:13px; margin:0; cursor:pointer; } .fc-pz.propio small{ color:#E8760C; font-weight:900; }
   .fc-row.lbad{ border-left-color:#C0392B; background:#FFF7F6; outline:2px solid #C0392B; }
   .fc-pz small{ display:block; color:#7B1E3A; font-weight:800; font-size:11px; } .fc-pz b{ display:block; font-size:17px; color:#5E1429; } .fc-pz em{ display:block; font-style:normal; font-size:11px; font-weight:700; color:#0F5A23; min-height:13px; } .fc-pz em.neg{ color:#C0392B; }
-  .fc-acc{ display:flex; gap:4px; } .fc-acc button{ padding:5px 7px !important; } .fc-acc button.fw{ background:#7B1E3A; color:#fff; border-color:#7B1E3A; font-size:11px; font-weight:800; letter-spacing:.02em; } .fc-acc button.fw:hover{ background:#5E1429; }
-  .fc-acc button.fweb{ background:#fff; border-color:#C8C2B4; } .fc-acc button.fweb.ok{ background:#0b4fa3; border-color:#0b4fa3; } .fc-acc button.fweb.mal{ background:#C0392B; border-color:#C0392B; } .fc-acc button.fweb.sin{ opacity:.55; } .fc-acc button.fweb.add{ background:#E8760C; border-color:#E8760C; color:#fff; font-weight:800; white-space:nowrap; } .fc-acc button.fx{ margin-left:6px; } .fc-acc button.fok{ background:#1E7B3A; color:#fff; border-color:#1E7B3A; font-weight:900; } .fc-acc button.fok:hover{ background:#176330; } .fc-acc button{ background:#fff; border:2px solid #E3D3D8; border-radius:8px; padding:5px 9px; cursor:pointer; font-size:13px; color:#7B1E3A; } .fc-acc button.fx{ color:#C0392B; }
+  .fc-acc{ display:flex; flex-wrap:wrap; gap:4px; justify-content:center; align-content:center; } .fc-acc button.fadd{ display:none; background:#E8760C !important; border-color:#E8760C !important; color:#fff !important; font-weight:900; font-size:16px !important; line-height:1; width:32px; padding:4px 0 !important; } .fc-acc button.fadd.ver{ display:inline-block; } .fc-acc button.fadd:hover{ background:#C9620A !important; } .fc-acc button{ padding:5px 7px !important; } .fc-acc button.fw{ background:#7B1E3A; color:#fff; border-color:#7B1E3A; font-size:11px; font-weight:800; letter-spacing:.02em; } .fc-acc button.fw:hover{ background:#5E1429; }
+  .fc-acc button.fweb{ background:#fff; border-color:#C8C2B4; } .fc-acc button.fweb.ok{ background:#0b4fa3; border-color:#0b4fa3; } .fc-acc button.fweb.mal{ background:#C0392B; border-color:#C0392B; } .fc-acc button.fweb.sin{ opacity:.55; }  .fc-acc button.fx{ margin-left:0; } .fc-acc button.fok{ background:#1E7B3A; color:#fff; border-color:#1E7B3A; font-weight:900; } .fc-acc button.fok:hover{ background:#176330; } .fc-acc button{ background:#fff; border:2px solid #E3D3D8; border-radius:8px; padding:5px 9px; cursor:pointer; font-size:13px; color:#7B1E3A; } .fc-acc button.fx{ color:#C0392B; }
   .fc-acc button:hover{ background:#F6E9ED; }
   @media (max-width:900px){ .fc-layout{ flex-direction:column; } .fc-side{ width:auto; } .fc-hd{ display:none; } .fc-row{ grid-template-columns:1fr 1fr !important; } }
   .of-form{ font-family:-apple-system,'Segoe UI',sans-serif; padding:8px 0 4px; }
@@ -10087,7 +10087,7 @@ function fcRender(){
       '<div class="fc-kg k-may"><input type="text" inputmode="decimal" class="may"><button type="button" class="lk pdfb"></button></div>' +
       '<div class="fc-kg k-min"><input type="text" inputmode="decimal" class="kg"><span class="lk"></span></div>' +
       cat0.pesos.map((g, i) => '<div class="fc-pz" data-i="' + i + '"><small><label class="pzon" title="Tildado = lo vendo en este producto. Destildado = anulado solo en este producto"><input type="checkbox" class="pzc"> ' + fcGLabel(g) + '</label></small><b></b><em></em></div>').join('') +
-      '<div class="fc-acc"><button type="button" class="fp" title="Pasar los precios de este producto a la lista">⇄</button><button type="button" class="fweb" title="Precios en la página web">🌐</button><button type="button" class="fw" title="Ver precios por kilo en Google Shopping">www</button><button type="button" class="fok" title="Crear este producto en la lista de precios">✔</button><button type="button" class="fx" title="Quitar de esta calculadora">✕</button></div>';
+      '<div class="fc-acc"><button type="button" class="fp" title="Pasar los precios de este producto a la lista">⇄</button><button type="button" class="fadd" title="Está en la lista pero no en la web: tocá para agregarlo a la web">+</button><button type="button" class="fweb" title="Precios en la página web">🌐</button><button type="button" class="fw" title="Ver precios por kilo en Google Shopping">www</button><button type="button" class="fok" title="Crear este producto en la lista de precios">✔</button><button type="button" class="fx" title="Quitar de esta calculadora">✕</button></div>';
     const h3 = row.querySelector('h3'); h3.textContent = p.nombre;
     const guardarNombre = () => {
       const n = h3.textContent.replace(/\s+/g, ' ').trim();
@@ -10110,7 +10110,7 @@ function fcRender(){
     mm.addEventListener('change', () => { p.merma = mm.checked; fcGuardar(); fcPintarFila(r); });
     const may = row.querySelector('input.may'); row.querySelector('.pdfb').addEventListener('click', () => fcPdfVer(p));
     may.addEventListener('input', () => { const v = parsePrice(may.value); p.may = isNaN(v) ? 0 : v; fcGuardar(); fcPintarFila(r); });
-    row.querySelector('.fok').addEventListener('click', () => fcCrearProducto(p));
+    row.querySelector('.fok').addEventListener('click', () => { fcCrearProducto(p); setTimeout(() => { try{ fcWebEstadoProgramar(0); }catch(e){} }, 2500); });
     row.querySelector('.fw').addEventListener('click', () => fcBuscarWeb(p));
     const kg = row.querySelector('input.kg'); kg.readOnly = true; kg.title = 'Tocá para comparar y cambiar el precio minorista';
     kg.addEventListener('click', () => fcAbrirCmp(r));
@@ -10124,7 +10124,8 @@ function fcRender(){
       if (!Object.keys(p.offP).length) delete p.offP;
       fcGuardar(); fcPintarFila(r); try{ fcWebEstadoProgramar(); }catch(e){}
     }));
-    const bw = row.querySelector('.fweb'); bw.dataset.ids = fcItemsDe([p]).join(','); bw.addEventListener('click', () => fcWeb([p], bw)); fcWebEstadoProgramar();
+    const bw = row.querySelector('.fweb'); bw._fcp = p; bw.dataset.ids = fcItemsDe([p]).join(',');
+    row.querySelector('.fadd').addEventListener('click', () => fcAgregarWeb(p, bw)); bw.addEventListener('click', () => fcWeb([p], bw)); fcWebEstadoProgramar();
     row.querySelector('.fx').addEventListener('click', () => {
       const ov = document.createElement('div'); ov.className = 'cod-overlay';
       const m = document.createElement('div'); m.className = 'cod-modal'; m.style.cssText = 'max-width:420px;text-align:center;';
@@ -10170,8 +10171,11 @@ async function fcWebEstado(){
   if (!btns.length || fcWebCorriendo) return;
   const c = webSyncCfg();
   if (!c.on || !c.ok){ btns.forEach(b => { b.className = 'fweb'; b.dataset.estado = 'off'; b.title = 'La conexión con la web está apagada'; }); return; }
+  // los ids se calculan de nuevo: si recién lo creaste en la lista (✔), ya cuenta
+  btns.forEach(b => { if (b._fcp) b.dataset.ids = fcItemsDe([b._fcp]).join(','); });
   const ids = [...new Set(btns.flatMap(b => (b.dataset.ids || '').split(',').filter(Boolean)))];
-  if (!ids.length){ btns.forEach(b => { b.className = 'fweb sin'; b.dataset.estado = 'sin'; b.title = 'No está en la lista de precios'; }); return; }
+  const mas = b => b.parentElement && b.parentElement.querySelector('.fadd');
+  if (!ids.length){ btns.forEach(b => { b.className = 'fweb sin'; b.dataset.estado = 'sin'; b.title = 'No está en la lista de precios'; const m = mas(b); if (m) m.classList.remove('ver'); }); return; }
   fcWebCorriendo = true;
   let d = null;
   try{ d = await webSyncPost('/api/sync/price-check', { ids, prices: webSyncPreciosDe(ids) }); }catch(e){ d = null; }
@@ -10187,9 +10191,9 @@ async function fcWebEstado(){
     else if (enWeb.length) est = 'ok';
     b.dataset.estado = est;
     const agregar = est === 'sin' && mis.length > 0;
-    b.className = 'fweb ' + (agregar ? 'add' : est);
-    b.textContent = agregar ? '🌐 Agregar a la web' : '🌐';
-    b.title = est === 'ok' ? 'Precios actualizados en la web' : est === 'mal' ? 'Hay precios distintos en la web: tocá para actualizarlos' : agregar ? 'Este producto está en la lista pero no en la web: tocá para agregarlo' : 'No está en la lista de precios';
+    b.className = 'fweb ' + est;
+    { const m = mas(b); if (m) m.classList.toggle('ver', agregar); }
+    b.title = est === 'ok' ? 'Precios actualizados en la web' : est === 'mal' ? 'Hay precios distintos en la web: tocá para actualizarlos' : agregar ? 'No está en la web: tocá el + naranja para agregarlo' : 'No está en la lista de precios';
   });
 }
 function fcWeb(prods, btn){
@@ -10199,16 +10203,18 @@ function fcWeb(prods, btn){
   if (!ids.length){ fcAviso(btn, 'Este producto todavía no está en la lista de precios: pasalo primero con ⇄.', '#7A4F00'); return; }
   const est = btn && btn.dataset.estado;
   if (est === 'ok'){ fcAviso(btn, '✅ Está actualizado en la web', '#0b4fa3'); fcWebEstadoProgramar(0); return; }
-  if (est === 'sin'){
-    // está en la lista pero no en la web: se abre «Agregar producto» con todos sus tamaños ya cargados
-    const p = prods[0], cat = FC_CATS[p.cat], L = [];
+  if (est === 'sin'){ fcAgregarWeb(prods[0], btn); return; }
+  fcAvisarWeb(ids);
+  setTimeout(() => fcWebEstadoProgramar(0), 4000);
+}
+// está en la lista pero no en la web: se abre «Agregar producto» con todos sus tamaños ya cargados
+function fcAgregarWeb(p, btn){
+  {
+    const cat = FC_CATS[p.cat], L = [];
     cat.pesos.forEach((g, i) => { if (fcOffP(p, i)) return; const it = fcBuscarItem(p, g); if (it && it.id && !L.includes(it)) L.push(it); });
     if (!L.length){ fcAviso(btn, 'Este producto todavía no está en la lista de precios: pasalo primero con ⇄.', '#7A4F00'); return; }
     apAbrir(L[0], { extraItems: L, nombre: p.nombre });
-    return;
   }
-  fcAvisarWeb(ids);
-  setTimeout(() => fcWebEstadoProgramar(0), 4000);
 }
 setInterval(() => { const pn = document.getElementById('fraccPanel'); if (pn && pn.style.display !== 'none' && pn.style.display !== '') fcWebEstadoProgramar(0); }, 60000);
 async function fcPasar(prods0){
