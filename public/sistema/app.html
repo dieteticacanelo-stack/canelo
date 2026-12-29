@@ -384,7 +384,7 @@
   .fc-pz.off{ opacity:.4; background:#EEE; }
   .fc-pz .pnv{ display:block; margin:3px 0 2px; font-size:11px; line-height:1.25; font-weight:900; color:#fff; background:#E8760C; border-radius:6px; padding:2px 4px; }
   .fc-chgbar .nv{ background:#E8760C; color:#fff; border:none; }
-  .fc-pz.off b{ text-decoration:line-through; }
+  .fc-pz.off b{ text-decoration:line-through; } .fc-pz .pzon{ cursor:pointer; display:inline-flex; align-items:center; gap:3px; } .fc-pz .pzc{ width:13px; height:13px; margin:0; cursor:pointer; } .fc-pz.propio small{ color:#E8760C; font-weight:900; }
   .fc-row.lbad{ border-left-color:#C0392B; background:#FFF7F6; outline:2px solid #C0392B; }
   .fc-pz small{ display:block; color:#7B1E3A; font-weight:800; font-size:11px; } .fc-pz b{ display:block; font-size:17px; color:#5E1429; } .fc-pz em{ display:block; font-style:normal; font-size:11px; font-weight:700; color:#0F5A23; min-height:13px; } .fc-pz em.neg{ color:#C0392B; }
   .fc-acc{ display:flex; gap:4px; } .fc-acc button{ padding:5px 7px !important; } .fc-acc button.fw{ background:#7B1E3A; color:#fff; border-color:#7B1E3A; font-size:11px; font-weight:800; letter-spacing:.02em; } .fc-acc button.fw:hover{ background:#5E1429; }
@@ -5362,11 +5362,11 @@ function revisionFracc(){
     if (partes.length) add('Precios por gramaje', 'aviso', nm + ' · ' + partes.join(' · '), null);
     (q.gemelos || []).forEach(gn => {
       const gp = fcGemelo(q, gn), dif = [];
-      cat.pesos.forEach((g, i) => { if (fcOff(q.cat, i)) return; const it = fcBuscarItem(gp, g), pr = fcPrecio(q, i); if (!it) dif.push(fcGLabel(g) + ': falta en la lista'); else if (Math.round(parsePrice(it.minorista)) !== pr) dif.push(fcGLabel(g) + ': lista ' + fmt(parsePrice(it.minorista)) + ' vs fracc. ' + fmt(pr)); });
+      cat.pesos.forEach((g, i) => { if (fcOffP(q, i)) return; const it = fcBuscarItem(gp, g), pr = fcPrecio(q, i); if (!it) dif.push(fcGLabel(g) + ': falta en la lista'); else if (Math.round(parsePrice(it.minorista)) !== pr) dif.push(fcGLabel(g) + ': lista ' + fmt(parsePrice(it.minorista)) + ' vs fracc. ' + fmt(pr)); });
       if (dif.length) add('Precios por gramaje', 'aviso', '⚓ <b>' + escHtml(gn) + '</b> (anclado a ' + nm + ') · ' + dif.join(' · '), { label: 'Pasar a la lista', fn: () => fcPasar([q]) });
     });
     const perd = [];
-    cat.pesos.forEach((g, i) => { if (fcOff(q.cat, i)) return; const gan = fcGanancia(q, i); if (gan !== null && gan <= 0) perd.push(fcGLabel(g)); });
+    cat.pesos.forEach((g, i) => { if (fcOffP(q, i)) return; const gan = fcGanancia(q, i); if (gan !== null && gan <= 0) perd.push(fcGLabel(g)); });
     if (perd.length) add('Precios por gramaje', 'err', nm + ' tiene ganancia cero o negativa en: ' + perd.join(', ') + '.', null);
     const li = fcKgItem(q) || fcBuscarItem(q, 1000), liKg = li && fcGramos(li.nombre) === 1000 ? li : null;
     const e = hayPdf ? fcPdfElegido(q) : null, kk = e && e.r ? fcPdfKg(e.r) : null, pdf = kk ? kk.v : null;
@@ -9857,7 +9857,7 @@ async function fcCrearProducto(p){
   if (!(fcKg(p) > 0)){ fcMensaje('⚠ Primero cargá el precio minorista de 1 kg de "' + p.nombre + '".'); return; }
   const cat = FC_CATS[p.cat], filas = [], acc = [], yaEstan = [];
   cat.pesos.forEach((g, i) => {
-    if (fcOff(p.cat, i)) return;
+    if (fcOffP(p, i)) return;
     const precio = fcPrecio(p, i); if (!(precio > 0)) return;
     const exacto = fcBuscarItem(p, g, 0), parecido = exacto ? null : fcBuscarItem(p, g);
     if (exacto){
@@ -9912,7 +9912,7 @@ function fcAbrirCmp(r){
   const chips = (kgv, nuevo) => cat.pesos.map((g, i) => {
     const pr = kgv > 0 ? fcPrecio(p, i, kgv) : 0, gan = kgv > 0 ? fcGanancia(p, i, kgv) : null, ant = kg0 > 0 ? fcPrecio(p, i, kg0) : 0;
     const dif = nuevo && kgv > 0 && ant > 0 ? pr - ant : 0;
-    return '<div class="fc-pz' + (fcOff(p.cat, i) ? ' off' : '') + '"><small>' + fcGLabel(g) + '</small><b>' + (pr > 0 ? fmt(pr) : '—') + '</b><em>' + (gan == null ? '' : 'gan. ' + fmt(gan)) + '</em>' +
+    return '<div class="fc-pz' + (fcOffP(p, i) ? ' off' : '') + '"><small>' + fcGLabel(g) + '</small><b>' + (pr > 0 ? fmt(pr) : '—') + '</b><em>' + (gan == null ? '' : 'gan. ' + fmt(gan)) + '</em>' +
       (nuevo && dif ? '<span class="dd ' + (dif > 0 ? 'up' : 'dn') + '">' + (dif > 0 ? '▲ +' : '▼ −') + fmt(Math.abs(dif)) + '</span>' : '') + '</div>';
   }).join('');
   panel.innerHTML = '<div class="ct">Comparar nuevo precio minorista · ' + escHtml(p.nombre) + '</div>' +
@@ -9937,6 +9937,8 @@ function fcAbrirCmp(r){
   act(); cn.value = ''; cn.focus();
 }
 function fcOff(cat, i){ return !!(fracc.off && fracc.off[cat] && fracc.off[cat][FC_CATS[cat].pesos[i]]); }
+// por producto: p.offP[gramos] = true (anulado en este producto) / false (activo aunque la columna esté anulada); si no tiene, manda la columna
+function fcOffP(p, i){ const g = FC_CATS[p.cat].pesos[i]; if (p && p.offP && Object.prototype.hasOwnProperty.call(p.offP, g)) return !!p.offP[g]; return fcOff(p.cat, i); }
 function fcGLabel(g){ return g >= 1000 ? (g / 1000) + ' kg' : g + ' g'; }
 // Costo real de una bolsita: kilo de hoy (PDF) × gramos, con la merma si corresponde, + la bolsa vacía. El kilo entero cuesta el kilo.
 function fcCostoReal(p, i){
@@ -9980,7 +9982,7 @@ let fcCatActiva = 'frutos', fcSoloCamb = false, fcSoloErr = false;
 function fcEstadoLista(p){
   const cat = FC_CATS[p.cat], celdas = [], errs = [], faltan = []; let hay = 0, ok = 0;
   cat.pesos.forEach((g, i) => {
-    if (fcOff(p.cat, i)){ celdas.push({ e: 'off' }); return; }
+    if (fcOffP(p, i)){ celdas.push({ e: 'off' }); return; }
     const it = fcBuscarItem(p, g);
     if (!it){ celdas.push({ e: 'no' }); faltan.push(fcGLabel(g)); return; }
     hay++;
@@ -10018,10 +10020,11 @@ function fcPintarFila(r){
     let st = z.querySelector('.st'); if (!st){ st = document.createElement('span'); z.appendChild(st); }
     st.className = 'st ' + (ce.e === 'ok' ? 'ok' : ce.e === 'err' ? 'err' : 'no');
     st.textContent = el.estado === 'sin' ? '' : ce.e === 'ok' ? '✔ coincide' : ce.e === 'err' ? '✖ en la lista: ' + (ce.lista == null ? 'sin precio' : fmt(ce.lista)) : ce.e === 'off' ? 'no se compara' : 'no está en lista';
-    z.classList.toggle('off', fcOff(p.cat, i));
+    z.classList.toggle('off', fcOffP(p, i));
+    { const c = z.querySelector('.pzc'); if (c){ c.checked = !fcOffP(p, i); const pr = p.offP && Object.prototype.hasOwnProperty.call(p.offP, g); z.classList.toggle('propio', !!pr); c.parentElement.title = (c.checked ? 'Lo vendés' : 'Anulado') + (pr ? ' (solo en este producto)' : ' (como la columna)') + '. Tocá para cambiarlo en este producto.'; } }
     z.querySelector('b').textContent = fcKg(p) > 0 ? fmt(fcPrecio(p, i)) : '—';
     { const kn = fcKgSugerido(p); let nv = z.querySelector('.pnv');
-      if (kn && !fcOff(p.cat, i)){ if (!nv){ nv = document.createElement('span'); nv.className = 'pnv'; z.insertBefore(nv, z.querySelector('em')); } nv.innerHTML = 'Precio nuevo<br>' + fmt(fcPrecio(p, i, kn)); }
+      if (kn && !fcOffP(p, i)){ if (!nv){ nv = document.createElement('span'); nv.className = 'pnv'; z.insertBefore(nv, z.querySelector('em')); } nv.innerHTML = 'Precio nuevo<br>' + fmt(fcPrecio(p, i, kn)); }
       else if (nv) nv.remove(); }
     const em = z.querySelector('em'); em.textContent = gan == null ? '' : 'gan. ' + fmt(gan); em.className = gan != null && gan < 0 ? 'neg' : '';
   });
@@ -10083,7 +10086,7 @@ function fcRender(){
     row.innerHTML = '<div class="fc-nm"><div class="fc-mv"><span class="dh" title="Arrastrá para cambiar de lugar">⠿</span><button type="button" class="up" title="Subir">▲</button><button type="button" class="dn" title="Bajar">▼</button></div><div class="nmw"><h3 contenteditable="plaintext-only" spellcheck="false" title="Tocá el nombre para editarlo"></h3><label class="fc-mm"><input type="checkbox" class="mm"><span class="mmt"></span></label></div></div>' +
       '<div class="fc-kg k-may"><input type="text" inputmode="decimal" class="may"><button type="button" class="lk pdfb"></button></div>' +
       '<div class="fc-kg k-min"><input type="text" inputmode="decimal" class="kg"><span class="lk"></span></div>' +
-      cat0.pesos.map((g, i) => '<div class="fc-pz" data-i="' + i + '"><small>' + fcGLabel(g) + '</small><b></b><em></em></div>').join('') +
+      cat0.pesos.map((g, i) => '<div class="fc-pz" data-i="' + i + '"><small><label class="pzon" title="Tildado = lo vendo en este producto. Destildado = anulado solo en este producto"><input type="checkbox" class="pzc"> ' + fcGLabel(g) + '</label></small><b></b><em></em></div>').join('') +
       '<div class="fc-acc"><button type="button" class="fp" title="Pasar los precios de este producto a la lista">⇄</button><button type="button" class="fweb" title="Precios en la página web">🌐</button><button type="button" class="fw" title="Ver precios por kilo en Google Shopping">www</button><button type="button" class="fok" title="Crear este producto en la lista de precios">✔</button><button type="button" class="fx" title="Quitar de esta calculadora">✕</button></div>';
     const h3 = row.querySelector('h3'); h3.textContent = p.nombre;
     const guardarNombre = () => {
@@ -10113,6 +10116,14 @@ function fcRender(){
     kg.addEventListener('click', () => fcAbrirCmp(r));
     kg.addEventListener('input', () => { const v = parsePrice(kg.value); p.kg = isNaN(v) ? 0 : v; fcGuardar(); fcPintarFila(r); });
     row.querySelector('.fp').addEventListener('click', () => fcPasar([p]));
+    row.querySelectorAll('.fc-pz .pzc').forEach(c => c.addEventListener('change', () => {
+      const i = +c.closest('.fc-pz').dataset.i, g = FC_CATS[p.cat].pesos[i];
+      snapshot(); p.offP = p.offP || {};
+      const off = !c.checked;
+      if (off === fcOff(p.cat, i)) delete p.offP[g]; else p.offP[g] = off;   // igual que la columna: no hace falta guardarlo
+      if (!Object.keys(p.offP).length) delete p.offP;
+      fcGuardar(); fcPintarFila(r); try{ fcWebEstadoProgramar(); }catch(e){}
+    }));
     const bw = row.querySelector('.fweb'); bw.dataset.ids = fcItemsDe([p]).join(','); bw.addEventListener('click', () => fcWeb([p], bw)); fcWebEstadoProgramar();
     row.querySelector('.fx').addEventListener('click', () => {
       const ov = document.createElement('div'); ov.className = 'cod-overlay';
@@ -10134,7 +10145,7 @@ function fcItemsDe(prods0){
   const ids = [];
   const prods = [];
   prods0.forEach(q => { prods.push(q); (q.gemelos || []).forEach(n => prods.push(fcGemelo(q, n))); });
-  prods.forEach(p => { const cat = FC_CATS[p.cat]; cat.pesos.forEach((g, i) => { if (fcOff(p.cat, i)) return; const it = fcBuscarItem(p, g); if (it && it.id) ids.push(String(it.id)); }); });
+  prods.forEach(p => { const cat = FC_CATS[p.cat]; cat.pesos.forEach((g, i) => { if (fcOffP(p, i)) return; const it = fcBuscarItem(p, g); if (it && it.id) ids.push(String(it.id)); }); });
   return ids;
 }
 function fcAvisarWeb(ids){
@@ -10191,7 +10202,7 @@ function fcWeb(prods, btn){
   if (est === 'sin'){
     // está en la lista pero no en la web: se abre «Agregar producto» con todos sus tamaños ya cargados
     const p = prods[0], cat = FC_CATS[p.cat], L = [];
-    cat.pesos.forEach((g, i) => { if (fcOff(p.cat, i)) return; const it = fcBuscarItem(p, g); if (it && it.id && !L.includes(it)) L.push(it); });
+    cat.pesos.forEach((g, i) => { if (fcOffP(p, i)) return; const it = fcBuscarItem(p, g); if (it && it.id && !L.includes(it)) L.push(it); });
     if (!L.length){ fcAviso(btn, 'Este producto todavía no está en la lista de precios: pasalo primero con ⇄.', '#7A4F00'); return; }
     apAbrir(L[0], { extraItems: L, nombre: p.nombre });
     return;
@@ -10207,7 +10218,7 @@ async function fcPasar(prods0){
   prods.forEach(p => {
     const cat = FC_CATS[p.cat], kgIt = fcKgItem(p);
     cat.pesos.forEach((g, i) => {
-      if (fcOff(p.cat, i)) return;   // columna anulada: no se pasa a la lista
+      if (fcOffP(p, i)) return;   // columna anulada: no se pasa a la lista
       const precio = fcPrecio(p, i); if (!(precio > 0)) return;
       const it = fcBuscarItem(p, g), gan = fcGanancia(p, i);
       const ganTxt = gan == null ? '—' : fmt(gan);
