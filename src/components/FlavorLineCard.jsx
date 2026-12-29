@@ -142,7 +142,7 @@ export default function FlavorLineCard({ line, onAddToCart, preview = false }) {
               onClick={handleAdd}
               disabled={!canAdd}
             >
-              {stockBlocksAdd ? "Sin stock" : "Agregar al carrito"}
+              {stockBlocksAdd ? "Sin stock" : line?.byOrder ? "📝 Encargar" : "Agregar al carrito"}
             </button>
           </div>
         )}

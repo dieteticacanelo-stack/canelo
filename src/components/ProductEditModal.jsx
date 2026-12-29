@@ -28,6 +28,7 @@ function draftToPreviewProduct(draft) {
     isVegan: Boolean(draft.isVegan),
     isKeto: Boolean(draft.isKeto),
     isGlutenFree: Boolean(draft.isGlutenFree),
+    byOrder: Boolean(draft.byOrder),
     outOfStock: Boolean(draft.outOfStock),
     presentations: presentations.length ? presentations : [{ label: "—", price: 1 }],
     shelfNote: String(draft.shelfNote ?? "").trim(),
@@ -257,6 +258,15 @@ export default function ProductEditModal({
                 disabled={isActionDisabled}
               />
               Sin stock
+            </label>
+            <label className="stock-toggle" title="La web muestra el botón «Encargar» y deja pedirlo aunque en el sistema tenga stock 0">
+              <input
+                type="checkbox"
+                checked={Boolean(draft.byOrder)}
+                onChange={(event) => onEditProductField("byOrder", event.target.checked)}
+                disabled={isActionDisabled}
+              />
+              Se vende por encargo
             </label>
             <label className="stock-toggle">
               <input

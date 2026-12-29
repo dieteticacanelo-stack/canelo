@@ -282,9 +282,12 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
               </button>
             </div>
             <button type="button" className="pp-add" onClick={add} disabled={unavailable || room <= 0}>
-              {unavailable ? "Sin stock" : room <= 0 ? "Ya están todas en tu carrito" : "🛒 Agregar al carrito"}
+              {unavailable ? "Sin stock" : room <= 0 ? "Ya están todas en tu carrito" : product.byOrder ? "📝 Encargar" : "🛒 Agregar al carrito"}
             </button>
           </div>
+          {product.byOrder && !unavailable && (
+            <p className="pp-stock-note" style={{ color: "#0c5921" }}>📝 Producto por encargo: lo preparamos cuando lo pedís.</p>
+          )}
           {Number.isFinite(room) && room > 0 && qty >= room && !unavailable && (
             <p className="pp-stock-note">
               {(() => {

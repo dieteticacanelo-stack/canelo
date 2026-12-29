@@ -1477,6 +1477,7 @@ export default function App() {
       isVegan: Boolean(product.isVegan),
       isKeto: Boolean(product.isKeto),
       isGlutenFree: Boolean(product.isGlutenFree),
+      byOrder: Boolean(product.byOrder),
       outOfStock: Boolean(product.outOfStock),
       shelfNote: product.shelfNote ?? "",
       presentations: product.presentations.map((presentation) => ({
@@ -1702,6 +1703,7 @@ export default function App() {
       isGlutenFree:
         Boolean(editingProductDraft.isGlutenFree) ||
         isGlutenFreeFilterCategory(normalizedCategory),
+      byOrder: Boolean(editingProductDraft.byOrder),
       outOfStock: Boolean(editingProductDraft.outOfStock),
       presentations: sanitizedPresentations.map((presentation) => ({
         label: presentation.label,

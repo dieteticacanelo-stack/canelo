@@ -61,6 +61,17 @@ describe("applySyncState", () => {
     expect(out[0].presentations.find((p) => p.label === "250g").outOfStock).toBe(true);
   });
 
+  it("producto por encargo se puede pedir aunque el sistema tenga stock 0, sin tope", () => {
+    const out = applySyncState([{ ...almendras, byOrder: true }], [link({ outOfStock: true, stockLeft: 0, stockMax: 0 })]);
+    expect(out[0].outOfStock).toBe(false);
+    expect(out[0].presentations.every((p) => !p.outOfStock && !p.maxStock && !p.lowStock)).toBe(true);
+  });
+
+  it("producto por encargo sin NP sigue oculto", () => {
+    const out = applySyncState([{ ...almendras, byOrder: true }], [link({ visible: false })]);
+    expect(out).toHaveLength(0);
+  });
+
   it("producto sin stock en todos los tamaños queda sin stock", () => {
     const out = applySyncState([almendras], [link({ outOfStock: true, stockLeft: 0 })]);
     expect(out[0].outOfStock).toBe(true);

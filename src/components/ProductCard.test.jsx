@@ -16,6 +16,12 @@ describe("ProductCard", () => {
     ],
   };
 
+  it("producto por encargo muestra Encargar en vez de Agregar al carrito", () => {
+    const html = renderToStaticMarkup(<ProductCard product={{ ...product, byOrder: true }} onAddToCart={vi.fn()} />);
+    expect(html).toContain("Encargar");
+    expect(html).not.toContain("Agregar al carrito");
+  });
+
   it("muestra insignias nutricionales entre nombre y precio, no sobre la foto", () => {
     const html = renderToStaticMarkup(
       <ProductCard

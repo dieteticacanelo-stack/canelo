@@ -170,7 +170,7 @@ export default function FlavorPickerPanel({
               onClick={handleAdd}
               disabled={!canAdd}
             >
-              Agregar al carrito
+              {line?.byOrder ? "📝 Encargar" : "Agregar al carrito"}
             </button>
           )}
           {currentPresentation && (

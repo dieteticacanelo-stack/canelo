@@ -148,9 +148,13 @@ function collectOffers(states) {
   return out;
 }
 
-function aggregate(states) {
+// byOrder: producto "por encargo" — se puede pedir aunque el sistema tenga stock 0 (y sin tope de cantidad)
+function aggregate(states, byOrder = false) {
   const visibleStates = states.filter((s) => s.visible);
   if (!visibleStates.length) return { visible: false };
+  if (byOrder) {
+    return { stockMax: 0, visible: true, outOfStock: false, lowStock: 0, isNew: visibleStates.some((s) => s.isNew), ofertas: collectOffers(visibleStates) };
+  }
   const inStock = visibleStates.filter((s) => !s.outOfStock);
   const stockLeft = inStock.reduce((sum, s) => sum + (Number(s.stockLeft) || 0), 0);
   // tope real para el carrito (si el servidor lo manda en todos los estados)
@@ -194,6 +198,7 @@ export function applySyncState(products, links) {
     }
 
     const whole = productLinks.filter((l) => !l.presentationLabel && !l.variantId);
+    const byOrder = Boolean(product.byOrder);
 
     // --- presentaciones (tamaños)
     const presentations = [];
@@ -217,12 +222,12 @@ export function applySyncState(products, links) {
         // así no queda a la venta algo que en el sistema está sin NP o sin stock.
         const inherited = productLinks.filter((l) => !l.variantId);
         const source = inherited.length ? inherited : productLinks;
-        const agg = aggregate(source);
+        const agg = aggregate(source, byOrder);
         if (!agg.visible) continue;
         presentations.push({ ...withoutManualDiscount(presentation), outOfStock: agg.outOfStock, inheritedSync: true });
         continue;
       }
-      const agg = aggregate(states);
+      const agg = aggregate(states, byOrder);
       if (!agg.visible) continue;
       presentations.push({
         ...withoutManualDiscount(presentation),
@@ -243,7 +248,7 @@ export function applySyncState(products, links) {
         .map((variant) => {
           const states = productLinks.filter((l) => l.variantId === variant.id);
           if (!states.length) return variant;
-          const agg = aggregate(states);
+          const agg = aggregate(states, byOrder);
           if (!agg.visible) return null;
           // disponibilidad por tamaño: un sabor puede estar en "1u" pero no en "Caja 12u"
           const availability = {};
@@ -252,7 +257,7 @@ export function applySyncState(products, links) {
           for (const presentation of presentations) {
             const combo = states.filter((l) => l.presentationLabel === presentation.label);
             if (!combo.length) continue;
-            const comboAgg = aggregate(combo);
+            const comboAgg = aggregate(combo, byOrder);
             if (!comboAgg.visible) availability[presentation.label] = "hidden";
             else if (comboAgg.outOfStock) availability[presentation.label] = "out";
             else if (comboAgg.lowStock) lowStockBy[presentation.label] = comboAgg.lowStock;
