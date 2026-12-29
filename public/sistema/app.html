@@ -13186,7 +13186,7 @@ async function apAbrir(itemBase, opts){
   const clave = (sab, tam) => (sab || '') + '|' + (tam || '');
   // viene de "Pasar como sabor de otro producto": se suma el sabor nuevo y el producto del sistema va en esa fila
   const nuevoSab = opts.nuevoSabor && opts.nuevoSabor.label ? opts.nuevoSabor : null;
-  if (prod && nuevoSab && !st.sabores.some(x => normalizeText(x.label) === normalizeText(nuevoSab.label))) st.sabores.push({ label: nuevoSab.label, fotoUrl: nuevoSab.fotoUrl || '' });
+  if (prod && nuevoSab && !st.sabores.some(x => normalizeText(x.label) === normalizeText(nuevoSab.label))) st.sabores.push({ label: nuevoSab.label, fotoUrl: nuevoSab.fotoUrl || '', ...(nuevoSab.foto ? { foto: nuevoSab.foto } : {}) });
   if (prod){
     // filas desde los productos del sistema vinculados a este producto de la web
     (cat.links || []).filter(l => l.productId === prod.id).forEach(l => {
@@ -13416,11 +13416,18 @@ async function apAbrir(itemBase, opts){
         '<button type="button" class="ap-btn ok ps-ok">Continuar →</button> <button type="button" class="ap-btn ps-no">Cancelar</button></div>' +
         '<div style="font-size:12px;color:#555;margin-top:6px;">Se abre el producto con sabores con «' + apEsc(itemBase.nombre || '') + '» ya cargado como sabor nuevo (con su foto). Revisás y tocás Guardar: ahí se borra de la web el producto suelto «' + apEsc(prod.name) + '». En la lista de precios del sistema no cambia nada.</div>';
       box.querySelector('.ps-no').onclick = () => { box.style.display = 'none'; };
-      box.querySelector('.ps-ok').onclick = () => {
+      box.querySelector('.ps-ok').onclick = async () => {
         const label = box.querySelector('.ps-sab').value.trim(); if (!label){ box.querySelector('.ps-sab').focus(); return; }
         const destino = box.querySelector('.ps-prod').value;
+        const bOk2 = box.querySelector('.ps-ok'); bOk2.disabled = true; bOk2.textContent = 'Copiando la foto…';
+        // la foto del suelto se copia (como foto nueva del sabor), porque el suelto se borra de la web
+        let foto = null;
+        const src = st.foto || prod.image || '';
+        if (src && !/^\/images\//.test(src)){
+          try{ foto = /^data:/.test(src) ? src : await apFotoAchicar(await (await fetch(src)).blob()); }catch(e){ foto = null; }
+        }
         cerrar();
-        apAbrir(itemBase, { productId: destino, nuevoSabor: { label, fotoUrl: prod.image || '' }, borrarProducto: prod.id, borrarNombre: prod.name });
+        apAbrir(itemBase, { productId: destino, nuevoSabor: { label, foto, fotoUrl: foto ? '' : (prod.image || '') }, borrarProducto: prod.id, borrarNombre: prod.name });
       };
     };
   }
