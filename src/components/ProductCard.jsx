@@ -84,7 +84,7 @@ export default function ProductCard({ product, onAddToCart, preview = false }) {
             onClick={handleAdd}
             disabled={isUnavailable}
           >
-            {isUnavailable ? "Sin stock" : product.byOrder ? "📝 Encargar" : "Agregar al carrito"}
+            {isUnavailable ? "Sin stock" : product.byOrder ? "Encargar" : "Agregar al carrito"}
           </button>
         )}
       </div>

@@ -78,7 +78,7 @@ export default function ProductTile({ product, onAddToCart, onOpen }) {
           onClick={handleButton}
           disabled={unavailable}
         >
-          {unavailable ? "Sin stock" : product.byOrder ? "📝 Encargar" : "Agregar al carrito"}
+          {unavailable ? "Sin stock" : product.byOrder ? "Encargar" : "Agregar al carrito"}
         </button>
       </div>
     </article>
