@@ -87,6 +87,17 @@ export function offersValidForMercadoPago(links) {
   }));
 }
 
+// productos del carrito marcados "Solo retiro en el local"
+export function pickupOnlyNames(catalog, rawItems) {
+  const byId = new Map((catalog ?? []).map((p) => [p.id, p]));
+  const names = [];
+  for (const raw of rawItems ?? []) {
+    const p = byId.get(String(raw?.productId ?? ""));
+    if (p?.pickupOnly && !names.includes(p.name)) names.push(p.name);
+  }
+  return names;
+}
+
 export function priceCartItems(catalog, rawItems) {
   if (!Array.isArray(rawItems) || !rawItems.length) {
     throw new CheckoutError("empty_cart", "El carrito está vacío.");
@@ -167,6 +178,10 @@ export async function createMercadoPagoCheckout({ customer: rawCustomer, items: 
   const [catalog, shippingConfig] = await Promise.all([loadCatalogForMercadoPago(), getShippingConfig()]);
   if (!isMercadoPagoOnline(shippingConfig)) throw new CheckoutError("mp_disabled", "El pago online todavía no está activado.", 503);
   const items = priceCartItems(catalog, rawItems);
+  if (customer.method === "delivery") {
+    const soloRetiro = pickupOnlyNames(catalog, rawItems);
+    if (soloRetiro.length) throw new CheckoutError("pickup_only", `${soloRetiro.join(", ")} no se puede enviar: solo retiro por el local.`, 409);
+  }
   const subtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
   const quote = quoteShipping(shippingConfig, {
     method: customer.method,

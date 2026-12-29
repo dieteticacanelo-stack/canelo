@@ -136,7 +136,11 @@ async function requireCategory(sql, categoryName) {
 let byOrderColumnReady = null;
 export function ensureByOrderColumn(sql = getSql()) {
   if (!byOrderColumnReady) {
-    byOrderColumnReady = sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS by_order boolean NOT NULL DEFAULT false`.catch((err) => {
+    byOrderColumnReady = (async () => {
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS by_order boolean NOT NULL DEFAULT false`;
+      // "Solo retiro en el local": no se puede elegir envío a domicilio si está en el carrito
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS pickup_only boolean NOT NULL DEFAULT false`;
+    })().catch((err) => {
       byOrderColumnReady = null;
       throw err;
     });
@@ -159,6 +163,7 @@ function mapProductRow(row) {
     isKeto: row.is_keto,
     isGlutenFree: row.is_gluten_free,
     ...(row.by_order ? { byOrder: true } : {}),
+    ...(row.pickup_only ? { pickupOnly: true } : {}),
     outOfStock: row.out_of_stock,
     ...(productType === PRODUCT_TYPE_SIMPLE && shelfNote ? { shelfNote } : {}),
   };
@@ -224,15 +229,15 @@ export async function listProducts({ category, withImages = false } = {}) {
   if (withImages) {
     const rows = normalizedCategory
       ? await sql`
-          SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, out_of_stock, presentations, shelf_note
+          SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, pickup_only, out_of_stock, presentations, shelf_note
           FROM products WHERE lower(category) = lower(${normalizedCategory}) ORDER BY name ASC`
       : await sql`
-          SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, out_of_stock, presentations, shelf_note
+          SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, pickup_only, out_of_stock, presentations, shelf_note
           FROM products ORDER BY category ASC, name ASC`;
     return rows.map(mapProductRow);
   }
   const rows = await sql`
-    SELECT p.id, p.name, p.category, p.product_type, p.is_vegan, p.is_keto, p.is_gluten_free, p.by_order, p.out_of_stock,
+    SELECT p.id, p.name, p.category, p.product_type, p.is_vegan, p.is_keto, p.is_gluten_free, p.by_order, p.pickup_only, p.out_of_stock,
            p.presentations, p.shelf_note,
            CASE WHEN p.image LIKE 'data:%' THEN '/api/img/' || p.id || '?h=' || left(md5(p.image), 12) ELSE p.image END AS image,
            octet_length(CASE WHEN p.image LIKE 'data:%' THEN p.image END) AS image_bytes,
@@ -261,7 +266,7 @@ export async function getProductById(id) {
   const sql = getSql();
   await ensureByOrderColumn(sql);
   const rows = await sql`
-    SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, out_of_stock, presentations, shelf_note
+    SELECT id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, pickup_only, out_of_stock, presentations, shelf_note
     FROM products
     WHERE id = ${id}
     LIMIT 1
@@ -441,6 +446,8 @@ async function buildProductPayload(sql, rawInput, { baseProduct } = {}) {
       : normalizeBoolean(baseProduct?.isGlutenFree);
   const normalizedByOrder =
     input?.byOrder !== undefined ? normalizeBoolean(input.byOrder) : normalizeBoolean(baseProduct?.byOrder);
+  const normalizedPickupOnly =
+    input?.pickupOnly !== undefined ? normalizeBoolean(input.pickupOnly) : normalizeBoolean(baseProduct?.pickupOnly);
 
   let categoryName = baseProduct?.category ?? "";
   if (input?.category !== undefined) {
@@ -504,6 +511,7 @@ async function buildProductPayload(sql, rawInput, { baseProduct } = {}) {
     isKeto: normalizedIsKeto,
     isGlutenFree: normalizedIsGlutenFree,
     byOrder: normalizedByOrder,
+    pickupOnly: normalizedPickupOnly,
     outOfStock: normalizedOutOfStock,
     presentations: normalizedPresentations,
     variants: productHasFlavorVariants(normalizedProductType) ? normalizedVariants : [],
@@ -547,6 +555,7 @@ export async function createProduct(input) {
       is_keto,
       is_gluten_free,
       by_order,
+      pickup_only,
       out_of_stock,
       presentations,
       shelf_note
@@ -562,11 +571,12 @@ export async function createProduct(input) {
       ${payload.isKeto},
       ${payload.isGlutenFree},
       ${payload.byOrder},
+      ${payload.pickupOnly},
       ${payload.outOfStock},
       ${presentationsJson}::jsonb,
       ${payload.shelfNote ?? ""}
     )
-    RETURNING id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, out_of_stock, presentations, shelf_note
+    RETURNING id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, pickup_only, out_of_stock, presentations, shelf_note
   `;
   return mapProductRow(rows[0]);
 }
@@ -595,12 +605,13 @@ export async function updateProduct(id, input) {
       is_keto = ${payload.isKeto},
       is_gluten_free = ${payload.isGlutenFree},
       by_order = ${payload.byOrder},
+      pickup_only = ${payload.pickupOnly},
       out_of_stock = ${payload.outOfStock},
       presentations = ${presentationsJson}::jsonb,
       shelf_note = ${payload.shelfNote ?? ""},
       updated_at = now()
     WHERE id = ${id}
-    RETURNING id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, out_of_stock, presentations, shelf_note
+    RETURNING id, name, category, image, product_type, variants, is_vegan, is_keto, is_gluten_free, by_order, pickup_only, out_of_stock, presentations, shelf_note
   `;
   return mapProductRow(rows[0]);
 }

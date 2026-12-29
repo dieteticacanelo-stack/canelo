@@ -183,6 +183,7 @@ export function sanitizeProducts(productList, { defaultImage = DEFAULT_PRODUCT_I
           isKeto,
           isGlutenFree,
           ...(product?.byOrder ? { byOrder: true } : {}),
+          ...(product?.pickupOnly ? { pickupOnly: true } : {}),
           outOfStock: Boolean(product?.outOfStock),
         };
       }
@@ -203,6 +204,7 @@ export function sanitizeProducts(productList, { defaultImage = DEFAULT_PRODUCT_I
         isKeto,
         isGlutenFree,
         ...(product?.byOrder ? { byOrder: true } : {}),
+          ...(product?.pickupOnly ? { pickupOnly: true } : {}),
         outOfStock: Boolean(product?.outOfStock),
         ...(shelfNote ? { shelfNote } : {}),
       };

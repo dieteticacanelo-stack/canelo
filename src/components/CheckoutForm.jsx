@@ -44,7 +44,7 @@ export function validateCheckout(data, { needsEmail, needsPayment = false }) {
   return errors;
 }
 
-export default function CheckoutForm({ subtotal, shippingConfig, promos = [], recargos = {}, mpEnabled, onPayMercadoPago, onWhatsApp, busy, error }) {
+export default function CheckoutForm({ subtotal, pickupOnlyNames = [], shippingConfig, promos = [], recargos = {}, mpEnabled, onPayMercadoPago, onWhatsApp, busy, error }) {
   const [data, setData] = useState(loadSaved);
   const [errors, setErrors] = useState({});
   const set = (patch) => setData((d) => ({ ...d, ...patch }));
@@ -60,9 +60,13 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], re
   }, [data]);
 
   const pickupEnabled = shippingConfig?.pickup?.enabled !== false;
+  // algún producto del carrito es "solo retiro en el local": no se puede elegir envío
+  const soloRetiro = pickupOnlyNames.length > 0;
   useEffect(() => {
-    if (!pickupEnabled && data.method === "pickup") set({ method: "delivery" });
-  }, [pickupEnabled, data.method]);
+    if (soloRetiro) {
+      if (data.method !== "pickup") set({ method: "pickup" });
+    } else if (!pickupEnabled && data.method === "pickup") set({ method: "delivery" });
+  }, [pickupEnabled, soloRetiro, data.method]);
 
   const quote = useMemo(
     () =>
@@ -141,7 +145,7 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], re
     <div className="checkout">
       <fieldset className="checkout-block">
         <legend>¿Cómo lo recibís?</legend>
-        {pickupEnabled && (
+        {(pickupEnabled || soloRetiro) && (
           <label className={`checkout-option ${data.method === "pickup" ? "selected" : ""}`}>
             <input type="radio" name="method" checked={data.method === "pickup"} onChange={() => set({ method: "pickup" })} />
             <div>
@@ -152,13 +156,18 @@ export default function CheckoutForm({ subtotal, shippingConfig, promos = [], re
             </div>
           </label>
         )}
-        <label className={`checkout-option ${data.method === "delivery" ? "selected" : ""}`}>
-          <input type="radio" name="method" checked={data.method === "delivery"} onChange={() => set({ method: "delivery" })} />
+        <label className={`checkout-option ${data.method === "delivery" ? "selected" : ""} ${soloRetiro ? "disabled" : ""}`.trim()} style={soloRetiro ? { opacity: 0.55, cursor: "not-allowed" } : undefined}>
+          <input type="radio" name="method" checked={data.method === "delivery"} disabled={soloRetiro} onChange={() => set({ method: "delivery" })} />
           <div>
             <strong>Envío a domicilio</strong>
             <small>Poné tu código postal para ver el costo. Si no está en nuestra zona, lo coordinamos por WhatsApp.</small>
           </div>
         </label>
+        {soloRetiro && (
+          <p className="checkout-pickup-only" role="note">
+            ⚠️ <strong>{pickupOnlyNames.join(", ")}</strong> no se puede enviar: solo retiro por el local. Si querés envío, sacalo del carrito.
+          </p>
+        )}
       </fieldset>
 
       {data.method === "delivery" && (

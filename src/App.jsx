@@ -1478,6 +1478,7 @@ export default function App() {
       isKeto: Boolean(product.isKeto),
       isGlutenFree: Boolean(product.isGlutenFree),
       byOrder: Boolean(product.byOrder),
+      pickupOnly: Boolean(product.pickupOnly),
       outOfStock: Boolean(product.outOfStock),
       shelfNote: product.shelfNote ?? "",
       presentations: product.presentations.map((presentation) => ({
@@ -1704,6 +1705,7 @@ export default function App() {
         Boolean(editingProductDraft.isGlutenFree) ||
         isGlutenFreeFilterCategory(normalizedCategory),
       byOrder: Boolean(editingProductDraft.byOrder),
+      pickupOnly: Boolean(editingProductDraft.pickupOnly),
       outOfStock: Boolean(editingProductDraft.outOfStock),
       presentations: sanitizedPresentations.map((presentation) => ({
         label: presentation.label,
@@ -2512,6 +2514,7 @@ export default function App() {
         isOpen={isCartOpen}
         onClose={() => setCartOpen(false)}
         items={items}
+        pickupOnlyNames={[...new Set(items.map((i) => products.find((p) => p.id === i.productId)).filter((p) => p?.pickupOnly).map((p) => p.name))]}
         totals={totals}
         setQuantity={setQuantity}
         removeItem={removeItem}

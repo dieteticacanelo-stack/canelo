@@ -5123,3 +5123,14 @@ html {
     display: none;
   }
 }
+
+.checkout-pickup-only {
+  margin: 0.5rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: #fff4e5;
+  border: 1px solid #f3c58a;
+  color: #7a4300;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}

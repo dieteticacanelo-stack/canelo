@@ -47,3 +47,12 @@ describe("estado de Mercado Pago", () => {
     assert.equal(mapMercadoPagoOrderStatus({ status: "expired" }), "cancelled");
   });
 });
+
+import { pickupOnlyNames } from "./checkout.mjs";
+describe("pickupOnlyNames", () => {
+  it("devuelve los productos del carrito que son solo retiro", () => {
+    const catalog = [{ id: "yog", name: "Yogurt griego", pickupOnly: true }, { id: "alm", name: "Almendras" }];
+    assert.deepEqual(pickupOnlyNames(catalog, [{ productId: "yog" }, { productId: "alm" }, { productId: "yog" }]), ["Yogurt griego"]);
+    assert.deepEqual(pickupOnlyNames(catalog, [{ productId: "alm" }]), []);
+  });
+});

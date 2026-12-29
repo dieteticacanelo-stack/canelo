@@ -18,6 +18,7 @@ export default function CartDrawer({
   isOpen,
   onClose,
   items,
+  pickupOnlyNames = [],
   totals,
   setQuantity,
   removeItem,
@@ -180,6 +181,7 @@ export default function CartDrawer({
 
             <CheckoutForm
               subtotal={totals.total}
+              pickupOnlyNames={pickupOnlyNames}
               shippingConfig={checkoutConfig.shipping}
               promos={checkoutConfig.promos ?? []}
               recargos={checkoutConfig.recargos ?? {}}

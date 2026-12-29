@@ -285,6 +285,9 @@ export default function ProductPage({ product, products, items, onAddToCart, onA
               {unavailable ? "Sin stock" : room <= 0 ? "Ya están todas en tu carrito" : product.byOrder ? "Encargar" : "🛒 Agregar al carrito"}
             </button>
           </div>
+          {product.pickupOnly && (
+            <p className="pp-stock-note" style={{ color: "#7a4300" }}>Este producto no se envía: solo retiro por el local.</p>
+          )}
           {product.byOrder && !unavailable && (
             <p className="pp-stock-note" style={{ color: "#0c5921" }}>Producto por encargo: lo preparamos cuando lo pedís.</p>
           )}

@@ -29,6 +29,7 @@ function draftToPreviewProduct(draft) {
     isKeto: Boolean(draft.isKeto),
     isGlutenFree: Boolean(draft.isGlutenFree),
     byOrder: Boolean(draft.byOrder),
+    pickupOnly: Boolean(draft.pickupOnly),
     outOfStock: Boolean(draft.outOfStock),
     presentations: presentations.length ? presentations : [{ label: "—", price: 1 }],
     shelfNote: String(draft.shelfNote ?? "").trim(),
@@ -267,6 +268,15 @@ export default function ProductEditModal({
                 disabled={isActionDisabled}
               />
               Se vende por encargo
+            </label>
+            <label className="stock-toggle" title="Si está en el carrito, el cliente no puede elegir envío a domicilio">
+              <input
+                type="checkbox"
+                checked={Boolean(draft.pickupOnly)}
+                onChange={(event) => onEditProductField("pickupOnly", event.target.checked)}
+                disabled={isActionDisabled}
+              />
+              Solo retiro en el local (no se envía)
             </label>
             <label className="stock-toggle">
               <input
