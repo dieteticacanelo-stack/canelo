@@ -13176,6 +13176,7 @@ async function apAbrir(itemBase, opts){
     descripcion: '', descCargada: !prod,
     foto: null, fotoUrl: prod ? prod.image : '',
     sinTacc: prod ? !!prod.isGlutenFree : false, vegano: prod ? !!prod.isVegan : false, keto: prod ? !!prod.isKeto : false,
+    encargo: prod ? !!prod.byOrder : false, soloRetiro: prod ? !!prod.pickupOnly : false,
     soloSistema: false,
     tamanos: prod ? (prod.presentations || []).map(p => p.label) : [],
     sabores: prod ? (prod.variants || []).map(v => ({ id: v.id, label: v.label, fotoUrl: (v.image && v.image !== prod.image) ? v.image : '' })) : [],
@@ -13222,12 +13223,13 @@ async function apAbrir(itemBase, opts){
   w.innerHTML =
     '<div class="ap-h"><b>' + (prod ? '✏️ Editar producto' : '➕ Agregar producto') + '</b><small>se guarda en el sistema y en la web, ya vinculado</small><button type="button" class="ap-min" title="Minimizar: seguís usando el sistema y volvés cuando quieras">—</button><button type="button" class="ap-x" title="Cerrar">✕</button></div>' +
     (prod ? '' : '<div class="ap-s" style="background:#f6f9f5;"><label class="l">🔎 ¿Ya está en la web? Buscalo y abrilo para editarlo, vincularlo o borrarlo</label><input type="text" class="ap-buscaweb" list="apWebList" placeholder="Escribí el nombre del producto de la web…" style="width:100%;box-sizing:border-box;border:1.5px solid #9cc3a4;border-radius:8px;padding:8px 10px;font-size:14px;"><datalist id="apWebList"></datalist></div>') +
-    '<div class="ap-s"><div class="ap-t">1 · El producto</div><div class="ap-foto"><div style="width:118px;flex:none;"><div class="ap-ph" title="Tocá para elegir la foto">📷<br>Elegir foto</div><div class="ap-fhelp" style="font-size:11px;line-height:1.35;color:#6b6252;margin-top:6px;"><b>Formato:</b> cuadrada (1:1), fondo blanco, producto centrado. JPG, PNG o WebP. Ideal 900×900 px (se achica sola).</div></div><input type="file" accept="image/*" class="ap-file" style="display:none"><div style="flex:1">' +
+    '<div class="ap-s"><div class="ap-t">1 · El producto</div><div class="ap-foto"><div style="width:118px;flex:none;"><div class="ap-ph" title="Tocá para elegir la foto">📷<br>Elegir foto</div><button type="button" class="ap-cam" style="margin-top:6px;width:100%;padding:5px 4px;border:1px solid #c9bfae;border-radius:8px;background:#fff;font-size:12px;cursor:pointer;">📱 Sacar foto</button><input type="file" accept="image/*" capture="environment" class="ap-file-cam" style="display:none"><div class="ap-fhelp" style="font-size:11px;line-height:1.35;color:#6b6252;margin-top:6px;"><b>Formato:</b> cuadrada (1:1), fondo blanco, producto centrado. JPG, PNG o WebP. Ideal 900×900 px (se achica sola).</div></div><input type="file" accept="image/*" class="ap-file" style="display:none"><div style="flex:1">' +
       '<div class="ap-g"><div><label class="l">Nombre en la web</label><input type="text" class="ap-nombre" placeholder="Ej: Salsa de soja Tradicional"></div>' +
       '<div><label class="l">Marca</label><input type="text" class="ap-marca" placeholder="Ej: Bitarwan"></div>' +
       '<div><label class="l">Categoría en la web</label><select class="ap-cat"></select></div></div>' +
       '<div style="margin-top:8px"><label class="l">Descripción (opcional)</label><textarea class="ap-desc" placeholder="Para qué sirve, cómo se usa, ingredientes, si es apto celíacos…"></textarea></div>' +
       '<label class="ap-chk"><input type="checkbox" class="ap-tacc"> Sin TACC</label><label class="ap-chk"><input type="checkbox" class="ap-veg"> Vegano</label><label class="ap-chk"><input type="checkbox" class="ap-keto"> Keto</label>' +
+      '<label class="ap-chk" title="La web muestra «Encargar» y deja pedirlo aunque tenga stock 0"><input type="checkbox" class="ap-enc"> Por encargo</label><label class="ap-chk" title="Si está en el carrito, el cliente no puede elegir envío"><input type="checkbox" class="ap-ret"> Solo retiro (no se envía)</label>' +
       '<label class="ap-chk" style="margin-left:auto;color:#8a4b00;"><input type="checkbox" class="ap-solo"> Solo en el sistema (no va a la web)</label>' +
     '</div></div></div>' +
     '<div class="ap-s"><div class="ap-t">2 · Tamaños y sabores</div><div style="display:flex;gap:40px;flex-wrap:wrap;">' +
@@ -13242,12 +13244,15 @@ async function apAbrir(itemBase, opts){
   // datos generales
   $('.ap-nombre').value = st.nombre; $('.ap-marca').value = st.marca; $('.ap-desc').value = st.descripcion;
   $('.ap-tacc').checked = st.sinTacc; $('.ap-veg').checked = st.vegano; $('.ap-keto').checked = st.keto;
+  $('.ap-enc').checked = st.encargo; $('.ap-ret').checked = st.soloRetiro;
   const cats = (cat.categories || []).filter(c => !/^(todos|ofertas|nuevos)$/i.test(c));
   $('.ap-cat').innerHTML = '<option value="">— Elegí la categoría —</option>' + cats.map(c => '<option>' + apEsc(c) + '</option>').join('');
   $('.ap-cat').value = st.categoria || '';
   const pintarFoto = () => { const ph = $('.ap-ph'); const u = st.foto || st.fotoUrl; ph.style.backgroundImage = u ? 'url("' + u + '")' : ''; ph.innerHTML = u ? '' : '📷<br>Elegir foto'; };
   pintarFoto();
   $('.ap-ph').onclick = () => $('.ap-file').click();
+  $('.ap-cam').onclick = () => $('.ap-file-cam').click();
+  $('.ap-file-cam').onchange = e => $('.ap-file').onchange(e);
   $('.ap-file').onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try{ st.foto = await apFotoAchicar(f); pintarFoto(); msg(''); }catch(err){ msg(err.message, true); } };
   $('.ap-nombre').oninput = e => { st.nombre = e.target.value; nombresAuto(); };
   $('.ap-marca').oninput = e => { st.marca = e.target.value; nombresAuto(); };
@@ -13435,6 +13440,7 @@ async function apAbrir(itemBase, opts){
     const product = {
       name: st.nombre.trim() || 'Producto sin nombre', category: st.categoria || 'Almacén', image: img, productType: tipo,
       isGlutenFree: $('.ap-tacc').checked, isVegan: $('.ap-veg').checked, isKeto: $('.ap-keto').checked,
+      byOrder: $('.ap-enc').checked, pickupOnly: $('.ap-ret').checked,
       presentations: sizes,
       variants: variants.map((v, i) => { const sab = st.sabores[i]; return { id: v.id || ('sabor-' + (i + 1)), label: v.label, prices: Object.keys(v.prices).length ? v.prices : undefined, outOfStock: v.outOfStock, image: v.image || (sab && sab.fotoUrl) || img }; })
     };
@@ -13454,6 +13460,7 @@ async function apAbrir(itemBase, opts){
     w.querySelectorAll('.ap-chips input[type=text]').forEach(i => { if (i.value.trim() && i.onblur) i.onblur(); });
     st.categoria = $('.ap-cat').value; st.descripcion = $('.ap-desc').value;
     st.sinTacc = $('.ap-tacc').checked; st.vegano = $('.ap-veg').checked; st.keto = $('.ap-keto').checked;
+    st.encargo = $('.ap-enc').checked; st.soloRetiro = $('.ap-ret').checked;
     const cs = combos().map(([s, t]) => fila(s, t)).filter(f => apNum(f.venta) > 0);
     if (!st.soloSistema){
       if (!st.nombre.trim()) return msg('Falta el nombre del producto.', true);
@@ -13490,7 +13497,7 @@ async function apAbrir(itemBase, opts){
     try{
       const d = await nubeFetch('/api/pos/product-save', { method: 'POST', body: JSON.stringify({
         productId: st.productId,
-        product: { name: st.nombre.trim(), category: st.categoria, image: st.foto || undefined, isGlutenFree: st.sinTacc, isVegan: st.vegano, isKeto: st.keto, presentations: sizes, variants },
+        product: { name: st.nombre.trim(), category: st.categoria, image: st.foto || undefined, isGlutenFree: st.sinTacc, isVegan: st.vegano, isKeto: st.keto, byOrder: st.encargo, pickupOnly: st.soloRetiro, presentations: sizes, variants },
         brand: st.marca.trim(), description: st.descripcion,
         items: enviar, unlink
       }) });

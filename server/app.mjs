@@ -955,6 +955,8 @@ app.get("/api/pos/catalog", requirePos, requirePosOwner, async (_req, res) => {
         isGlutenFree: p.isGlutenFree,
         isVegan: p.isVegan,
         isKeto: p.isKeto,
+        ...(p.byOrder ? { byOrder: true } : {}),
+        ...(p.pickupOnly ? { pickupOnly: true } : {}),
         presentations: p.presentations,
         variants: (p.variants ?? []).map((v) => ({ id: v.id, label: v.label, prices: v.prices, outOfStock: v.outOfStock, image: v.image })),
         brand: brands?.[p.id] ?? "",
@@ -1006,6 +1008,8 @@ app.post("/api/pos/product-save", requirePos, requirePosOwner, async (req, res) 
       isGlutenFree: Boolean(p.isGlutenFree),
       isVegan: Boolean(p.isVegan),
       isKeto: Boolean(p.isKeto),
+      ...(p.byOrder !== undefined ? { byOrder: Boolean(p.byOrder) } : {}),
+      ...(p.pickupOnly !== undefined ? { pickupOnly: Boolean(p.pickupOnly) } : {}),
       presentations: sizes.map((s) => {
         const prev = (current?.presentations ?? []).find((x) => x.label === s.label);
         return prev ? { ...prev, label: s.label, price: s.price } : s;
