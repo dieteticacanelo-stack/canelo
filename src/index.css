@@ -5188,3 +5188,19 @@ html {
   padding: 0.15rem 0.4rem;
   font-size: 0.85rem;
 }
+
+.g-review-src {
+  margin-top: auto;
+  padding-top: 0.55rem;
+  border-top: 1px solid #f0e6d6;
+  font-size: 0.85rem;
+  color: #5a6472;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.g-review-src:hover {
+  color: #0c5921;
+  text-decoration: underline;
+}

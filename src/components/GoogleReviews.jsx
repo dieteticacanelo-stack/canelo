@@ -46,6 +46,9 @@ export default function GoogleReviews({ reviews = googleReviews, url = googleRev
               </figcaption>
             </div>
             <blockquote>{r.text}</blockquote>
+            <a className="g-review-src" href={url} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">📍</span> Reseña publicada en Google Maps
+            </a>
           </figure>
         ))}
       </div>
