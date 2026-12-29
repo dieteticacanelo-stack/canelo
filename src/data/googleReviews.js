@@ -3,6 +3,7 @@
 export const googleReviewsUrl = "https://www.google.com/maps/search/?api=1&query=Canelo%20Tienda%20Saludable%2C%20Espa%C3%B1a%20353%2C%20Alta%20Gracia";
 
 export const googleReviews = [
+  { name: "Lean Jose", stars: 5, text: "Gran local. Vayan" },
   { name: "Carlos Garzaniti", stars: 5, text: "Me atendieron muy bien , buena variedad de productos y el local muy aestetic. Me dijeron que van a agregar más cosas ! Los precios re buenos mejor que en el super" },
   { name: "Fernando Pugliese", stars: 5, text: "Excelente atención de Esteban, muy buenos precios, además le comenté de otros productos y quedó en que me los va a traer. De primera." },
   { name: "Eugenia Gonzalez", stars: 5, text: "Excelente atención!!! Mucha variedad y opciones saludables..pero sobre todo calidad. Muy buena experiencia!!! LO RECOMIENDO 👍" },
