@@ -388,7 +388,7 @@
   .fc-row.lbad{ border-left-color:#C0392B; background:#FFF7F6; outline:2px solid #C0392B; }
   .fc-pz small{ display:block; color:#7B1E3A; font-weight:800; font-size:11px; } .fc-pz b{ display:block; font-size:17px; color:#5E1429; } .fc-pz em{ display:block; font-style:normal; font-size:11px; font-weight:700; color:#0F5A23; min-height:13px; } .fc-pz em.neg{ color:#C0392B; }
   .fc-acc{ display:flex; gap:4px; } .fc-acc button{ padding:5px 7px !important; } .fc-acc button.fw{ background:#7B1E3A; color:#fff; border-color:#7B1E3A; font-size:11px; font-weight:800; letter-spacing:.02em; } .fc-acc button.fw:hover{ background:#5E1429; }
-  .fc-acc button.fweb{ background:#fff; border-color:#C8C2B4; } .fc-acc button.fweb.ok{ background:#0b4fa3; border-color:#0b4fa3; } .fc-acc button.fweb.mal{ background:#C0392B; border-color:#C0392B; } .fc-acc button.fweb.sin{ opacity:.55; } .fc-acc button.fx{ margin-left:6px; } .fc-acc button.fok{ background:#1E7B3A; color:#fff; border-color:#1E7B3A; font-weight:900; } .fc-acc button.fok:hover{ background:#176330; } .fc-acc button{ background:#fff; border:2px solid #E3D3D8; border-radius:8px; padding:5px 9px; cursor:pointer; font-size:13px; color:#7B1E3A; } .fc-acc button.fx{ color:#C0392B; }
+  .fc-acc button.fweb{ background:#fff; border-color:#C8C2B4; } .fc-acc button.fweb.ok{ background:#0b4fa3; border-color:#0b4fa3; } .fc-acc button.fweb.mal{ background:#C0392B; border-color:#C0392B; } .fc-acc button.fweb.sin{ opacity:.55; } .fc-acc button.fweb.add{ background:#E8760C; border-color:#E8760C; color:#fff; font-weight:800; white-space:nowrap; } .fc-acc button.fx{ margin-left:6px; } .fc-acc button.fok{ background:#1E7B3A; color:#fff; border-color:#1E7B3A; font-weight:900; } .fc-acc button.fok:hover{ background:#176330; } .fc-acc button{ background:#fff; border:2px solid #E3D3D8; border-radius:8px; padding:5px 9px; cursor:pointer; font-size:13px; color:#7B1E3A; } .fc-acc button.fx{ color:#C0392B; }
   .fc-acc button:hover{ background:#F6E9ED; }
   @media (max-width:900px){ .fc-layout{ flex-direction:column; } .fc-side{ width:auto; } .fc-hd{ display:none; } .fc-row{ grid-template-columns:1fr 1fr !important; } }
   .of-form{ font-family:-apple-system,'Segoe UI',sans-serif; padding:8px 0 4px; }
@@ -10175,8 +10175,10 @@ async function fcWebEstado(){
     if (mis.some(id => distintos.has(id))) est = 'mal';
     else if (enWeb.length) est = 'ok';
     b.dataset.estado = est;
-    b.className = 'fweb ' + est;
-    b.title = est === 'ok' ? 'Precios actualizados en la web' : est === 'mal' ? 'Hay precios distintos en la web: tocá para actualizarlos' : 'No está vinculado con la web';
+    const agregar = est === 'sin' && mis.length > 0;
+    b.className = 'fweb ' + (agregar ? 'add' : est);
+    b.textContent = agregar ? '🌐 Agregar a la web' : '🌐';
+    b.title = est === 'ok' ? 'Precios actualizados en la web' : est === 'mal' ? 'Hay precios distintos en la web: tocá para actualizarlos' : agregar ? 'Este producto está en la lista pero no en la web: tocá para agregarlo' : 'No está en la lista de precios';
   });
 }
 function fcWeb(prods, btn){
@@ -10186,7 +10188,14 @@ function fcWeb(prods, btn){
   if (!ids.length){ fcAviso(btn, 'Este producto todavía no está en la lista de precios: pasalo primero con ⇄.', '#7A4F00'); return; }
   const est = btn && btn.dataset.estado;
   if (est === 'ok'){ fcAviso(btn, '✅ Está actualizado en la web', '#0b4fa3'); fcWebEstadoProgramar(0); return; }
-  if (est === 'sin'){ fcAviso(btn, 'Este producto no está vinculado con la web (Gestión → Sistema del local).', '#5A6472'); return; }
+  if (est === 'sin'){
+    // está en la lista pero no en la web: se abre «Agregar producto» con todos sus tamaños ya cargados
+    const p = prods[0], cat = FC_CATS[p.cat], L = [];
+    cat.pesos.forEach((g, i) => { if (fcOff(p.cat, i)) return; const it = fcBuscarItem(p, g); if (it && it.id && !L.includes(it)) L.push(it); });
+    if (!L.length){ fcAviso(btn, 'Este producto todavía no está en la lista de precios: pasalo primero con ⇄.', '#7A4F00'); return; }
+    apAbrir(L[0], { extraItems: L, nombre: p.nombre });
+    return;
+  }
   fcAvisarWeb(ids);
   setTimeout(() => fcWebEstadoProgramar(0), 4000);
 }
@@ -13243,6 +13252,16 @@ async function apAbrir(itemBase, opts){
     }
     try{ const r = await fetch('/api/product-info/' + encodeURIComponent(prod.id)); const d = await r.json(); st.descripcion = (d && d.description) || ''; }catch(e){}
     st.descCargada = true;
+  } else if (itemBase && Array.isArray(opts.extraItems) && opts.extraItems.length){
+    // desde Fraccionamiento: un producto de la web con un tamaño por cada bolsita que ya está en la lista
+    const tamDe = it => { const t = (typeof lpTam === 'function') ? lpTam(it.nombre) : null; return t ? { v: t.t === 'g' ? t.v : t.v * 1000, lab: t.t === 'g' ? (t.v >= 1000 ? (t.v / 1000) + 'kg' : t.v + 'gr') : t.t === 'ml' ? (t.v >= 1000 ? (t.v / 1000) + 'L' : t.v + 'cc') : t.v + 'u' } : null; };
+    const L = opts.extraItems.map(it => ({ it, t: tamDe(it) })).filter(x => x.t).sort((a, b) => a.t.v - b.t.v);
+    if (opts.nombre) st.nombre = opts.nombre;
+    L.forEach(({ it, t }) => {
+      if (st.tamanos.includes(t.lab)) return;
+      st.tamanos.push(t.lab);
+      st.filas[clave('', t.lab)] = { itemId: it.id, nombre: it.nombre || '', nombreAuto: false, codigo: it.codigoBarra || '', mayorista: it.mayorista, venta: it.minorista, stock: it.stockQty || 0, np: !!it.enVenta, pdfSel: it.pdfSel };
+    });
   } else if (itemBase){
     const t = (typeof lpTam === 'function') ? lpTam(itemBase.nombre) : null;
     const tam = t ? (t.t === 'g' ? (t.v >= 1000 ? (t.v / 1000) + 'kg' : t.v + 'gr') : t.t === 'ml' ? (t.v >= 1000 ? (t.v / 1000) + 'L' : t.v + 'cc') : t.v + 'u') : '1u';
@@ -13581,6 +13600,7 @@ async function apAbrir(itemBase, opts){
         items: enviar, unlink
       }) });
       toastMsg(prod ? '✔ Cambios guardados en el sistema y en la web' : '✔ Producto agregado en el sistema y en la web', (st.nombre || '') + ' · ' + enviar.length + (enviar.length === 1 ? ' producto vinculado' : ' productos vinculados'), 4500);
+      try{ fcWebEstadoProgramar(500); }catch(e){}
       if (opts.borrarProducto && opts.borrarProducto !== st.productId){
         try{
           await nubeFetch('/api/pos/product-delete', { method: 'POST', body: JSON.stringify({ productId: opts.borrarProducto }) });
