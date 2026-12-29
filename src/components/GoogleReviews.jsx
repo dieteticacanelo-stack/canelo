@@ -29,10 +29,6 @@ export default function GoogleReviews({ reviews = googleReviews, url = googleRev
           </p>
         </div>
         <div className="g-reviews-side">
-          <div className="g-reviews-badge">
-            <b>+1.500</b>
-            <span>clientes confían en nuestros productos</span>
-          </div>
           <a className="g-reviews-all" href={url} target="_blank" rel="noopener noreferrer">
             Ver todas en Google →
           </a>
