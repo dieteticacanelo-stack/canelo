@@ -165,6 +165,15 @@ const slugify = (value) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+// cuánto coincide un producto con la búsqueda: 0 = todas las palabras en el nombre, 1 = nombre o marca, 2 = solo por la categoría
+function searchScore(product, words) {
+  const name = normText(product?.name ?? "");
+  const nameBrand = normText(`${product?.name ?? ""} ${product?.brand ?? ""}`);
+  if (words.every((w) => name.includes(w))) return 0;
+  if (words.every((w) => nameBrand.includes(w))) return 1;
+  return 2;
+}
+
 function loadStoredData(storageKey, fallback) {
   if (typeof window === "undefined") return fallback;
   const storedValue = window.localStorage.getItem(storageKey);
@@ -823,6 +832,11 @@ export default function App() {
         const hay = normText(`${product.name} ${product.category} ${product.brand ?? ""}`);
         return words.every((w) => hay.includes(w));
       });
+      // primero los que lo tienen en el NOMBRE (ej. "yogur" → el yogurt), después marca y al final los que solo coinciden por la categoría
+      filtered = filtered
+        .map((product, i) => ({ product, i, score: searchScore(product, words) }))
+        .sort((a, b) => a.score - b.score || a.i - b.i)
+        .map((x) => x.product);
     }
 
     if (selectedBrand && selectedCategory !== "Todas") {
@@ -891,8 +905,16 @@ export default function App() {
       return acc;
     }, {});
 
-    return sortCategoryEntries(Object.entries(grouped));
-  }, [sortCategoryEntries, visibleProducts]);
+    const entries = sortCategoryEntries(Object.entries(grouped));
+    const words = normText(categorySearch).split(/\s+/).filter(Boolean);
+    if (!words.length) return entries;
+    // con búsqueda: primero la categoría que tiene el producto que mejor coincide
+    const best = (list) => Math.min(...list.map((p) => searchScore(p, words)));
+    return entries
+      .map((entry, i) => ({ entry, i, score: best(entry[1]) }))
+      .sort((a, b) => a.score - b.score || a.i - b.i)
+      .map((x) => x.entry);
+  }, [sortCategoryEntries, visibleProducts, categorySearch]);
 
   // Inicio sin categoría elegida: abajo se muestran solo algunas categorías (el resto, desde las tarjetas)
   const isHomeOverview = route.kind === "home" && selectedCategory === "Todas" && !categorySearch.trim() && !selectedProductId;
