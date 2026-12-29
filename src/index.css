@@ -474,6 +474,9 @@ p {
 
 .admin-product-list-actions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.2rem;
   flex-shrink: 0;
 }
@@ -5133,4 +5136,18 @@ html {
   color: #7a4300;
   font-size: 0.92rem;
   line-height: 1.4;
+}
+
+.admin-product-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  margin-right: 0.6rem;
+  cursor: pointer;
+}
+.admin-product-flag input {
+  width: 16px;
+  height: 16px;
 }

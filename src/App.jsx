@@ -1342,6 +1342,18 @@ export default function App() {
     });
   };
 
+  // Gestión → Productos: "Por encargo" y "Solo retiro"
+  const handleToggleProductFlag = async (product, patch) => {
+    if (!ensureCatalogApiWritable()) return;
+    setProductAdminError("");
+    await withAdminPendingAction("product-flag", async () => {
+      await updateProductApi(product.id, patch);
+      await refreshCatalogFromApi({ showRefreshing: true });
+    }).catch((err) => {
+      setProductAdminError(err?.message || "No se pudo guardar el cambio.");
+    });
+  };
+
   const handleSelectPromoProduct = (product) => {
     const nextState = getPromoStateForProduct(product, "");
     setPromoProductId(product.id);
@@ -2466,6 +2478,7 @@ export default function App() {
             editingProductDraft={editingProductDraft}
             onStartEditProduct={handleStartEditProduct}
             onMoveProduct={handleMoveProductCategory}
+            onToggleProductFlag={handleToggleProductFlag}
             onEditProductField={handleEditProductField}
             onEditProductPresentationField={handleEditProductPresentationField}
             onAddPresentationToDraft={handleAddPresentationToDraft}

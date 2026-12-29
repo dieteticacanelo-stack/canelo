@@ -27,7 +27,7 @@ import { formatAdminPresentationsSummary } from "../utils/adminPromo";
 import { formatPrice } from "../utils/whatsapp";
 
 
-function ProductListItem({ product, categoryOptions, onMoveProduct, isActionDisabled }) {
+function ProductListItem({ product, categoryOptions, onMoveProduct, onToggleProductFlag, isActionDisabled }) {
   return (
     <li className="admin-product-list-item">
       <div className="admin-product-list-row">
@@ -63,6 +63,24 @@ function ProductListItem({ product, categoryOptions, onMoveProduct, isActionDisa
           </span>
         </div>
         <div className="admin-product-list-actions">
+          <label className="admin-product-flag" title="La web muestra «Encargar» y deja pedirlo aunque en el sistema tenga stock 0">
+            <input
+              type="checkbox"
+              checked={Boolean(product.byOrder)}
+              disabled={isActionDisabled}
+              onChange={(event) => onToggleProductFlag?.(product, { byOrder: event.target.checked })}
+            />
+            <span>Por encargo</span>
+          </label>
+          <label className="admin-product-flag" title="Si está en el carrito, el cliente no puede elegir envío a domicilio">
+            <input
+              type="checkbox"
+              checked={Boolean(product.pickupOnly)}
+              disabled={isActionDisabled}
+              onChange={(event) => onToggleProductFlag?.(product, { pickupOnly: event.target.checked })}
+            />
+            <span>Solo retiro</span>
+          </label>
           <label className="admin-product-move">
             <span>Mover a</span>
             <select
@@ -297,6 +315,7 @@ export default function AdminPanel({
   onCancelEditProduct,
   onDeleteProduct,
   onMoveProduct,
+  onToggleProductFlag,
   onLogout,
   normalizeCategoryName,
   onCatalogRefresh,
@@ -493,6 +512,7 @@ export default function AdminPanel({
                         product={product}
                         categoryOptions={productCategoryOptions}
                         onMoveProduct={onMoveProduct}
+                        onToggleProductFlag={onToggleProductFlag}
                         isActionDisabled={isActionDisabled}
                       />
                     ))}
