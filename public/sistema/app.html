@@ -2236,7 +2236,7 @@ function formatFechaLarga(iso){
 
 let fechaSeleccionada = todayISO();
 
-// ===== Deshacer / Rehacer en todo el sistema (Ctrl+Z / Ctrl+Y) =====
+// ===== Deshacer / Rehacer en todo el sistema (Ctrl+Z / Ctrl+Shift+Z) =====
 // Compara el estado completo despues de cada accion (o de escribir una pausa) y guarda cada cambio como un paso.
 var undoStack = [], redoStack = [], undoBase = null, undoTimer = null, undoBusy = false;
 var UNDO_MAX = 80;
@@ -7705,7 +7705,7 @@ window.addEventListener('beforeunload', e => {
   }
 });
 
-// Ctrl+Z / Ctrl+Y respetan lo que estás haciendo:
+// Ctrl+Z (deshacer) / Ctrl+Shift+Z (rehacer) respetan lo que estás haciendo:
 // 1) escribiendo en un casillero (cualquiera, también en ventanas): deshace SOLO el texto de ese casillero (lo hace el navegador)
 // 2) con una ventana abierta (agregar producto, pedidos, etc.): no toca la lista
 // 3) si no: deshace el último cambio de la lista / ventas / caja
@@ -7727,7 +7727,7 @@ function undoVentanaAbierta(){
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const key = String(e.key || '').toLowerCase();
-  const esDeshacer = key === 'z' && !e.shiftKey, esRehacer = key === 'y' || (key === 'z' && e.shiftKey);
+  const esDeshacer = key === 'z' && !e.shiftKey, esRehacer = key === 'z' && e.shiftKey;   // rehacer: Ctrl+Shift+Z
   if (!esDeshacer && !esRehacer) return;
   const act = document.activeElement;
   // 1) el navegador deshace el texto del casillero: si escribiste ahí, o si es un casillero de una ventana
@@ -11827,7 +11827,7 @@ tbody tr.filtered-out{ display:none; }
     }
   });
 
-  // ===== Deshacer / rehacer (Ctrl+Z / Ctrl+Y): cada accion en las hojas de pedido es un paso =====
+  // ===== Deshacer / rehacer (Ctrl+Z / Ctrl+Shift+Z): cada accion en las hojas de pedido es un paso =====
   var pdUndo = [], pdRedo = [], pdBase = null, pdTimer = null, pdBusy = false;
   function pdSer(){ syncActiveSheetFromDOM(); return JSON.stringify(sheets); }
   function pdRevisar(){
@@ -11913,11 +11913,11 @@ tbody tr.filtered-out{ display:none; }
     pdAplicar(sig, null, JSON.parse(cur));
     showToast('↪ Rehecho: ' + det, false, 4200);
   }
-  // Ctrl+Z / Ctrl+Y: escribiendo en un casillero deshace solo ese texto (lo hace el navegador); si no, deshace el ultimo cambio de la hoja
+  // Ctrl+Z / Ctrl+Shift+Z: escribiendo en un casillero deshace solo ese texto (lo hace el navegador); si no, deshace el ultimo cambio de la hoja
   document.addEventListener('keydown', function(e){
     if(!((e.ctrlKey || e.metaKey) && !e.altKey)) return;
     var k = String(e.key || '').toLowerCase();
-    var des = k === 'z' && !e.shiftKey, reh = k === 'y' || (k === 'z' && e.shiftKey);
+    var des = k === 'z' && !e.shiftKey, reh = k === 'z' && e.shiftKey;
     if(!des && !reh) return;
     var el = document.activeElement;
     if(el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|number|tel|email|url|date|)$/i.test(el.type || 'text'))) && !el.readOnly && !el.disabled) return;
