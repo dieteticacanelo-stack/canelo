@@ -13226,7 +13226,7 @@ async function apAbrir(itemBase, opts){
   w.innerHTML =
     '<div class="ap-h"><b>' + (prod ? '✏️ Editar producto' : '➕ Agregar producto') + '</b><small>se guarda en el sistema y en la web, ya vinculado</small><button type="button" class="ap-min" title="Minimizar: seguís usando el sistema y volvés cuando quieras">—</button><button type="button" class="ap-x" title="Cerrar">✕</button></div>' +
     (prod ? '' : '<div class="ap-s" style="background:#f6f9f5;"><label class="l">🔎 ¿Ya está en la web? Buscalo y abrilo para editarlo, vincularlo o borrarlo</label><input type="text" class="ap-buscaweb" list="apWebList" placeholder="Escribí el nombre del producto de la web…" style="width:100%;box-sizing:border-box;border:1.5px solid #9cc3a4;border-radius:8px;padding:8px 10px;font-size:14px;"><datalist id="apWebList"></datalist></div>') +
-    '<div class="ap-s"><div class="ap-t">1 · El producto</div><div class="ap-foto"><div style="width:118px;flex:none;"><div class="ap-ph" title="Tocá para elegir la foto">📷<br>Elegir foto</div><button type="button" class="ap-cam" style="margin-top:6px;width:100%;padding:5px 4px;border:1px solid #c9bfae;border-radius:8px;background:#fff;font-size:12px;cursor:pointer;">📱 Sacar foto</button><input type="file" accept="image/*" capture="environment" class="ap-file-cam" style="display:none"><div class="ap-fhelp" style="font-size:11px;line-height:1.35;color:#6b6252;margin-top:6px;"><b>Formato:</b> cuadrada (1:1), fondo blanco, producto centrado. JPG, PNG o WebP. Ideal 900×900 px (se achica sola).</div></div><input type="file" accept="image/*" class="ap-file" style="display:none"><div style="flex:1">' +
+    '<div class="ap-s"><div class="ap-t">1 · El producto</div><div class="ap-foto"><div style="width:118px;flex:none;"><div class="ap-ph" title="Tocá para elegir la foto">📷<br>Elegir foto</div><div class="ap-fhelp" style="font-size:11px;line-height:1.35;color:#6b6252;margin-top:6px;"><b>Formato:</b> cuadrada (1:1), fondo blanco, producto centrado. JPG, PNG o WebP. Ideal 900×900 px (se achica sola).</div></div><input type="file" accept="image/*" class="ap-file" style="display:none"><div style="flex:1">' +
       '<div class="ap-g"><div><label class="l">Nombre en la web</label><input type="text" class="ap-nombre" placeholder="Ej: Salsa de soja Tradicional"></div>' +
       '<div><label class="l">Marca</label><input type="text" class="ap-marca" placeholder="Ej: Bitarwan"></div>' +
       '<div><label class="l">Categoría en la web</label><select class="ap-cat"></select></div></div>' +
@@ -13256,8 +13256,6 @@ async function apAbrir(itemBase, opts){
   const pintarFoto = () => { const ph = $('.ap-ph'); const u = st.foto || st.fotoUrl; ph.style.backgroundImage = u ? 'url("' + u + '")' : ''; ph.innerHTML = u ? '' : '📷<br>Elegir foto'; };
   pintarFoto();
   $('.ap-ph').onclick = () => $('.ap-file').click();
-  $('.ap-cam').onclick = () => $('.ap-file-cam').click();
-  $('.ap-file-cam').onchange = e => $('.ap-file').onchange(e);
   $('.ap-file').onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try{ st.foto = await apFotoAchicar(f); pintarFoto(); msg(''); }catch(err){ msg(err.message, true); } };
   $('.ap-nombre').oninput = e => { st.nombre = e.target.value; nombresAuto(); };
   $('.ap-marca').oninput = e => { st.marca = e.target.value; nombresAuto(); };
