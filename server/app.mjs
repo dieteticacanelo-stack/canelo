@@ -959,7 +959,7 @@ app.get("/api/pos/catalog", requirePos, requirePosOwner, async (_req, res) => {
         ...(p.pickupOnly ? { pickupOnly: true } : {}),
         ...(p.extraCategories?.length ? { extraCategories: p.extraCategories } : {}),
         presentations: p.presentations,
-        variants: (p.variants ?? []).map((v) => ({ id: v.id, label: v.label, prices: v.prices, outOfStock: v.outOfStock, image: v.image })),
+        variants: (p.variants ?? []).map((v) => ({ id: v.id, label: v.label, prices: v.prices, outOfStock: v.outOfStock, image: v.image, ...(v.description ? { description: v.description } : {}) })),
         brand: brands?.[p.id] ?? "",
       })),
       links: links
@@ -1000,6 +1000,8 @@ app.post("/api/pos/product-save", requirePos, requirePosOwner, async (req, res) 
       else delete out.prices;
       // foto propia del sabor (nueva, elegida en el sistema)
       if (typeof v.image === "string" && v.image.startsWith("data:")) out.image = v.image;
+      // descripción / ingredientes propios del sabor
+      if (typeof v.description === "string") out.description = v.description.trim().slice(0, 3000);
       return out;
     });
     const input = {

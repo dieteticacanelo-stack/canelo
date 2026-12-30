@@ -13150,7 +13150,7 @@ async function lpwAbrir(ids, btn){
   .ap-ph{ width:118px; height:118px; flex:none; border-radius:12px; background:#f3efe7 center/contain no-repeat; border:2px dashed #c9bfae; display:flex; align-items:center; justify-content:center; font-size:12px; color:#8a7f6c; cursor:pointer; text-align:center; }
   .ap-chk{ display:inline-flex; gap:6px; align-items:center; margin:8px 16px 0 0; font-size:14px; cursor:pointer; }
   .ap-chips{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-  .ap-chip{ border:1.5px solid #0C5921; color:#0C5921; border-radius:999px; padding:4px 6px 4px 12px; font-weight:700; font-size:13px; display:inline-flex; gap:6px; align-items:center; }
+  .ap-chip.sel{ background:#E8F3EA; box-shadow:0 0 0 3px #E8760C, 0 4px 10px rgba(0,0,0,.18); } .ap-chip-desc{ margin-left:4px; font-size:11px; } .ap-chip{ border:1.5px solid #0C5921; color:#0C5921; border-radius:999px; padding:4px 6px 4px 12px; font-weight:700; font-size:13px; display:inline-flex; gap:6px; align-items:center; }
   .ap-chip-foto{ width:26px; height:26px; border-radius:6px; background:#f3efe7 center/cover no-repeat; border:1.5px dashed #b9ae99; display:inline-flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer; margin-left:-6px; }
   .ap-chip button{ border:0; background:#e8f1ea; color:#0C5921; border-radius:999px; width:20px; height:20px; min-width:0; padding:0; margin:0; cursor:pointer; font-weight:800; font-size:11px; line-height:1; display:inline-flex; align-items:center; justify-content:center; box-shadow:none; }
   .ap-chips input{ width:120px !important; padding:5px 8px !important; border-radius:999px !important; }
@@ -13238,7 +13238,7 @@ async function apAbrir(itemBase, opts){
     encargo: prod ? !!prod.byOrder : false, soloRetiro: prod ? !!prod.pickupOnly : false,
     soloSistema: false,
     tamanos: prod ? (prod.presentations || []).map(p => p.label) : [],
-    sabores: prod ? (prod.variants || []).map(v => ({ id: v.id, label: v.label, fotoUrl: (v.image && v.image !== prod.image) ? v.image : '' })) : [],
+    sabores: prod ? (prod.variants || []).map(v => ({ id: v.id, label: v.label, fotoUrl: (v.image && v.image !== prod.image) ? v.image : '', description: v.description || '' })) : [],
     filas: {}, // clave "sabor|tamaño" -> fila
     linkeadosAntes: []
   };
@@ -13300,7 +13300,7 @@ async function apAbrir(itemBase, opts){
       '<div><label class="l">Marca</label><input type="text" class="ap-marca" placeholder="Ej: Bitarwan"></div>' +
       '<div><label class="l">Categoría en la web</label><select class="ap-cat"></select></div></div>' +
       '<div class="ap-extra" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;"></div>' +
-      '<div style="margin-top:8px"><label class="l">Descripción (opcional)</label><textarea class="ap-desc" placeholder="Para qué sirve, cómo se usa, ingredientes, si es apto celíacos…"></textarea></div>' +
+      '<div style="margin-top:8px"><label class="l">Descripción (opcional)</label><textarea class="ap-desc" placeholder="Para qué sirve, cómo se usa, ingredientes, si es apto celíacos…"></textarea></div><div class="ap-sabdesc"></div>' +
       '<label class="ap-chk"><input type="checkbox" class="ap-tacc"> Sin TACC</label><label class="ap-chk"><input type="checkbox" class="ap-veg"> Vegano</label><label class="ap-chk"><input type="checkbox" class="ap-keto"> Keto</label>' +
       '<label class="ap-chk" title="La web muestra «Encargar» y deja pedirlo aunque tenga stock 0"><input type="checkbox" class="ap-enc"> Por encargo</label><label class="ap-chk" title="Si está en el carrito, el cliente no puede elegir envío"><input type="checkbox" class="ap-ret"> Solo retiro (no se envía)</label>' +
       '<label class="ap-chk" style="margin-left:auto;color:#8a4b00;"><input type="checkbox" class="ap-solo"> Solo en el sistema (no va a la web)</label>' +
@@ -13360,9 +13360,15 @@ async function apAbrir(itemBase, opts){
       }
       const tx = document.createElement('span'); tx.textContent = etiqueta(x);
       if (typeof x === 'object'){
-        // tocar el nombre del sabor para cambiarlo (mantiene la foto, los precios y el vínculo con la web)
-        tx.style.cursor = 'text'; tx.title = 'Tocá para cambiarle el nombre';
-        tx.onclick = () => {
+        // tocar el nombre = elegir el sabor para cargarle su descripción / ingredientes
+        c.classList.toggle('sel', st.sabSel === x);
+        if (String(x.description || '').trim()){ const d = document.createElement('span'); d.className = 'ap-chip-desc'; d.textContent = '📝'; d.title = 'Tiene descripción propia'; tx.appendChild(d); }
+        tx.style.cursor = 'pointer'; tx.title = 'Tocá para cargarle la descripción / ingredientes a este sabor';
+        tx.onclick = () => { st.sabSel = st.sabSel === x ? null : x; alCambiar(); setTimeout(() => { const t = $('.ap-sabdesc textarea'); if (t) t.focus(); }, 30); };
+        // ✎ = cambiar el nombre (mantiene la foto, los precios y el vínculo con la web)
+        const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '✎'; ed.title = 'Cambiarle el nombre';
+        c.appendChild(tx); c.appendChild(ed);
+        ed.onclick = () => {
           const viejo = x.label, nuevo = (prompt('Nuevo nombre del sabor:', viejo) || '').trim();
           if (!nuevo || nuevo === viejo) return;
           if (lista.some(o => o !== x && etiqueta(o).toLowerCase() === nuevo.toLowerCase())){ msg('Ya hay un sabor con ese nombre.', true); return; }
@@ -13373,10 +13379,9 @@ async function apAbrir(itemBase, opts){
           });
           alCambiar();
         };
-      }
-      c.appendChild(tx);
+      } else c.appendChild(tx);
       const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.title = 'Quitar';
-      b.onclick = () => { lista.splice(i, 1); alCambiar(); };
+      b.onclick = () => { if (st.sabSel === x) st.sabSel = null; lista.splice(i, 1); alCambiar(); };
       c.appendChild(b); cont.appendChild(c);
     });
     const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = ph;
@@ -13385,9 +13390,21 @@ async function apAbrir(itemBase, opts){
     inp.onblur = agregar;
     cont.appendChild(inp);
   };
+  // descripción / ingredientes del sabor elegido (debajo de la descripción general)
+  const pintarSabDesc = () => {
+    const box = $('.ap-sabdesc'); if (!box) return;
+    if (!st.sabores.length){ box.innerHTML = ''; return; }
+    const x = st.sabSel && st.sabores.includes(st.sabSel) ? st.sabSel : null;
+    if (!x){ box.innerHTML = '<div style="margin-top:6px;font-size:12.5px;color:#7A4F00;">👉 Para cargar los <b>ingredientes de cada sabor</b>, tocá el nombre del sabor en «2 · Tamaños y sabores».</div>'; return; }
+    box.innerHTML = '<div style="margin-top:8px;padding:8px 10px;border:2px solid #E8760C;border-radius:10px;background:#FFF7EC;"><label class="l" style="color:#B35300;">📝 Descripción / ingredientes de «' + apEsc(x.label) + '» <span style="font-weight:400;color:#7A4F00;">(se ve en la web cuando eligen este sabor, arriba de la descripción general)</span></label><textarea class="ap-sabdesc-t" placeholder="Ej: avena, miel, almendras, coco… Sin TACC." style="width:100%;box-sizing:border-box;min-height:64px;"></textarea></div>';
+    const t = box.querySelector('textarea'); t.value = x.description || '';
+    t.oninput = () => { x.description = t.value; };
+    t.onblur = () => pintarChips();
+  };
   const pintarChips = () => {
     chips($('.ap-tams'), st.tamanos, x => x, '+ tamaño', () => { pintarChips(); pintarFilas(); });
     chips($('.ap-sabs'), st.sabores, x => x.label, '+ sabor', () => { pintarChips(); pintarFilas(); });
+    pintarSabDesc();
   };
 
   const nombreAuto = (sab, tam) => [st.nombre, sab, tam].filter(Boolean).join(' ').toUpperCase() + (st.marca.trim() ? ' - ' + st.marca.trim().toUpperCase() : '');
@@ -13543,7 +13560,7 @@ async function apAbrir(itemBase, opts){
       const prices = {};
       sizes.forEach(z => { const f = st.filas[clave(s.label, z.label)]; const p = f ? Math.round(apNum(f.venta)) : NaN; if (p > 0 && p !== z.price) prices[z.label] = p; });
       const vend = cs.filter(f => f._sab === s.label);
-      return { id: s.id, label: s.label, prices, outOfStock: !vend.length, image: s.foto || undefined };
+      return { id: s.id, label: s.label, prices, outOfStock: !vend.length, image: s.foto || undefined, description: String(s.description || '').trim() };
     });
     return { sizes, variants };
   }
