@@ -9454,6 +9454,14 @@ function lpTam(nombre){
   if (/^L/.test(u)) return { t: 'ml', v: v * 1000 };
   return { t: 'u', v };
 }
+// cuántas unidades trae (ej. "X 10U", "CAJA X 50", "DISPLAY X 12 UNIDADES"); 1 si no dice
+function lpUnid(nombre){
+  const t = String(nombre || '').toUpperCase();
+  let n = 0, m;
+  const r1 = /\bX\s*(\d+)\s*(?:U|UN|UNI|UNID|UNIDADES|UNIDAD)\b/g; while ((m = r1.exec(t))) n = parseInt(m[1], 10);
+  const r2 = /\b(?:CAJA|DISPLAY|PACK|BULTO|PAQUETE)\s*(?:DE\s*)?X?\s*(\d+)\b(?!\s*(?:G|GR|GRS|KG|ML|CC|L|LT)\b)/g; while ((m = r2.exec(t))) n = parseInt(m[1], 10);
+  return n > 1 ? n : 1;
+}
 // precio del PDF llevado a lo que vale ESTE producto de la lista (null si no se puede comparar)
 function lpEsperado(it, r){
   const ti = lpTam(it.nombre);
@@ -9463,8 +9471,11 @@ function lpEsperado(it, r){
     return null;
   }
   const tr = lpTam(r.nombre);
-  if (!ti && !tr) return r.efvo;
-  if (ti && tr && ti.t === tr.t && Math.abs(ti.v - tr.v) < 0.001) return r.efvo;
+  // si la fila del PDF es una caja de N unidades y el producto trae otra cantidad: precio de 1 unidad × las que trae el producto
+  const ui = lpUnid(it.nombre), ur = lpUnid(r.nombre);
+  const porUnid = e => ur !== ui ? Math.round(e * ui / ur * 100) / 100 : e;
+  if (!ti && !tr) return porUnid(r.efvo);
+  if (ti && tr && ti.t === tr.t && Math.abs(ti.v - tr.v) < 0.001) return porUnid(r.efvo);
   return null;
 }
 function lpVinculo(it){
