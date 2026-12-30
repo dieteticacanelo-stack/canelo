@@ -14101,17 +14101,74 @@ function nubeMenu(){
   if (elegida) elegida[1]();
 }
 
+const SECCIONES_POS = [
+  ['ventas', '🛒 Ventas'], ['caja', '💰 Caja'], ['lista', '📋 Lista de precios'], ['pdf', '📄 Cargar PDF del mayorista'],
+  ['fracc', '✂ Fraccionamiento'], ['mix', '🧮 Calculadora de mix'], ['pedidos', '🚚 Mayoristas'], ['promos', '🎉 Promociones y ofertas'],
+  ['sorteo', '🎁 Sorteos'], ['sponsors', '🤝 Sponsors'], ['publicidades', '📣 Publicidades'], ['masvendidos', '🏆 Más vendidos'],
+  ['ganancia', '📈 Datos de ganancia'], ['histprecios', '🕘 Historial de precios'], ['local', '⚙ Datos del local y ticketera']
+];
+const SECCIONES_POS_DEFAULT = ['ventas', 'lista', 'fracc', 'mix', 'pedidos', 'promos'];
+
 async function nubeUsuarios(){
-  try{
-    const d = await nubeFetch('/api/pos/users');
-    const lista = (d.users || []).map(u => '• ' + u.username + (u.role === 'dueno' ? ' (dueño)' : ' (vendedor)')).join('\n') || '(todavía no hay)';
-    const usuario = prompt('Usuarios del sistema:\n' + lista + '\n\nEscribí el usuario a crear o cambiarle la clave (por ejemplo: primo):');
-    if (!usuario) return;
-    const clave = prompt('Nueva clave para "' + usuario.trim() + '" (mínimo 6 caracteres):');
-    if (!clave) return;
-    await nubeFetch('/api/pos/users', { method: 'POST', body: JSON.stringify({ username: usuario, password: clave, role: 'vendedor' }) });
-    alert('Listo: "' + usuario.trim().toLowerCase() + '" ya puede entrar en ' + location.origin + '/sistema');
-  }catch(err){ alert('No se pudo: ' + (err && err.message ? err.message : err)); }
+  let users = [];
+  try{ users = (await nubeFetch('/api/pos/users')).users || []; }
+  catch(err){ alert('No se pudo: ' + (err && err.message ? err.message : err)); return; }
+  const ov = document.createElement('div'); ov.className = 'us-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,30,25,.45);z-index:9999;display:flex;align-items:center;justify-content:center;font-family:-apple-system,"Segoe UI",sans-serif;';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:#fff;border-radius:14px;padding:20px 22px;width:min(560px,94vw);max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.25);color:#1B2430;';
+  ov.appendChild(box); document.body.appendChild(ov);
+  const cerrar = () => ov.remove();
+  ov.addEventListener('mousedown', e => { if (e.target === ov) cerrar(); });
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function pintar(){
+    const vend = users.filter(u => u.role !== 'dueno');
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:18px;">👥 Usuarios del sistema</b><button type="button" class="us-x" style="border:none;background:none;font-size:20px;cursor:pointer;">✕</button></div>'
+      + '<div style="font-size:13px;color:#5B6470;margin-bottom:14px;">Tildá las secciones que puede ver cada vendedor. Le cambia solo en su PC en un par de minutos (o al recargar).</div>'
+      + (vend.length ? '' : '<div style="padding:10px;background:#F3F1EA;border-radius:8px;margin-bottom:12px;">Todavía no hay vendedores.</div>')
+      + vend.map(u => {
+          const act = Array.isArray(u.sections) ? u.sections : SECCIONES_POS_DEFAULT;
+          return '<div class="us-u" data-u="' + esc(u.username) + '" style="border:1px solid #DAD6CC;border-radius:10px;padding:12px 14px;margin-bottom:12px;">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><b style="font-size:15px;">' + esc(u.username) + ' <span style="font-weight:400;color:#5B6470;">(vendedor)</span></b>'
+            + '<span><button type="button" class="us-clave" style="padding:5px 10px;border:1px solid #DAD6CC;border-radius:8px;background:#fff;cursor:pointer;">🔑 Cambiar clave</button> '
+            + '<button type="button" class="us-borrar" style="padding:5px 10px;border:1px solid #E6B8B8;color:#A33;border-radius:8px;background:#fff;cursor:pointer;">Borrar</button></span></div>'
+            + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:10px;">'
+            + SECCIONES_POS.map(([k, t]) => '<label style="display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer;"><input type="checkbox" class="us-sec" value="' + k + '"' + (act.includes(k) ? ' checked' : '') + '> ' + t + '</label>').join('')
+            + '</div><div style="margin-top:10px;display:flex;align-items:center;gap:10px;"><button type="button" class="us-guardar" style="padding:7px 14px;border:none;border-radius:8px;background:#0B4F48;color:#fff;font-weight:700;cursor:pointer;">Guardar secciones</button><span class="us-msg" style="font-size:13px;color:#0B7A4B;"></span></div></div>';
+        }).join('')
+      + '<button type="button" class="us-nuevo" style="padding:8px 14px;border:1px dashed #0B4F48;border-radius:8px;background:#fff;color:#0B4F48;font-weight:700;cursor:pointer;">+ Crear un usuario vendedor</button>';
+    box.querySelector('.us-x').addEventListener('click', cerrar);
+    box.querySelector('.us-nuevo').addEventListener('click', async () => {
+      const usuario = prompt('Usuario nuevo (por ejemplo: primo):'); if (!usuario) return;
+      const clave = prompt('Clave para "' + usuario.trim() + '" (mínimo 6 caracteres):'); if (!clave) return;
+      try{
+        users = (await nubeFetch('/api/pos/users', { method: 'POST', body: JSON.stringify({ username: usuario, password: clave, role: 'vendedor' }) })).users || users;
+        pintar(); alert('Listo: "' + usuario.trim().toLowerCase() + '" ya puede entrar en ' + location.origin + '/sistema');
+      }catch(err){ alert('No se pudo: ' + (err && err.message ? err.message : err)); }
+    });
+    box.querySelectorAll('.us-u').forEach(card => {
+      const u = card.dataset.u;
+      card.querySelector('.us-guardar').addEventListener('click', async () => {
+        const secs = [...card.querySelectorAll('.us-sec:checked')].map(c => c.value);
+        const msg = card.querySelector('.us-msg'); msg.style.color = '#5B6470'; msg.textContent = 'Guardando…';
+        try{
+          users = (await nubeFetch('/api/pos/users', { method: 'POST', body: JSON.stringify({ username: u, sections: secs }) })).users || users;
+          msg.style.color = '#0B7A4B'; msg.textContent = '✔ Guardado';
+        }catch(err){ msg.style.color = '#A33'; msg.textContent = 'No se pudo: ' + (err && err.message ? err.message : err); }
+      });
+      card.querySelector('.us-clave').addEventListener('click', async () => {
+        const clave = prompt('Nueva clave para "' + u + '" (mínimo 6 caracteres):'); if (!clave) return;
+        try{ await nubeFetch('/api/pos/users', { method: 'POST', body: JSON.stringify({ username: u, password: clave, role: 'vendedor' }) }); alert('Clave cambiada.'); }
+        catch(err){ alert('No se pudo: ' + (err && err.message ? err.message : err)); }
+      });
+      card.querySelector('.us-borrar').addEventListener('click', async () => {
+        if (!confirm('¿Borrar el usuario "' + u + '"? No va a poder entrar más.')) return;
+        try{ users = (await nubeFetch('/api/pos/users', { method: 'POST', body: JSON.stringify({ username: u, delete: true }) })).users || []; pintar(); }
+        catch(err){ alert('No se pudo: ' + (err && err.message ? err.message : err)); }
+      });
+    });
+  }
+  pintar();
 }
 
 // Ticketera (QZ Tray) firmada con el certificado de Canelo: así se puede marcar "Remember this decision" + Allow
@@ -14410,20 +14467,42 @@ try{
     split
   ];
   orden.forEach(el => { if (el) sb.appendChild(el); });
-  // --- usuario vendedor (tu primo): solo ve Ventas, Lista, Fraccionamiento, Mix, Mayoristas y Promociones ---
+  // --- usuario vendedor (tu primo): ve solo las secciones que el dueño le habilitó en "Usuarios del sistema" ---
   if (localStorage.getItem('canelo_pos_token') && (localStorage.getItem('canelo_pos_role') || 'dueno') !== 'dueno'){
-    const permitidos = [$('toggleVentas'), $('cardLista'), $('toggleFracc'), $('toggleMix'), $('togglePedidos'), promosBtn, salirBtn];
-    let tituloActual = null, grupoVisible = false;
-    const cerrarTitulo = () => { if (tituloActual && !grupoVisible){ tituloActual.classList.add('vend-oculto'); tituloActual.style.setProperty('display', 'none', 'important'); } };
-    orden.forEach(el => {
-      if (!el) return;
-      if (el.classList && el.classList.contains('menu-h')){ cerrarTitulo(); tituloActual = el; grupoVisible = false; return; }
-      if (permitidos.includes(el)) grupoVisible = true;
-      else { if (el.classList && el.classList.contains('activa')) el.click(); el.classList.add('vend-oculto'); el.style.setProperty('display', 'none', 'important'); }
-    });
-    cerrarTitulo();
-    const st = document.createElement('style'); st.textContent = '#secCards .vend-oculto, #secCards button.vend-oculto, .vend-oculto{display:none !important}'; document.head.appendChild(st);
+    const porSeccion = { ventas: $('toggleVentas'), caja: $('toggleCaja'), lista: $('cardLista'), pdf: pdfBtn, fracc: $('toggleFracc'), mix: $('toggleMix'), pedidos: $('togglePedidos'), promos: promosBtn, sorteo: $('toggleSorteo'), sponsors: $('toggleSponsors'), publicidades: $('menuPublicidades'), masvendidos: $('toggleMasVendidos'), ganancia: gananciaBtn, histprecios: histPreciosBtn, local: localBtn };
+    const ocultar = (el, si) => { if (si){ el.classList.add('vend-oculto'); el.style.setProperty('display', 'none', 'important'); } else { el.classList.remove('vend-oculto'); el.style.removeProperty('display'); } };
+    const aplicar = secciones => {
+      const permitidos = new Set([salirBtn]);
+      (secciones || SECCIONES_POS_DEFAULT).forEach(k => { if (porSeccion[k]) permitidos.add(porSeccion[k]); });
+      let tituloActual = null, grupoVisible = false;
+      const cerrarTitulo = () => { if (tituloActual) ocultar(tituloActual, !grupoVisible); };
+      orden.forEach(el => {
+        if (!el) return;
+        if (el.classList && el.classList.contains('menu-h')){ cerrarTitulo(); tituloActual = el; grupoVisible = false; return; }
+        if (permitidos.has(el)){ grupoVisible = true; ocultar(el, false); }
+        else { if (el.classList && el.classList.contains('activa')) el.click(); ocultar(el, true); }
+      });
+      cerrarTitulo();
+    };
+    let guardadas = null;
+    try{ guardadas = JSON.parse(localStorage.getItem('canelo_pos_secciones') || 'null'); }catch(e){}
+    aplicar(guardadas);
     document.body.classList.add('rol-vendedor');
+    // Se fija cada tanto si el dueño le cambió las secciones (sin recargar la página)
+    const revisar = async () => {
+      try{
+        const r = await fetch('/api/pos/status', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('canelo_pos_token') }, cache: 'no-store' });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (!Array.isArray(d.sections)) return;
+        const nuevo = JSON.stringify(d.sections);
+        if (nuevo === localStorage.getItem('canelo_pos_secciones')) return;
+        localStorage.setItem('canelo_pos_secciones', nuevo);
+        aplicar(d.sections);
+      }catch(e){}
+    };
+    revisar(); setInterval(revisar, 2 * 60 * 1000);
+    window.addEventListener('focus', revisar);
   }
   ['toggleVentas', 'toggleCaja', 'toggleFracc', 'toggleMix', 'togglePedidos', 'toggleSorteo', 'toggleSponsors', 'toggleMasVendidos', 'cardLista'].forEach(id => {
     const b = $(id); if (!b) return; const s = b.querySelector('b');

@@ -251,6 +251,7 @@ export async function ensurePosTables(sql = getSql()) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )
   `;
+  await sql`ALTER TABLE pos_users ADD COLUMN IF NOT EXISTS sections JSONB`;
   ready = true;
 }
 
@@ -270,7 +271,32 @@ export async function loginPosUser(username, password, { validateOwner }) {
 export async function listPosUsers() {
   const sql = getSql();
   await ensurePosTables(sql);
-  return sql`SELECT username, role, created_at FROM pos_users ORDER BY username`;
+  return sql`SELECT username, role, sections, created_at FROM pos_users ORDER BY username`;
+}
+
+// Secciones del sistema que ve un vendedor (las elige el dueño en "Usuarios del sistema").
+export const POS_SECTIONS = ["ventas", "caja", "lista", "pdf", "fracc", "mix", "pedidos", "promos", "sorteo", "sponsors", "publicidades", "masvendidos", "ganancia", "histprecios", "local"];
+export const POS_DEFAULT_SECTIONS = ["ventas", "lista", "fracc", "mix", "pedidos", "promos"];
+
+function cleanSections(list) {
+  if (!Array.isArray(list)) return null;
+  return [...new Set(list.map((x) => String(x)).filter((x) => POS_SECTIONS.includes(x)))];
+}
+
+export async function getPosUserSections(username) {
+  const sql = getSql();
+  await ensurePosTables(sql);
+  const [row] = await sql`SELECT sections FROM pos_users WHERE username = ${String(username ?? "").trim().toLowerCase()}`;
+  return cleanSections(row?.sections) ?? POS_DEFAULT_SECTIONS;
+}
+
+export async function setPosUserSections(username, sections) {
+  const clean = cleanSections(sections);
+  if (!clean) throw new PosError("invalid_sections", "Faltan las secciones.");
+  const sql = getSql();
+  await ensurePosTables(sql);
+  const rows = await sql`UPDATE pos_users SET sections = ${JSON.stringify(clean)}::jsonb WHERE username = ${String(username ?? "").trim().toLowerCase()} RETURNING username`;
+  if (!rows.length) throw new PosError("not_found", "No existe ese usuario.", 404);
 }
 
 export async function savePosUser({ username, password, role = "vendedor" }) {

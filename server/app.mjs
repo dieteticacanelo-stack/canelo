@@ -77,6 +77,8 @@ import {
   createPosBackup,
   currentBackup,
   deletePosUser,
+  getPosUserSections,
+  setPosUserSections,
   getChanges,
   getPosBackup,
   listPosBackups,
@@ -788,7 +790,8 @@ app.post("/api/pos/login", async (req, res) => {
 
 app.get("/api/pos/status", requirePos, async (req, res) => {
   try {
-    res.json({ ok: true, user: req.pos.user, role: req.pos.role, hasData: await hasData() });
+    const sections = req.pos.role === "dueno" ? null : await getPosUserSections(req.pos.user);
+    res.json({ ok: true, user: req.pos.user, role: req.pos.role, sections, hasData: await hasData() });
   } catch (err) {
     sendPosError(res, err, "No se pudo leer el estado.");
   }
@@ -1168,6 +1171,7 @@ app.get("/api/pos/users", requirePos, requirePosOwner, async (_req, res) => {
 app.post("/api/pos/users", requirePos, requirePosOwner, async (req, res) => {
   try {
     if (req.body?.delete) await deletePosUser(req.body?.username);
+    else if (Array.isArray(req.body?.sections) && req.body?.password == null) await setPosUserSections(req.body?.username, req.body.sections);
     else await savePosUser({ username: req.body?.username, password: req.body?.password, role: req.body?.role });
     res.json({ users: await listPosUsers() });
   } catch (err) {
