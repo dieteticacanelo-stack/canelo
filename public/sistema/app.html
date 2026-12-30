@@ -14410,6 +14410,21 @@ try{
     split
   ];
   orden.forEach(el => { if (el) sb.appendChild(el); });
+  // --- usuario vendedor (tu primo): solo ve Ventas, Lista, Fraccionamiento, Mix, Mayoristas y Promociones ---
+  if (localStorage.getItem('canelo_pos_token') && (localStorage.getItem('canelo_pos_role') || 'dueno') !== 'dueno'){
+    const permitidos = [$('toggleVentas'), $('cardLista'), $('toggleFracc'), $('toggleMix'), $('togglePedidos'), promosBtn, salirBtn];
+    let tituloActual = null, grupoVisible = false;
+    const cerrarTitulo = () => { if (tituloActual && !grupoVisible){ tituloActual.classList.add('vend-oculto'); tituloActual.style.setProperty('display', 'none', 'important'); } };
+    orden.forEach(el => {
+      if (!el) return;
+      if (el.classList && el.classList.contains('menu-h')){ cerrarTitulo(); tituloActual = el; grupoVisible = false; return; }
+      if (permitidos.includes(el)) grupoVisible = true;
+      else { if (el.classList && el.classList.contains('activa')) el.click(); el.classList.add('vend-oculto'); el.style.setProperty('display', 'none', 'important'); }
+    });
+    cerrarTitulo();
+    const st = document.createElement('style'); st.textContent = '#secCards .vend-oculto, #secCards button.vend-oculto, .vend-oculto{display:none !important}'; document.head.appendChild(st);
+    document.body.classList.add('rol-vendedor');
+  }
   ['toggleVentas', 'toggleCaja', 'toggleFracc', 'toggleMix', 'togglePedidos', 'toggleSorteo', 'toggleSponsors', 'toggleMasVendidos', 'cardLista'].forEach(id => {
     const b = $(id); if (!b) return; const s = b.querySelector('b');
     if (s) s.textContent = s.textContent.replace('CAJA', 'Caja').replace('SPONSORS', 'Sponsors').replace('Cálculo fraccionamiento', 'Fraccionamiento');
