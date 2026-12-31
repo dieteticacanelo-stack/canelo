@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import VacationNotice from "./VacationNotice.jsx";
 import { useEffect, useState } from "react";
 import { createOrder } from "../api/orders";
 import { runWhatsAppCheckout } from "../utils/cartWhatsAppCheckout";
@@ -109,6 +110,7 @@ export default function CartDrawer({
             <X aria-hidden="true" />
           </button>
         </header>
+        <VacationNotice />
 
         {items.length === 0 ? (
           <div className="empty-state">
