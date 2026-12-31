@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PROVINCIAS, quoteShipping } from "../../shared/shipping.mjs";
 import { formatPrice } from "../utils/whatsapp";
+import { noDeliveryToday } from "./VacationNotice.jsx";
 import { MEDIOS_PAGO, descuentoPromo, mediosTexto, promoParaMedio, recargoMonto } from "../../shared/paymentPromos.mjs";
 
 const EMPTY = {
@@ -61,7 +62,8 @@ export default function CheckoutForm({ subtotal, pickupOnlyNames = [], shippingC
 
   const pickupEnabled = shippingConfig?.pickup?.enabled !== false;
   // algún producto del carrito es "solo retiro en el local": no se puede elegir envío
-  const soloRetiro = pickupOnlyNames.length > 0;
+  const sinEnvioHoy = noDeliveryToday();
+  const soloRetiro = pickupOnlyNames.length > 0 || sinEnvioHoy;
   useEffect(() => {
     if (soloRetiro) {
       if (data.method !== "pickup") set({ method: "pickup" });
@@ -163,7 +165,12 @@ export default function CheckoutForm({ subtotal, pickupOnlyNames = [], shippingC
             <small>Poné tu código postal para ver el costo. Si no está en nuestra zona, lo coordinamos por WhatsApp.</small>
           </div>
         </label>
-        {soloRetiro && (
+        {sinEnvioHoy && (
+          <p className="checkout-pickup-only" role="note">
+            ⚠️ <strong>Hoy no hacemos envíos:</strong> solo retiro por el local (España 353) hasta las 13 h.
+          </p>
+        )}
+        {!sinEnvioHoy && soloRetiro && (
           <p className="checkout-pickup-only" role="note">
             ⚠️ <strong>{pickupOnlyNames.join(", ")}</strong> no se puede enviar: solo retiro por el local. Si querés envío, sacalo del carrito.
           </p>
