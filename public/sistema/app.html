@@ -9472,9 +9472,24 @@ function lpEsperado(it, r){
   }
   const tr = lpTam(r.nombre);
   // si la fila del PDF es una caja de N unidades y el producto trae otra cantidad: precio de 1 unidad × las que trae el producto
-  const ui = lpUnid(it.nombre), ur = lpUnid(r.nombre);
+  const ui = lpUnid(it.nombre);
+  let ur = lpUnid(r.nombre);
+  // alfajores, barritas, geles x1: el PDF trae el precio de la caja aunque no diga cuántas trae → se usa "Caja de N u" de Mayoristas
+  if (ur === 1 && ui === 1 && r.unit !== 'kg'){
+    try{
+      if (mayPorCaja(it.nombre)){
+        const n = +(mayLeer().porCaja[it.id]) || 0;
+        if (n > 1) ur = n;
+        else {
+          const mn = parseFloat(String(r.min || '').replace(',', '.')) || 0, pv = parsePrice(it.minorista);
+          if (mn > 1 && pv > 0 && r.efvo > pv) ur = Math.round(mn);   // si "una" costaría más de lo que la vendés, es el precio de la caja
+        }
+      }
+    }catch(e){}
+  }
   const porUnid = e => ur !== ui ? Math.round(e * ui / ur * 100) / 100 : e;
   if (!ti && !tr) return porUnid(r.efvo);
+  if ((!ti && tr && tr.t === 'u') || (ti && ti.t === 'u' && !tr)) return porUnid(r.efvo);   // "X 1U" contra una fila sin tamaño
   if (ti && tr && ti.t === tr.t && Math.abs(ti.v - tr.v) < 0.001) return porUnid(r.efvo);
   return null;
 }
@@ -12381,7 +12396,7 @@ function mayRender(){
   }));
   box.querySelectorAll('.may-cj').forEach(inp => inp.addEventListener('change', () => {
     const n = Math.round(parsePrice(inp.value) || 0); if (!(n > 1)) return;
-    const d = mayLeer(); d.porCaja[inp.dataset.id] = n;
+    const d = mayLeer(); d.porCaja[inp.dataset.id] = n; lpCacheVer = '';
     // los otros sabores del mismo producto (mismo nombre antes del paréntesis) quedan con la misma caja
     const it0 = items.find(i => i.id === inp.dataset.id), base = x => normalizeText(x || '').replace(/\(.*$/, '').trim();
     if (it0 && base(it0.nombre)) items.forEach(i => { if (i.id !== it0.id && !d.porCaja[i.id] && base(i.nombre) === base(it0.nombre)) d.porCaja[i.id] = n; });
@@ -12482,7 +12497,7 @@ function mayAsignarAbrir(){
     const tr = e.target.closest('tr[data-id]'); if (!tr) return; const d = mayLeer(), id = tr.dataset.id;
     if (e.target.classList.contains('as')){ if (e.target.value) d.asign[id] = e.target.value; else delete d.asign[id]; }
     if (e.target.classList.contains('am')){ const n = parsePrice(e.target.value); if (n > 0) d.stockMin[id] = n; else delete d.stockMin[id]; }
-    if (e.target.classList.contains('ac')){ const n = Math.round(parsePrice(e.target.value) || 0); if (n > 1) d.porCaja[id] = n; else delete d.porCaja[id]; }
+    if (e.target.classList.contains('ac')){ const n = Math.round(parsePrice(e.target.value) || 0); if (n > 1) d.porCaja[id] = n; else delete d.porCaja[id]; lpCacheVer = ''; }
     mayGuardar(d); mayRender();
   });
   q.addEventListener('input', pintar); f.addEventListener('change', pintar);
